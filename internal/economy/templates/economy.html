@@ -70,6 +70,42 @@
 	.eco-detail .closeBtn { display: inline-block; }
 	body.sheet-open { overflow: hidden; }
 }
+.eco-detail .sg-group { border: 1px solid #333; border-radius: 6px; padding: 12px; gap: 8px; }
+.eco-detail .sg-group legend { padding: 0 6px; margin: 0; }
+.eco-detail .sg-items { display: flex; flex-direction: column; gap: 6px; }
+.eco-detail .sg-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ccc; }
+.eco-detail .sg-row input { margin: 0; padding: 6px 8px; min-width: 0; }
+.eco-detail .sg-row button { margin: 0; }
+.eco-detail input.pct { width: 72px; flex: none; text-align: right; }
+.eco-detail .ev-child input[type=number] { width: 58px; flex: none; text-align: right; }
+.eco-detail .ev-child input[type=text] { flex: 1; }
+.eco-detail input.cls, .cls { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.x { margin: 0; width: 32px; height: 32px; padding: 0; flex: none; }
+.gl-group { border: 1px solid #333; border-radius: 6px; background: #161616; }
+.gl-group h2 { margin: 0; padding: 12px 16px; font-size: 15px; }
+.gl-row { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: 4px 16px; align-items: center; padding: 12px 16px; border-top: 1px solid #333; }
+.gl-row > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.gl-row code { font-size: 12px; color: #aaa; font-weight: 400; }
+.gl-row small { font-size: 13px; color: #aaa; }
+.gl-in { display: flex; align-items: center; gap: 6px; }
+.gl-in input { margin: 0; }
+.gl-in span { font-size: 13px; color: #aaa; min-width: 28px; }
+.gl-was { grid-column: 2; color: #8ab4f8 !important; font-size: 12px !important; }
+.gl-was:empty { display: none; }
+.ma-wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.ma-list { flex: 1 1 200px; max-width: 260px; display: flex; flex-direction: column; gap: 2px; max-height: 70vh; overflow-y: auto; }
+.ma-list .label { font-size: 13px; color: #aaa; padding: 0 12px 6px; }
+.ma-list button { display: flex; justify-content: space-between; gap: 8px; margin: 0; min-height: 40px; padding: 8px 12px; text-align: left; border: 0; border-radius: 6px;
+	background: transparent; color: #ccc; cursor: pointer; font: inherit; font-size: 14px; }
+.ma-list button:hover { background: #1b1b1b; } .ma-list button.on { background: var(--color-surface, #222); color: var(--color-text, #eee); font-weight: 600; }
+.ma-list small { color: #aaa; font-weight: 400; white-space: nowrap; }
+.ma-main { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ma-map { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1 / 1; border: 1px solid #333; border-radius: 6px; overflow: hidden; cursor: crosshair;
+	background-color: #1f2a1f; background-image: linear-gradient(#2c382c 1px, transparent 1px), linear-gradient(90deg, #2c382c 1px, transparent 1px); background-size: 10% 10%; }
+.ma-map[style*="background-image"] { background-size: 100% 100%; }
+.ma-dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; padding: 0; border-radius: 50%; border: 2px solid #111; background: #f2a65a; cursor: pointer; }
+.ma-dot.on { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-color: #fff; }
+.ma-size { position: absolute; left: 8px; top: 6px; font-size: 12px; color: #ddd; text-shadow: 0 0 3px #000; pointer-events: none; }
 .pro { border: 1px solid #333; border-radius: 6px; background: #161616; display: flex; flex-direction: column; min-width: 0; }
 .pro-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 12px; border-bottom: 1px solid #333; }
 .tabs { display: flex; }
@@ -256,13 +292,15 @@ const S = {
 	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
 	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
 	sel: null, cat: 'all', q: '', shown: 200, problems: [], downloaded: false,
+	sec: {}, ev: { sel: null, kind: 'All', q: '' }, sg: { sel: null, q: '', shown: 200 }, gl: { tab: 'all' }, ma: { sel: null, pt: 0 },
 };
 const SECTIONS = [
 	['items', 'Items', 'types.xml'], ['events', 'Events', 'events.xml'], ['spawn', 'Spawn gear', 'cfgspawnabletypes'],
 	['globals', 'World settings', 'globals.xml'], ['areas', 'Map areas', 'cfgeventspawns'],
 ];
-const SECTION_FILE = { events: 'db/events.xml', spawn: 'cfgspawnabletypes.xml', globals: 'db/globals.xml', areas: 'cfgeventspawns.xml' };
 const has = p => S.files.some(f => f.path === p);
+// resetCaches drops what the Easy sections read, to read the files again.
+function resetCaches() { S.itemsCache = null; S.sec = {}; }
 const anyDirty = () => Object.values(S.docs).some(d => d.dirty);
 
 // ---- XML documents, edited in place ----------------------------------------
@@ -371,12 +409,11 @@ function render() {
 	document.body.classList.remove('sheet-open');
 	if (!S.files.length) { $('main').innerHTML = '<div class="eco-empty">Import your mission\'s economy files to start: the XML files from <b>db/</b> and the mission folder, or a ZIP of the whole mission folder. Files over 2 MiB are skipped.</div>'; return; }
 	if (S.mode === 'pro') return renderPro();
-	if (S.section === 'items') return renderItems();
-	const file = SECTION_FILE[S.section];
-	$('main').innerHTML = '<div class="eco-empty">Easy editing for <b>' + esc(SECTIONS.find(s => s[0] === S.section)[1]) + '</b> is on its way. ' +
-		(has(file) ? 'Edit <b>' + esc(file) + '</b> in Pro mode for now.<br><br><button type="button" id="openPro">Open in Pro</button>' : 'Import <b>' + esc(file) + '</b> to edit it.') + '</div>';
-	const b = $('openPro');
-	if (b) b.onclick = () => { S.proFile = file; store('proFile', file); setMode('pro'); };
+	if (S.section === 'events') return renderEvents();
+	if (S.section === 'spawn') return renderSpawn();
+	if (S.section === 'globals') return renderGlobals();
+	if (S.section === 'areas') return renderAreas();
+	return renderItems();
 }
 $('side').addEventListener('click', e => {
 	const b = e.target.closest('button');
@@ -396,7 +433,7 @@ async function setMode(m) {
 			try { d.dom = parseDoc(d.text); d.stale = false; }
 			catch (e) { msg(p + ' isn\'t valid XML, so Easy mode can\'t show it: ' + e.message, 'bad'); return; }
 		}
-		S.itemsCache = null;
+		resetCaches();
 	} else {
 		for (const p in S.docs) docText(p);
 	}
@@ -628,12 +665,428 @@ function itemChanged(it) {
 	const r = $('revertItem'); if (r) r.disabled = !itemEdited(it);
 }
 
+// ---- Easy: shared by Events, Spawn gear, World settings and Map areas --------
+// ceFilesOfType is the section's main file plus the files cfgeconomycore.xml
+// adds of that type (a map's own events, spawnabletypes...), those imported.
+async function ceFilesOfType(type, defaults) {
+	const out = defaults.filter(has);
+	if (has('cfgeconomycore.xml')) {
+		try {
+			await getDoc('cfgeconomycore.xml');
+			const core = docTree('cfgeconomycore.xml').dom;
+			for (const ce of core.getElementsByTagName('ce')) for (const f of kids(ce, 'file'))
+				if ((f.getAttribute('type') || '') === type) {
+					const p = (ce.getAttribute('folder') || '').replace(/\/+$/, '') + '/' + f.getAttribute('name');
+					if (has(p) && !out.includes(p)) out.push(p);
+				}
+		} catch (e) { msg('cfgeconomycore.xml couldn\'t be read: ' + e.message, 'warn'); }
+	}
+	return out;
+}
+// loadEntries is every <tag name="..."> under the files' roots, with each
+// file's entries as last imported or exported (to tell what changed).
+async function loadEntries(files, tag) {
+	const out = [];
+	for (const p of files) {
+		const d = await getDoc(p);
+		let tree;
+		try { tree = docTree(p); } catch (e) { msg(p + ' isn\'t valid XML: ' + e.message + '. Fix it in Pro mode.', 'bad'); continue; }
+		if (!d.orig) {
+			d.orig = new Map();
+			try { for (const el of kids(parseDoc(d.source).dom.documentElement, tag)) d.orig.set(el.getAttribute('name'), outer(el)); } catch (e) { }
+		}
+		for (const el of kids(tree.dom.documentElement, tag)) out.push({ el, file: p, name: el.getAttribute('name') || '' });
+	}
+	return out;
+}
+const entryEdited = it => { const o = S.docs[it.file].orig; return !o || o.get(it.name) !== outer(it.el); };
+function entryOrig(it) {
+	const o = S.docs[it.file].orig, x = o && o.get(it.name);
+	if (!x) return null;
+	try { return new DOMParser().parseFromString(x, 'application/xml').documentElement; } catch (e) { return null; }
+}
+function revertEntry(it) {
+	const o = entryOrig(it);
+	if (!o) return;
+	const fresh = it.el.ownerDocument.importNode(o, true);
+	it.el.replaceWith(fresh); it.el = fresh;
+	touched(it.file);
+}
+const emptyBox = html => '<div class="eco-empty">' + html + '</div>';
+const searchBox = (id, label, ph, q) => '<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#aaa">' + esc(label) + '</span>' +
+	'<input id="' + id + '" type="search" placeholder="' + esc(ph) + '" value="' + esc(q) + '" autocomplete="off"></label>';
+const chipRow = (id, label, list, cur) => '<div class="chips" id="' + id + '" role="group" aria-label="' + esc(label) + '">' + list.map(([k, l]) =>
+	'<button type="button" class="chip' + (cur === k ? ' on' : '') + '" data-k="' + esc(k) + '">' + esc(l) + '</button>').join('') + '</div>';
+function wireChips(id, pick) {
+	$(id).addEventListener('click', e => {
+		const b = e.target.closest('button'); if (!b) return;
+		for (const c of $(id).children) c.classList.toggle('on', c === b);
+		pick(b.dataset.k);
+	});
+}
+const editedBadge = it => entryEdited(it) ? '<span class="badge ed">Edited</span>' : '';
+const mins = s => s >= 3600 ? (Math.round(s / 360) / 10) + ' h' : Math.round(s / 60) + ' min';
+const numField = (key, label, value, note, attrs) => '<label>' + esc(label) + '<input type="number" data-f="' + key + '" value="' + esc(value) + '"' + (attrs || '') + '><small data-was="' + key + '">' + esc(note) + '</small></label>';
+function openSheet(html) {
+	const det = $('detail');
+	det.hidden = false;
+	det.innerHTML = html;
+	document.body.classList.add('sheet-open');
+	return det;
+}
+function closeSheet() { $('detail').hidden = true; document.body.classList.remove('sheet-open'); }
+const sheetActs = (revertId, edited, label) => '<div class="acts"><button type="button" id="' + revertId + '"' + (edited ? '' : ' disabled') + '>' + esc(label) + '</button>' +
+	'<button type="button" class="closeBtn" data-close="1">Close</button></div>';
+
+// ---- Easy: Events (events.xml) -------------------------------------------------
+const EV_PREFIX = [['Static', 'Wrecks & events'], ['Vehicle', 'Vehicles'], ['Animal', 'Animals'], ['Ambient', 'Animals'], ['Infected', 'Infected'], ['Item', 'Items'], ['Loot', 'Items'], ['Trajectory', 'Other']];
+function evKind(name) { for (const [p, l] of EV_PREFIX) if (name.startsWith(p)) return l; return 'Other'; }
+function evLabel(name) {
+	const k = EV_PREFIX.find(([p]) => name.startsWith(p));
+	const rest = k && name.length > k[0].length ? name.slice(k[0].length) : name;
+	return rest.replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+}
+const evOn = el => (kid(el, 'active') || { textContent: '1' }).textContent.trim() !== '0';
+const EV_POSITION = { fixed: 'Fixed spots (Map areas)', player: 'Near players', uniform: 'Anywhere' };
+const EV_LIMIT = { child: 'Each object (child)', parent: 'All together (parent)', mixed: 'Mixed', custom: 'Custom' };
+const EV_FIELDS = [['nominal', 'How many to aim for', 1, 'nominal'], ['min', 'Respawn when below', 1, 'min'], ['max', 'Most at once', 1, 'max'],
+	['lifetime', 'Lasts (minutes)', 60, 'lifetime'], ['restock', 'Restock wait (minutes)', 60, 'restock'], ['saferadius', 'Keep players away (m)', 1, 'saferadius'],
+	['distanceradius', 'Space between (m)', 1, 'distanceradius'], ['cleanupradius', 'Clean up within (m)', 1, 'cleanupradius']];
+const EV_FLAGS = [['deletable', 'Can be cleaned up'], ['init_random', 'Random at server start'], ['remove_damaged', 'Remove when ruined']];
+
+async function renderEvents() {
+	const main = $('main');
+	let c = S.sec.events;
+	if (!c) {
+		main.innerHTML = emptyBox('Reading the event files…');
+		try { c = { list: await loadEntries(await ceFilesOfType('events', ['db/events.xml']), 'event') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		S.sec.events = c;
+	}
+	if (S.mode !== 'easy' || S.section !== 'events') return;
+	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>db/events.xml</b> to edit events.'); return; }
+	const kinds = ['All'].concat([...new Set(c.list.map(e => evKind(e.name)))]);
+	main.innerHTML = searchBox('evQ', 'Find an event', 'Search, e.g. heli or wolf', S.ev.q) + chipRow('evKinds', 'Kind', kinds.map(k => [k, k]), S.ev.kind) +
+		'<div class="eco-table"><table><thead><tr><th>Event</th><th>Kind</th><th class="num">At once</th><th class="num">Lasts</th><th>On</th><th>Status</th></tr></thead><tbody id="evRows"></tbody></table></div>' +
+		'<div class="eco-more" id="evMore"></div>';
+	$('evQ').addEventListener('input', e => { S.ev.q = e.target.value; evRows(); });
+	wireChips('evKinds', k => { S.ev.kind = k; evRows(); });
+	$('evRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.ev.sel; S.ev.sel = +tr.dataset.i; if (p != null) evPatch(p); evPatch(S.ev.sel); evDetail(); } });
+	evRows();
+	if (S.ev.sel != null && c.list[S.ev.sel]) evDetail();
+}
+function evRowHTML(i) {
+	const it = S.sec.events.list[i], el = it.el, on = evOn(el);
+	return '<tr data-i="' + i + '" class="' + (S.ev.sel === i ? 'sel' : '') + '"><td><div>' + esc(evLabel(it.name)) + '</div><div class="cls" style="font-size:12px;color:#aaa">' + esc(it.name) + '</div></td>' +
+		'<td>' + esc(evKind(it.name)) + '</td><td class="num">' + num(el, 'nominal', 0) + '</td><td class="num">' + mins(num(el, 'lifetime', 0)) + '</td>' +
+		'<td><span class="badge" style="border:1px solid ' + (on ? '#81c995;color:#81c995' : '#555;color:#aaa') + '">' + (on ? 'On' : 'Off') + '</span></td><td>' + editedBadge(it) + '</td></tr>';
+}
+function evRows() {
+	const q = S.ev.q.trim().toLowerCase(), list = [];
+	S.sec.events.list.forEach((it, i) => { if ((S.ev.kind === 'All' || evKind(it.name) === S.ev.kind) && (!q || (it.name + ' ' + evLabel(it.name)).toLowerCase().includes(q))) list.push(i); });
+	$('evRows').innerHTML = list.map(evRowHTML).join('') || '<tr><td colspan="6" style="color:#aaa">No events match.</td></tr>';
+	$('evMore').textContent = 'Showing ' + list.length + ' of ' + S.sec.events.list.length + ' events · click a row to edit it';
+}
+function evPatch(i) { const tr = document.querySelector('#evRows tr[data-i="' + i + '"]'); if (tr) tr.outerHTML = evRowHTML(i); }
+function evSummary(el) {
+	const ch = kids(kid(el, 'children') || el, 'child').map(c => c.getAttribute('type')).filter(Boolean);
+	const pos = (kid(el, 'position') || { textContent: '' }).textContent.trim();
+	return [['Status', evOn(el) ? 'On' : 'Off: it never spawns'], ['At once', num(el, 'min', 0) + ' to ' + num(el, 'max', 0) + ', aims for ' + num(el, 'nominal', 0)],
+		['Lasts', mins(num(el, 'lifetime', 0))], ['Spawns', EV_POSITION[pos] || pos || '—'], ['Objects', ch.length ? ch.join(', ') : 'None']]
+		.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd title="' + esc(v) + '">' + esc(v) + '</dd>').join('');
+}
+function evDetail() {
+	const it = S.sec.events.list[S.ev.sel], el = it.el, o = entryOrig(it);
+	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
+	const sel = (tag, map) => { const cur = (kid(el, tag) || { textContent: '' }).textContent.trim(); const opts = Object.keys(map); if (cur && !opts.includes(cur)) opts.push(cur);
+		return '<select data-sel="' + tag + '" style="margin:0">' + opts.map(k => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(map[k] || k) + '</option>').join('') + '</select>'; };
+	const ch = kids(kid(el, 'children') || el, 'child'), flags = kid(el, 'flags'), on = evOn(el);
+	const det = openSheet(
+		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
+		'<h2 style="font-family:inherit">' + esc(evLabel(it.name)) + '</h2><span class="sub cls">' + esc(it.name) + ' · ' + esc(it.file) + '</span></div>' +
+		'<label class="check" title="On or off (active)"><input type="checkbox" data-active="1"' + (on ? ' checked' : '') + '>On</label></div>' +
+		'<dl class="summary" id="evSum">' + evSummary(el) + '</dl>' +
+		'<div class="fields">' + EV_FIELDS.map(([tag, label, scale, note]) => numField(tag, label, Math.round(num(el, tag, 0) / scale * 100) / 100, was(tag, scale) || note, ' data-scale="' + scale + '"')).join('') +
+		'<label>Where it spawns' + sel('position', EV_POSITION) + '<small>position</small></label><label>Count limit by' + sel('limit', EV_LIMIT) + '<small>limit</small></label></div>' +
+		'<fieldset><legend>What spawns</legend>' + (ch.length ? '<div class="sg-items">' + ch.map((c, i) =>
+			'<div class="sg-row ev-child"><input type="text" class="cls" data-ci="' + i + '" data-ca="type" value="' + esc(c.getAttribute('type') || '') + '" aria-label="Object class" placeholder="Class name">' +
+			['min', 'max', 'lootmin', 'lootmax'].map(a => '<input type="number" data-ci="' + i + '" data-ca="' + a + '" value="' + esc(c.getAttribute(a) || '0') + '" aria-label="' + a + '" title="' + a + '">').join('') +
+			'<button type="button" class="x" data-rmc="' + i + '" aria-label="Remove object">×</button></div>').join('') + '</div>' +
+			'<small class="sub">Per object: count min, max, then loot min, max.</small>' : '<span class="sub">No objects.</span>') +
+		'<button type="button" data-addc="1" style="align-self:flex-start">Add object</button></fieldset>' +
+		'<fieldset><legend>Options</legend>' + EV_FLAGS.map(([k, label]) => '<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
+		sheetActs('evRevert', entryEdited(it), 'Revert event'));
+	const changed = () => { touched(it.file); evPatch(S.ev.sel); $('evSum').innerHTML = evSummary(el); $('evRevert').disabled = !entryEdited(it); };
+	det.oninput = e => {
+		const t = e.target;
+		if (t.dataset.f) {
+			const v = parseFloat(t.value); if (isNaN(v)) return;
+			setKidText(el, t.dataset.f, Math.round(v * +t.dataset.scale));
+			const w = det.querySelector('[data-was="' + t.dataset.f + '"]'); if (w) w.textContent = was(t.dataset.f, +t.dataset.scale) || EV_FIELDS.find(f => f[0] === t.dataset.f)[3];
+			changed();
+		}
+		if (t.dataset.ci) { ch[+t.dataset.ci].setAttribute(t.dataset.ca, t.value.trim()); changed(); }
+	};
+	det.onchange = e => {
+		const t = e.target;
+		if (t.dataset.active) { setKidText(el, 'active', t.checked ? 1 : 0); changed(); }
+		if (t.dataset.sel) { setKidText(el, t.dataset.sel, t.value); changed(); }
+		if (t.dataset.flag) { const f = kid(el, 'flags') || addKid(el, 'flags', Object.fromEntries(EV_FLAGS.map(([k]) => [k, '0']))); f.setAttribute(t.dataset.flag, t.checked ? '1' : '0'); changed(); }
+	};
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		if (b.dataset.close) return closeSheet();
+		if (b.dataset.rmc) { removeKid(ch[+b.dataset.rmc]); changed(); return evDetail(); }
+		if (b.dataset.addc) { const box = kid(el, 'children') || addKid(el, 'children'); addKid(box, 'child', { lootmax: '0', lootmin: '0', max: '1', min: '1', type: '' }); changed(); return evDetail(); }
+		if (b.id === 'evRevert') { revertEntry(it); evPatch(S.ev.sel); return evDetail(); }
+	};
+}
+
+// ---- Easy: Spawn gear (cfgspawnabletypes.xml) -----------------------------------
+async function renderSpawn() {
+	const main = $('main');
+	let c = S.sec.spawn;
+	if (!c) {
+		main.innerHTML = emptyBox('Reading the spawn gear files…');
+		try { c = { list: await loadEntries(await ceFilesOfType('spawnabletypes', ['cfgspawnabletypes.xml']), 'type') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		S.sec.spawn = c;
+	}
+	if (S.mode !== 'easy' || S.section !== 'spawn') return;
+	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>cfgspawnabletypes.xml</b> to edit spawn gear.'); return; }
+	main.innerHTML = searchBox('sgQ', 'Find an item', 'Search by class name, e.g. AKM', S.sg.q) +
+		'<div class="eco-table"><table><thead><tr><th>Item</th><th class="num">Attachments</th><th class="num">Cargo</th><th>Wear</th><th>Status</th></tr></thead><tbody id="sgRows"></tbody></table></div>' +
+		'<div class="eco-more" id="sgMore"></div>';
+	$('sgQ').addEventListener('input', e => { S.sg.q = e.target.value; S.sg.shown = 200; sgRows(); });
+	$('sgRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.sg.sel; S.sg.sel = +tr.dataset.i; if (p != null) sgPatch(p); sgPatch(S.sg.sel); sgDetail(); } });
+	sgRows();
+	if (S.sg.sel != null && c.list[S.sg.sel]) sgDetail();
+}
+const sgGroups = el => Array.from(el.children).filter(c => c.tagName === 'attachments' || c.tagName === 'cargo');
+function sgWear(el) {
+	const d = kid(el, 'damage');
+	if (!d) return 'Any';
+	return Math.round(parseFloat(d.getAttribute('min') || 0) * 100) + '–' + Math.round(parseFloat(d.getAttribute('max') || 1) * 100) + '%';
+}
+function sgRowHTML(i) {
+	const it = S.sec.spawn.list[i], g = sgGroups(it.el);
+	const n = t => g.filter(x => x.tagName === t).length || '–';
+	return '<tr data-i="' + i + '" class="' + (S.sg.sel === i ? 'sel' : '') + '"><td class="cls">' + esc(it.name) + '</td><td class="num">' + n('attachments') + '</td><td class="num">' + n('cargo') + '</td>' +
+		'<td>' + esc(sgWear(it.el)) + '</td><td>' + editedBadge(it) + '</td></tr>';
+}
+function sgRows() {
+	const q = S.sg.q.trim().toLowerCase(), list = [];
+	S.sec.spawn.list.forEach((it, i) => { if (!q || it.name.toLowerCase().includes(q)) list.push(i); });
+	const shown = list.slice(0, S.sg.shown);
+	$('sgRows').innerHTML = shown.map(sgRowHTML).join('') || '<tr><td colspan="5" style="color:#aaa">No items match.</td></tr>';
+	$('sgMore').innerHTML = 'Showing ' + shown.length + ' of ' + list.length + ' items' + (list.length > shown.length ? ' <button type="button" id="sgMoreBtn">Show more</button>' : '') + ' · click a row to edit it';
+	const m = $('sgMoreBtn'); if (m) m.onclick = () => { S.sg.shown += 400; sgRows(); };
+}
+function sgPatch(i) { const tr = document.querySelector('#sgRows tr[data-i="' + i + '"]'); if (tr) tr.outerHTML = sgRowHTML(i); }
+const pct = v => Math.round(parseFloat(v == null || v === '' ? 1 : v) * 100);
+function sgDetail() {
+	const it = S.sec.spawn.list[S.sg.sel], el = it.el, groups = sgGroups(el), dmg = kid(el, 'damage');
+	let na = 0, nc = 0;
+	const det = openSheet(
+		'<div style="display:flex;flex-direction:column;gap:4px"><h2>' + esc(it.name) + '</h2><span class="sub">What it spawns with · ' + esc(it.file) + '</span></div>' +
+		'<div class="fields"><label>Wear from (%)<input type="number" min="0" max="100" data-dmg="min" value="' + (dmg ? pct(dmg.getAttribute('min') || 0) : '') + '" placeholder="Any"><small>damage min · 0 is pristine</small></label>' +
+		'<label>Wear to (%)<input type="number" min="0" max="100" data-dmg="max" value="' + (dmg ? pct(dmg.getAttribute('max')) : '') + '" placeholder="Any"><small>damage max · 100 is ruined</small></label></div>' +
+		'<label class="check"><input type="checkbox" data-hoarder="1"' + (kid(el, 'hoarder') ? ' checked' : '') + '>Players store loot in it (hoarder)</label>' +
+		groups.map((g, gi) => {
+			const title = g.tagName === 'attachments' ? 'Attachments group ' + (++na) : 'Cargo group ' + (++nc), preset = g.getAttribute('preset');
+			return '<fieldset class="sg-group"><legend>' + esc(title) + '</legend>' +
+				(preset ? '<span class="sub">Uses the preset <b>' + esc(preset) + '</b> (cfgrandompresets.xml). Edit it in Pro mode.</span>' :
+				'<div class="sg-row"><span style="flex:1">Chance this group spawns</span><input type="number" class="pct" min="0" max="100" data-gc="' + gi + '" value="' + pct(g.getAttribute('chance')) + '" aria-label="Group chance"><span>%</span></div>' +
+				kids(g, 'item').map((x, ii) => '<div class="sg-row"><input type="text" class="cls" style="flex:1" data-gi="' + gi + ':' + ii + '" data-k="name" value="' + esc(x.getAttribute('name') || '') + '" aria-label="Item class" placeholder="Class name">' +
+					'<input type="number" class="pct" min="0" max="100" data-gi="' + gi + ':' + ii + '" data-k="chance" value="' + pct(x.getAttribute('chance')) + '" aria-label="Item chance"><span>%</span>' +
+					'<button type="button" class="x" data-rmi="' + gi + ':' + ii + '" aria-label="Remove item">×</button></div>').join('') +
+				'<div class="sg-row"><button type="button" data-addi="' + gi + '">Add item</button><span style="flex:1"></span><button type="button" data-rmg="' + gi + '">Remove group</button></div>') +
+				'</fieldset>';
+		}).join('') +
+		'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-addg="attachments">Add attachment group</button><button type="button" data-addg="cargo">Add cargo group</button></div>' +
+		'<p class="sub" style="margin:0">One item is picked from each group that spawns, by its chance.</p>' +
+		sheetActs('sgRevert', entryEdited(it), 'Revert item'));
+	const changed = () => { touched(it.file); sgPatch(S.sg.sel); $('sgRevert').disabled = !entryEdited(it); };
+	const frac = v => (Math.max(0, Math.min(100, v)) / 100).toFixed(2);
+	det.oninput = e => {
+		const t = e.target, v = parseFloat(t.value);
+		if (t.dataset.dmg) {
+			if (t.value === '') return;
+			if (isNaN(v)) return;
+			const d = kid(el, 'damage') || addKid(el, 'damage', { min: '0.0', max: '1.0' });
+			d.setAttribute(t.dataset.dmg, frac(v)); changed();
+		}
+		if (t.dataset.gc && !isNaN(v)) { groups[+t.dataset.gc].setAttribute('chance', frac(v)); changed(); }
+		if (t.dataset.gi) {
+			const [gi, ii] = t.dataset.gi.split(':').map(Number), x = kids(groups[gi], 'item')[ii];
+			if (t.dataset.k === 'name') x.setAttribute('name', t.value.trim()); else if (!isNaN(v)) x.setAttribute('chance', frac(v));
+			changed();
+		}
+	};
+	det.onchange = e => {
+		const t = e.target;
+		if (t.dataset.hoarder) { const h = kid(el, 'hoarder'); if (t.checked && !h) addKid(el, 'hoarder'); if (!t.checked && h) removeKid(h); changed(); }
+	};
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		if (b.dataset.close) return closeSheet();
+		if (b.dataset.rmi) { const [gi, ii] = b.dataset.rmi.split(':').map(Number); removeKid(kids(groups[gi], 'item')[ii]); changed(); return sgDetail(); }
+		if (b.dataset.addi) { addKid(groups[+b.dataset.addi], 'item', { name: '', chance: '1.00' }); changed(); return sgDetail(); }
+		if (b.dataset.rmg) { removeKid(groups[+b.dataset.rmg]); changed(); return sgDetail(); }
+		if (b.dataset.addg) { addKid(el, b.dataset.addg, { chance: '1.00' }); changed(); return sgDetail(); }
+		if (b.id === 'sgRevert') { revertEntry(it); sgPatch(S.sg.sel); return sgDetail(); }
+	};
+}
+
+// ---- Easy: World settings (globals.xml) -----------------------------------------
+const GLOBALS = {
+	CleanupLifetimeDeadPlayer: ['cleanup', 'Dead player bodies', 'How long a dead player\'s body stays.', 'sec'],
+	CleanupLifetimeDeadAnimal: ['cleanup', 'Dead animals', 'How long an animal carcass stays.', 'sec'],
+	CleanupLifetimeDeadInfected: ['cleanup', 'Dead infected', 'How long a dead infected stays.', 'sec'],
+	CleanupLifetimeRuined: ['cleanup', 'Ruined items', 'How long a ruined item stays.', 'sec'],
+	CleanupLifetimeDefault: ['cleanup', 'Other items', 'How long other dropped items stay, when they have no lifetime of their own.', 'sec'],
+	CleanupLifetimeLimit: ['cleanup', 'Cleanup limit', 'Advanced: a cap the cleanup uses.', ''],
+	CleanupAvoidance: ['cleanup', 'Not near players', 'Nothing is cleaned up this close to a player.', 'm'],
+	ZombieMaxCount: ['limits', 'Most infected', 'Infected alive on the map at once.', ''],
+	AnimalMaxCount: ['limits', 'Most animals', 'Animals alive on the map at once.', ''],
+	ZoneSpawnDist: ['limits', 'Spawn distance', 'Infected and animals spawn within this distance of players.', 'm'],
+	LootDamageMin: ['loot', 'Least wear', 'Loot spawns at least this worn (0 to 1).', ''],
+	LootDamageMax: ['loot', 'Most wear', 'Loot spawns at most this worn (0 to 1).', ''],
+	LootSpawnAvoidance: ['loot', 'Not near players', 'Loot doesn\'t spawn this close to a player.', 'm'],
+	LootProxyPlacement: ['loot', 'On shelves and tables', '1: loot sits on furniture; 0: on the floor only.', ''],
+	InitialSpawn: ['loot', 'Loot at server start', 'Percent of loot spawned when the server starts.', '%'],
+	SpawnInitial: ['loot', 'Initial spawn', 'Advanced: the initial loot spawn setting.', ''],
+	RestartSpawn: ['loot', 'Respawn after restart', 'Advanced: loot respawning after a restart.', ''],
+	RespawnAttempt: ['loot', 'Respawn attempts', 'Advanced: tries per item when respawning.', ''],
+	RespawnLimit: ['loot', 'Respawn limit', 'Advanced: items respawned per cycle.', ''],
+	RespawnTypes: ['loot', 'Respawn types', 'Advanced: item types respawned per cycle.', ''],
+	TimeLogin: ['players', 'Login wait', 'Countdown before a player is in the game.', 'sec'],
+	TimeLogout: ['players', 'Logout wait', 'Countdown before a player leaves.', 'sec'],
+	TimeHopping: ['players', 'Server hop wait', 'Extra wait after joining from another server.', 'sec'],
+	TimePenalty: ['players', 'Penalty time', 'Advanced: extra wait after leaving early.', 'sec'],
+	FlagRefreshFrequency: ['bases', 'Flag refresh', 'How often a territory flag must be raised to keep its base from decaying.', 'sec'],
+	FlagRefreshMaxDuration: ['bases', 'Flag protection', 'The longest a raised flag protects a base.', 'sec'],
+	IdleModeCountdown: ['other', 'Idle after', 'With no players, the economy pauses after this.', 'sec'],
+	IdleModeStartup: ['other', 'Start idle', '1: the economy starts paused until a player joins.', ''],
+	FoodDecay: ['other', 'Food goes bad', '1 on, 0 off.', ''],
+	WorldWetTempUpdate: ['other', 'Weather on items', '1: rain and temperature affect items.', ''],
+};
+const GLOBAL_GROUPS = [['cleanup', 'Cleanup'], ['limits', 'Limits'], ['loot', 'Loot'], ['players', 'Players'], ['bases', 'Bases'], ['other', 'Other']];
+async function renderGlobals() {
+	const main = $('main');
+	let c = S.sec.globals;
+	if (!c) {
+		main.innerHTML = emptyBox('Reading globals.xml…');
+		try { c = { list: await loadEntries(['db/globals.xml'].filter(has), 'var') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		S.sec.globals = c;
+	}
+	if (S.mode !== 'easy' || S.section !== 'globals') return;
+	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>db/globals.xml</b> to edit world settings.'); return; }
+	const groupOf = it => (GLOBALS[it.name] || ['other'])[0];
+	const used = GLOBAL_GROUPS.filter(([k]) => c.list.some(it => groupOf(it) === k));
+	main.innerHTML = chipRow('glTabs', 'Group', [['all', 'All']].concat(used), S.gl.tab) + '<div id="glBody" style="display:flex;flex-direction:column;gap:12px;max-width:860px"></div>';
+	wireChips('glTabs', k => { S.gl.tab = k; body(); });
+	function body() {
+		$('glBody').innerHTML = used.filter(([k]) => S.gl.tab === 'all' || S.gl.tab === k).map(([k, title]) =>
+			'<section class="gl-group"><h2>' + esc(title) + '</h2>' + c.list.map((it, i) => [it, i]).filter(([it]) => groupOf(it) === k).map(([it, i]) => {
+				const g = GLOBALS[it.name] || ['other', it.name, 'A setting ReCON doesn\'t describe yet.', ''], v = it.el.getAttribute('value') || '';
+				return '<label class="gl-row"><span><b>' + esc(g[1]) + '</b> <code>' + esc(it.name) + '</code><small>' + esc(g[2]) + '</small></span>' +
+					'<span class="gl-in"><input type="number" step="any" data-gv="' + i + '" value="' + esc(v) + '" aria-label="' + esc(g[1]) + '"><span>' + esc(g[3]) + '</span></span>' +
+					'<small class="gl-was" data-glw="' + i + '">' + esc(glWas(it)) + '</small></label>';
+			}).join('') + '</section>').join('');
+	}
+	body();
+	$('glBody').oninput = e => {
+		const t = e.target; if (!t.dataset.gv) return;
+		const it = c.list[+t.dataset.gv], v = parseFloat(t.value); if (isNaN(v)) return;
+		it.el.setAttribute('value', it.el.getAttribute('type') === '0' ? String(Math.round(v)) : t.value.trim());
+		touched(it.file);
+		$('main').querySelector('[data-glw="' + t.dataset.gv + '"]').textContent = glWas(it);
+	};
+}
+function glWas(it) { const o = entryOrig(it); const a = o && o.getAttribute('value'); return a != null && a !== it.el.getAttribute('value') ? 'was ' + a : ''; }
+
+// ---- Easy: Map areas (cfgeventspawns.xml) ----------------------------------------
+async function mapPicture() {
+	if (S.mapInfo !== undefined) return S.mapInfo;
+	S.mapInfo = null;
+	try {
+		const t = await api('GET', '/api/mod/tiers');
+		if (t.found) {
+			S.mapInfo = { world: t.grid.world, size: t.grid.sizeX, url: '' };
+			const r = await fetch('/api/mod/map/' + encodeURIComponent(t.grid.world) + '/tiles');
+			if (r.ok) { const d = await r.json(); S.mapInfo.url = '/api/mod/map/' + encodeURIComponent(t.grid.world) + '/tile/0/0_0.' + d.ext + '?v=' + d.version; }
+		}
+	} catch (e) { }
+	return S.mapInfo;
+}
+async function renderAreas() {
+	const main = $('main');
+	let c = S.sec.areas;
+	if (!c) {
+		main.innerHTML = emptyBox('Reading cfgeventspawns.xml…');
+		try { c = { list: await loadEntries(['cfgeventspawns.xml'].filter(has), 'event') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		S.sec.areas = c;
+	}
+	const pic = await mapPicture();
+	if (S.mode !== 'easy' || S.section !== 'areas') return;
+	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>cfgeventspawns.xml</b> to edit where events spawn.'); return; }
+	let max = 0;
+	for (const it of c.list) for (const p of kids(it.el, 'pos')) max = Math.max(max, parseFloat(p.getAttribute('x')) || 0, parseFloat(p.getAttribute('z')) || 0);
+	c.size = pic && pic.size ? pic.size : Math.ceil(max / 1024) * 1024 || 15360;
+	c.pic = pic && pic.url;
+	if (S.ma.sel == null || !c.list[S.ma.sel]) S.ma.sel = Math.max(0, c.list.findIndex(it => kids(it.el, 'pos').length));
+	main.innerHTML = '<div class="ma-wrap"><div class="ma-list" id="maList"></div><div class="ma-main" id="maMain"></div></div>';
+	$('maList').onclick = e => { const b = e.target.closest('button'); if (b) { S.ma.sel = +b.dataset.i; S.ma.pt = 0; maList(); maMain(); } };
+	maList(); maMain();
+}
+function maList() {
+	const c = S.sec.areas;
+	$('maList').innerHTML = '<span class="label">Events with spots</span>' + c.list.map((it, i) =>
+		'<button type="button" data-i="' + i + '" class="' + (S.ma.sel === i ? 'on' : '') + '"><span>' + esc(evLabel(it.name)) + '</span><small>' + kids(it.el, 'pos').length + (entryEdited(it) ? ' · edited' : '') + '</small></button>').join('');
+}
+function maMain() {
+	const c = S.sec.areas, it = c.list[S.ma.sel], pos = kids(it.el, 'pos'), size = c.size;
+	const dot = (p, i) => 'left:' + (parseFloat(p.getAttribute('x')) / size * 100) + '%;top:' + (100 - parseFloat(p.getAttribute('z')) / size * 100) + '%';
+	$('maMain').innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
+		'<h2 style="margin:0;font-size:18px">' + esc(evLabel(it.name)) + ' <span class="cls" style="font-size:12px;color:#aaa;font-weight:400">' + esc(it.name) + '</span></h2>' +
+		'<span class="sub" id="maCount">' + pos.length + ' spots · click the map to add one</span></div>' +
+		'<div class="ma-map" id="maMap" role="img" aria-label="Map with this event\'s spots"' + (c.pic ? ' style="background-image:url(\'' + esc(c.pic) + '\')"' : '') + '>' +
+		pos.map((p, i) => '<button type="button" class="ma-dot' + (i === S.ma.pt ? ' on' : '') + '" data-pt="' + i + '" style="' + dot(p) + '" aria-label="Spot ' + (i + 1) + '"></button>').join('') +
+		'<span class="ma-size">' + (size / 1000) + ' km</span></div>' +
+		'<div class="eco-table" style="max-width:560px"><table><thead><tr><th>#</th><th class="num">East (m)</th><th class="num">North (m)</th><th class="num">Facing (°)</th><th></th></tr></thead><tbody>' +
+		pos.map((p, i) => '<tr data-pt="' + i + '" class="' + (i === S.ma.pt ? 'sel' : '') + '"><td>' + (i + 1) + '</td>' +
+			['x', 'z', 'a'].map(k => '<td class="num"><input type="number" step="any" data-pa="' + k + '" data-pi="' + i + '" value="' + esc(p.getAttribute(k) || '0') + '" style="width:110px;margin:0;text-align:right"></td>').join('') +
+			'<td><button type="button" class="x" data-rmp="' + i + '" aria-label="Remove spot">×</button></td></tr>').join('') +
+		'</tbody></table></div>' +
+		'<div><button type="button" id="maRevert"' + (entryEdited(it) ? '' : ' disabled') + '>Revert event</button></div>';
+	const changed = () => { touched(it.file); $('maRevert').disabled = !entryEdited(it); };
+	$('maMap').onclick = e => {
+		const d = e.target.closest('.ma-dot');
+		if (d) { S.ma.pt = +d.dataset.pt; return maMain(); }
+		const r = $('maMap').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * size, z = (1 - (e.clientY - r.top) / r.height) * size;
+		addKid(it.el, 'pos', { x: x.toFixed(2), z: z.toFixed(2), a: '0' });
+		S.ma.pt = pos.length; changed(); maList(); maMain();
+	};
+	$('maMain').oninput = e => {
+		const t = e.target; if (!t.dataset.pa) return;
+		const v = parseFloat(t.value); if (isNaN(v)) return;
+		const p = pos[+t.dataset.pi]; p.setAttribute(t.dataset.pa, t.value.trim());
+		const dEl = $('maMap').querySelector('[data-pt="' + t.dataset.pi + '"]'); if (dEl) dEl.setAttribute('style', dot(p));
+		changed();
+	};
+	$('maMain').onclick = e => {
+		const b = e.target.closest('button'); if (!b || b.classList.contains('ma-dot')) return;
+		if (b.dataset.rmp) { removeKid(pos[+b.dataset.rmp]); S.ma.pt = 0; changed(); maList(); return maMain(); }
+		if (b.id === 'maRevert') { revertEntry(it); S.ma.pt = 0; maList(); return maMain(); }
+	};
+	$('maMain').querySelector('tbody').onclick = e => { const tr = e.target.closest('tr'); if (tr && !e.target.closest('input,button')) { S.ma.pt = +tr.dataset.pt; maMain(); } };
+}
+
 // ---- Pro: raw XML for any file ----------------------------------------------
 function syncProText() {
 	const ta = $('code');
 	if (S.mode !== 'pro' || !ta || !S.docs[S.proFile]) return;
 	const d = S.docs[S.proFile];
-	if (ta.value !== docText(S.proFile)) { d.text = ta.value; d.dirty = true; d.dom = null; S.itemsCache = null; }
+	if (ta.value !== docText(S.proFile)) { d.text = ta.value; d.dirty = true; d.dom = null; resetCaches(); }
 }
 async function renderPro() {
 	if (!has(S.proFile)) S.proFile = S.files[0].path;
@@ -654,7 +1107,7 @@ async function renderPro() {
 	$('revertBtn').onclick = () => inlineConfirm($('revertBtn'), 'Revert ' + path, async () => {
 		try {
 			await api('POST', '/api/economy/revert', { path });
-			delete S.docs[path]; S.itemsCache = null; S.problems = [];
+			delete S.docs[path]; resetCaches(); S.problems = [];
 			await loadStatus(); msg('Reverted ' + path + ' to the server copy.', 'good'); render();
 		} catch (e) { msg(e.message, 'bad'); }
 	});
@@ -666,7 +1119,7 @@ async function renderPro() {
 		const lines = () => { const n = ta.value.split('\n').length; let s = ''; for (let i = 1; i <= n; i++) s += i + '\n'; gut.textContent = s; $('proLeft').textContent = path + ' · ' + n + ' lines'; };
 		lines();
 		let t = null;
-		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = ta.value; dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; S.itemsCache = null; renderTop(); autosave(); clearTimeout(t); t = setTimeout(lines, 200); });
+		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = ta.value; dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; resetCaches(); renderTop(); autosave(); clearTimeout(t); t = setTimeout(lines, 200); });
 		ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
 		ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
 	} else if (S.proTab === 'diff') {
@@ -797,7 +1250,7 @@ async function importFiles(items) {
 		const r = await fetch('/api/economy/import', { method: 'POST', body });
 		const d = await r.json();
 		if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
-		S.docs = {}; S.itemsCache = null; S.sel = null;
+		S.docs = {}; resetCaches(); S.sel = null;
 		await loadStatus();
 		msg('Imported ' + d.imported + (d.imported === 1 ? ' file' : ' files') + '.' + (d.skipped && d.skipped.length ? ' Skipped: ' + d.skipped.join(', ') : ''), d.skipped && d.skipped.length ? 'warn' : 'good');
 		render();
@@ -855,7 +1308,7 @@ $('downloadBtn').onclick = async () => {
 		a.href = url; a.download = 'recon-economy-changes.zip'; document.body.append(a); a.click(); a.remove();
 		setTimeout(() => URL.revokeObjectURL(url), 10000);
 		const n = S.files.filter(f => f.hasChanges).length;
-		S.downloaded = true; S.docs = {}; S.itemsCache = null;
+		S.downloaded = true; S.docs = {}; resetCaches();
 		await loadStatus(); render();
 		msg('Exported ' + n + (n === 1 ? ' file' : ' files') + '. Unzip into the mission folder, keeping the folders (db/…), and restart the server.', 'good');
 	} catch (e) { msg('Export stopped: ' + e.message, 'bad'); }
