@@ -93,6 +93,25 @@
 .problems .where { color: #aaa; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
 .problems p { margin: 0; padding: 16px 12px; color: #aaa; }
 .pro-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid #333; font-size: 12px; color: #aaa; }
+#helpDlg { width: min(680px, 94vw); max-height: 86vh; box-sizing: border-box; padding: 0; border: 1px solid #555; border-radius: 8px;
+	background: var(--color-surface, #222); color: var(--color-text, #eee); }
+#helpDlg::backdrop { background: #0009; }
+#helpDlg .hd { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px;
+	background: var(--color-surface, #222); border-bottom: 1px solid #333; }
+#helpDlg .hd h2 { margin: 0; font-size: 18px; }
+#helpDlg .hb { padding: 4px 20px 20px; font-size: 14px; line-height: 1.5; }
+#helpDlg h3 { margin: 20px 0 8px; font-size: 15px; }
+#helpDlg dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
+#helpDlg dt { font-weight: 600; }
+#helpDlg dt code, #helpDlg p code { font-weight: 400; color: #aaa; font-size: 12px; }
+#helpDlg dd { margin: 0; color: #ccc; }
+#helpDlg ol { margin: 0; padding-left: 20px; color: #ccc; }
+#helpDlg p { margin: 0 0 8px; color: #ccc; }
+@media (max-width: 600px) {
+	#helpDlg { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; border: 0; }
+	#helpDlg dl { grid-template-columns: 1fr; gap: 2px; }
+	#helpDlg dd { margin-bottom: 8px; }
+}
 </style>
 {{template "theme" .}}
 </head>
@@ -108,6 +127,7 @@
 		<button type="button" id="exportBtn">Export</button>
 		<button type="button" id="saveBtn">Save draft</button>
 		<button type="button" id="publishBtn">Publish</button>
+		<button type="button" id="helpBtn" aria-haspopup="dialog">Help</button>
 	</div>
 </div>
 <div class="eco-info">
@@ -119,6 +139,52 @@
 	<main class="eco-main" id="main"></main>
 	<section class="eco-detail" id="detail" aria-label="Item details" hidden></section>
 </div>
+<dialog id="helpDlg" aria-labelledby="helpTitle">
+	<div class="hd"><h2 id="helpTitle">How the economy works</h2><button type="button" id="helpClose">Close</button></div>
+	<div class="hb">
+		<p>DayZ's Central Economy (CE) keeps the world stocked: it counts every item and spawns more when there are too few. These files tell it what, how many and where.</p>
+		<h3>Making a change</h3>
+		<ol>
+			<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder.</li>
+			<li>Edit in <b>Easy</b> (forms) or <b>Pro</b> (the raw XML). Both change the same files.</li>
+			<li><b>Save draft</b> keeps your edits in ReCON. Nothing on the server changes yet.</li>
+			<li><b>Publish</b> has recon-mod write the files on the server (it keeps a <code>.recon-bak</code> copy of each).</li>
+			<li><b>Restart the server.</b> DayZ reads these files only when it starts.</li>
+		</ol>
+		<h3>Item values (types.xml)</h3>
+		<dl>
+			<dt>Amount on the map <code>nominal</code></dt><dd>How many the CE aims to keep in the world. 0 means it never spawns on its own.</dd>
+			<dt>Respawn when below <code>min</code></dt><dd>When fewer than this are counted, the CE spawns more, up to the amount on the map. Keep it below the amount on the map.</dd>
+			<dt>Despawn after <code>lifetime</code></dt><dd>How long one lies untouched before it's cleaned up. The file stores seconds.</dd>
+			<dt>Restock wait <code>restock</code></dt><dd>How long the CE waits before respawning after the count drops. 0 means as soon as it can. The file stores seconds.</dd>
+			<dt>Spawn priority <code>cost</code></dt><dd>Its place in the spawn queue. 100 is normal; leave it unless you have a reason.</dd>
+			<dt>Quantity <code>quantmin</code> <code>quantmax</code></dt><dd>How full it spawns, in percent: rounds in a magazine, water in a bottle. -1 uses the item's default.</dd>
+			<dt>Category <code>category</code></dt><dd>The kind of item (weapons, clothes, food…). Spawn points in buildings take only some categories.</dd>
+		</dl>
+		<h3>Where it spawns</h3>
+		<dl>
+			<dt>Spawn places <code>usage</code></dt><dd>The kinds of buildings and areas it can appear in: Military, Police, Town, Farm… None selected means any.</dd>
+			<dt>Loot Tiers <code>value</code></dt><dd>Zones of the map, usually Tier 1 on the coast up to Tier 4 deep inland. The item spawns only in the tiers selected; none means any. Some maps have more tiers. See them on the Live Map under Overlays › Loot tiers.</dd>
+		</dl>
+		<h3>What counts toward the map amount <code>flags</code></h3>
+		<dl>
+			<dt>Lying on the map</dt><dd>Items on the ground or in buildings count.</dd>
+			<dt>Inside containers</dt><dd>Items inside other items (bags, cars, crates) count.</dd>
+			<dt>In tents and stashes</dt><dd>Items players stored in tents, barrels and stashes count.</dd>
+			<dt>On players</dt><dd>Items players carry count.</dd>
+			<dt>Crafted only</dt><dd>Players make it; the CE never spawns it.</dd>
+			<dt>Dynamic event loot only</dt><dd>It spawns only at events such as heli crashes.</dd>
+		</dl>
+		<p style="margin-top:8px">The more places that count, the fewer spawn: if players hoard an item in tents, the CE spawns fewer new ones.</p>
+		<h3>The other sections</h3>
+		<dl>
+			<dt>Events <code>events.xml</code></dt><dd>Heli crashes, convoys, animals and zombies: how many, how often, and whether they're on.</dd>
+			<dt>Spawn gear <code>cfgspawnabletypes.xml</code></dt><dd>What items spawn with: attachments on a gun, items in a bag.</dd>
+			<dt>World settings <code>globals.xml</code></dt><dd>Server-wide values: cleanup timers, animal and zombie limits.</dd>
+			<dt>Map areas <code>cfgeventspawns.xml</code></dt><dd>Where on the map each event can spawn.</dd>
+		</dl>
+	</div>
+</dialog>
 <script>
 (() => {
 'use strict';
@@ -721,6 +787,9 @@ async function pollPublish() {
 	else { S.published = true; msg('Published ' + P.files.length + (P.files.length === 1 ? ' file.' : ' files.'), 'good'); }
 	render();
 }
+$('helpBtn').onclick = () => $('helpDlg').showModal();
+$('helpClose').onclick = () => $('helpDlg').close();
+$('helpDlg').addEventListener('click', e => { if (e.target === $('helpDlg')) $('helpDlg').close(); });
 window.addEventListener('beforeunload', e => { syncProText(); if (anyDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
 loadStatus().then(render).catch(e => { $('wsLine').textContent = e.message; });
