@@ -32,7 +32,7 @@
 .chip.on { background: #8ab4f8; border-color: #8ab4f8; color: #111; }
 /* The item's spawn places and tiers: 4 to a row, fixed in place when clicked. */
 .chips.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.chips.grid4 .chip { padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.chips.grid4 .chip { padding: 4px 6px; min-height: 40px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .eco-table { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
 .eco-table table { min-width: 620px; table-layout: auto; }
 .eco-table tbody tr { cursor: pointer; }
@@ -463,18 +463,29 @@ async function typeFiles() {
 	}
 	return out;
 }
+// limits is the spawn places, tiers and categories (cfglimitsdefinition.xml)
+// and the named groups of them (cfglimitsdefinitionuser.xml: Tier12 is
+// Tier1 + Tier2), which items name as <value user="Tier12"/>.
 async function limits() {
-	const L = { usage: [], value: [], category: [] };
-	for (const p of ['cfglimitsdefinition.xml', 'cfglimitsdefinitionuser.xml']) {
-		if (!has(p)) continue;
-		try {
-			await getDoc(p);
-			const dom = docTree(p).dom;
-			for (const [list, tag] of [['usage', 'usageflags'], ['value', 'valueflags'], ['category', 'categories']])
-				for (const g of dom.getElementsByTagName(tag)) for (const c of g.children) { const n = c.getAttribute('name'); if (n && !L[list].includes(n)) L[list].push(n); }
-		} catch (e) { }
-	}
+	const L = { usage: [], value: [], category: [], usageUser: [], valueUser: [] };
+	const read = async p => { if (!has(p)) return null; try { await getDoc(p); return docTree(p).dom; } catch (e) { return null; } };
+	const base = await read('cfglimitsdefinition.xml');
+	if (base) for (const [list, tag] of [['usage', 'usageflags'], ['value', 'valueflags'], ['category', 'categories']])
+		for (const g of base.getElementsByTagName(tag)) for (const c of g.children) { const n = c.getAttribute('name'); if (n && !L[list].includes(n)) L[list].push(n); }
+	const user = await read('cfglimitsdefinitionuser.xml');
+	if (user) for (const [list, tag, member] of [['usageUser', 'usageflags', 'usage'], ['valueUser', 'valueflags', 'value']])
+		for (const g of user.getElementsByTagName(tag)) for (const u of kids(g, 'user')) {
+			const n = u.getAttribute('name');
+			if (n && !L[list].some(x => x.name === n)) L[list].push({ name: n, members: names(u, member) });
+		}
 	return L;
+}
+const userNames = (el, tag) => kids(el, tag).map(c => c.getAttribute('user') || '').filter(Boolean);
+// groupLabel says what a group covers: Tiers 1+2, Town + Village.
+function groupLabel(g, tiers) {
+	if (!g.members.length) return g.name;
+	if (tiers && g.members.every(m => /^Tier\d+$/.test(m))) return 'Tiers ' + g.members.map(m => m.slice(4)).join('+');
+	return g.members.join(' + ');
 }
 // loadItems reads every item from the types files (once per mode switch).
 async function loadItems() {
@@ -495,6 +506,8 @@ async function loadItems() {
 	for (const it of items) {
 		for (const u of names(it.el, 'usage')) if (!seen.usage.has(u)) { seen.usage.add(u); L.usage.push(u); }
 		for (const v of names(it.el, 'value')) if (!seen.value.has(v)) { seen.value.add(v); L.value.push(v); }
+		for (const [list, tag] of [['usageUser', 'usage'], ['valueUser', 'value']])
+			for (const n of userNames(it.el, tag)) if (!L[list].some(x => x.name === n)) L[list].push({ name: n, members: [] });
 		const c = (kid(it.el, 'category') || { getAttribute: () => '' }).getAttribute('name');
 		if (c && !seen.category.has(c)) { seen.category.add(c); L.category.push(c); }
 	}
@@ -567,7 +580,9 @@ function selectItem(i) {
 }
 // itemSummary is the item in five fixed lines (long ones are cut, full on hover).
 function itemSummary(it) {
-	const where = names(it.el, 'usage'), tiers = names(it.el, 'value').map(v => v.replace(/^Tier(\d+)$/, '$1'));
+	const L = S.itemsCache.L, grp = (list, n) => L[list].find(x => x.name === n) || { name: n, members: [] };
+	const where = names(it.el, 'usage').concat(userNames(it.el, 'usage').map(n => groupLabel(grp('usageUser', n), false)));
+	const tiers = names(it.el, 'value').map(v => v.replace(/^Tier(\d+)$/, '$1')).concat(userNames(it.el, 'value').map(n => groupLabel(grp('valueUser', n), true).replace(/^Tiers /, '')));
 	const rows = [['On the map', 'up to ' + num(it.el, 'nominal', 0)], ['Respawns below', String(num(it.el, 'min', 0))],
 		['Despawns after', hours(num(it.el, 'lifetime', 0))], ['Spawns in', where.length ? where.join(', ') : 'Any area'],
 		['Tiers', tiers.length ? tiers.join(', ') : 'Any']];
@@ -594,6 +609,10 @@ function renderDetail() {
 	const it = S.itemsCache.items[S.sel], el = it.el, L = S.itemsCache.L, o = origEl(it), det = $('detail');
 	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
 	const usage = names(el, 'usage'), value = names(el, 'value'), flags = kid(el, 'flags');
+	const usageU = userNames(el, 'usage'), valueU = userNames(el, 'value');
+	const chip = (on, data, val, label) => '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" ' + data + '="' + esc(val) + '" title="' + esc(label) + '">' + esc(label) + '</button>';
+	const groupRow = (title, list, cur, data, tiers) => list.length ? '<span class="sublabel">' + title + '</span><div class="chips grid4">' +
+		list.map(g => chip(cur.includes(g.name), data, g.name, groupLabel(g, tiers))).join('') + '</div>' : '';
 	det.hidden = false;
 	det.innerHTML =
 		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
@@ -604,10 +623,10 @@ function renderDetail() {
 			'<small data-was="' + tag + '">' + esc(was(tag, scale) || note) + '</small></label>').join('') +
 		'<label>Category<select data-cat="1" style="margin:0">' + ['', ...L.category].map(c => '<option value="' + esc(c) + '"' + (c === itemCat(it) ? ' selected' : '') + '>' + esc(c ? catLabel(c) : 'None') + '</option>').join('') + '</select><small>category</small></label>' +
 		'</div>' +
-		'<fieldset><legend>Where it spawns</legend><div class="chips grid4">' + L.usage.map(u =>
-			'<button type="button" class="chip' + (usage.includes(u) ? ' on' : '') + '" aria-pressed="' + usage.includes(u) + '" data-usage="' + esc(u) + '" title="' + esc(u) + '">' + esc(u) + '</button>').join('') + '</div>' +
-		'<span class="sublabel">Loot Tiers</span><div class="chips grid4">' + L.value.map(v =>
-			'<button type="button" class="chip' + (value.includes(v) ? ' on' : '') + '" aria-pressed="' + value.includes(v) + '" data-value="' + esc(v) + '">' + esc(v.replace(/^Tier(\d+)$/, 'Tier $1')) + '</button>').join('') + '</div></fieldset>' +
+		'<fieldset><legend>Where it spawns</legend><div class="chips grid4">' + L.usage.map(u => chip(usage.includes(u), 'data-usage', u, u)).join('') + '</div>' +
+		groupRow('Place groups', L.usageUser, usageU, 'data-usageuser', false) +
+		'<span class="sublabel">Loot Tiers</span><div class="chips grid4">' + L.value.map(v => chip(value.includes(v), 'data-value', v, v.replace(/^Tier(\d+)$/, 'Tier $1'))).join('') + '</div>' +
+		groupRow('Tier groups', L.valueUser, valueU, 'data-valueuser', true) + '</fieldset>' +
 		'<fieldset><legend>What counts toward the map amount</legend>' + FLAGS.map(([k, label]) =>
 			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
 		'<div class="acts"><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button>' +
@@ -639,14 +658,17 @@ function renderDetail() {
 	};
 	det.onclick = e => {
 		const b = e.target.closest('button'); if (!b) return;
-		const toggle = (tag, val) => {
-			const ex = kids(el, tag).find(c => c.getAttribute('name') === val);
-			if (ex) removeKid(ex); else addKid(el, tag, { name: val });
+		const toggle = (tag, val, attr) => {
+			attr = attr || 'name';
+			const ex = kids(el, tag).find(c => c.getAttribute(attr) === val);
+			if (ex) removeKid(ex); else addKid(el, tag, { [attr]: val });
 			const on = !ex; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
 			itemChanged(it);
 		};
 		if (b.dataset.usage) toggle('usage', b.dataset.usage);
 		if (b.dataset.value) toggle('value', b.dataset.value);
+		if (b.dataset.usageuser) toggle('usage', b.dataset.usageuser, 'user');
+		if (b.dataset.valueuser) toggle('value', b.dataset.valueuser, 'user');
 		if (b.id === 'closeItem') { det.hidden = true; document.body.classList.remove('sheet-open'); return; }
 		if (b.id === 'revertItem' && o) {
 			const fresh = el.ownerDocument.importNode(o, true);
