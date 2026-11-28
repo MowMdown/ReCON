@@ -133,6 +133,7 @@ button.danger.go { background: #5c3533 !important; color: #fff !important; borde
 .town.t-village span { font-size: 12px; }
 .town.t-local span, .town.t-camp span, .town.t-ruin span, .town.t-railroadstation span { font-size: 10.5px; font-weight: 500; color: var(--lm-text); }
 .town.t-marine span { font-size: 10.5px; font-style: italic; font-weight: 500; color: var(--lm-accent); }
+.town.t-hill span { font-size: 10px; font-style: italic; font-weight: 500; color: var(--lm-text); }
 #map[data-zb="far"] .town:not(.t-capital):not(.t-city) { display: none; }
 #map[data-zb="mid"] .town:not(.t-capital):not(.t-city):not(.t-village) { display: none; }
 .emark svg, .dmark svg { position: absolute; overflow: visible; cursor: pointer; }
@@ -243,6 +244,8 @@ button.danger.go { background: #5c3533 !important; color: #fff !important; borde
 .mapbar .ovmenu button.ovhead.on { color: var(--lm-text); font-weight: 600; }
 .ovmenu .ovsub .ovpair { display: flex; gap: 2px; }
 .ovmenu .ovsub .ovpair button { flex: 1; }
+.ovmenu .ovsub .tsw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.ovmenu .ovsub .ovnote { font-size: 11px; opacity: .75; padding: 4px 8px; }
 .ovmenu .ovsub .ovsep { height: 1px; background: var(--lm-line); margin: 3px 8px; }
 .ovmenu.legend { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 0 18px; width: 440px; padding: 10px 12px; }
 .legend .lgcol { flex: 1 1 190px; min-width: 0; }
@@ -549,6 +552,8 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 					<button type="button" id="placedBtn" class="ovhead" onclick="togglePlacedOpen()" aria-expanded="false" aria-controls="placedKinds" title="What players placed: bases, tents, storage, traps">Placed objects</button>
 					<div class="ovsub" id="placedKinds" hidden></div>
 					<button type="button" id="townBtn" onclick="toggleTowns()" title="Show the map's town and place names">Towns</button>
+					<button type="button" id="tierBtn" class="ovhead" onclick="toggleTiersOpen()" aria-expanded="false" aria-controls="tierKinds" title="Where each loot tier spawns">Loot tiers</button>
+					<div class="ovsub" id="tierKinds" hidden></div>
 					<button type="button" id="eventBtn" class="ovhead" onclick="toggleEventsOpen()" aria-expanded="false" aria-controls="eventKinds" title="Where events spawn: crashes, convoys, police, gas zones…">Events</button>
 					<div class="ovsub" id="eventKinds" hidden></div>
 					<button type="button" id="gridBtn" onclick="toggleGrid()" title="Show the 1 km grid and its numbers">Grid</button>
@@ -938,6 +943,8 @@ function initMap() {
 	// events/deaths, grid numbers; then grid lines (overlay pane, 400) and
 	// the picture. Popups (700) stay above all.
 	for (const [name, z] of [['players', 640], ['vehicles', 630], ['towns', 620], ['events', 610], ['gridlabels', 450]]) map.createPane(name).style.zIndex = z;
+	map.createPane('tiers').style.zIndex = 390; // under the grid lines
+	map.getPane('tiers').style.pointerEvents = 'none';
 	map.getPane('towns').style.pointerEvents = 'none';
 	map.getPane('gridlabels').style.pointerEvents = 'none';
 	gridLayer = L.layerGroup().addTo(map);
@@ -1838,12 +1845,21 @@ function drawFineGrid() {
 // Towns: the map's place names, sent once a connection.
 let townsOn = layerPref('towns', '0') === '1', places = null, placesWorld = '';
 const townLayer = L.layerGroup();
-const TOWN_TYPES = { Capital: 1, City: 1, Village: 1, Local: 1, Marine: 1, Camp: 1, Ruin: 1, RailroadStation: 1 };
-// townType is a place's type as Chernarus names it (Deer Isle says
-// NameCityCapital, NameCity...); an airfield shows as a local name.
+const TOWN_TYPES = { Capital: 1, City: 1, Village: 1, Local: 1, Marine: 1, Camp: 1, Ruin: 1, RailroadStation: 1, Hill: 1 };
+// Other maps' names for those types (Deer Isle says NameCityCapital, NameCity...).
+const TOWN_ALIAS = { CityCapital: 'Capital', Town: 'City', Settlement: 'Village', Hamlet: 'Village', Airport: 'Local', Airfield: 'Local',
+	Military: 'Local', Base: 'Local', Port: 'Marine', Bay: 'Marine', Lake: 'Marine', Water: 'Marine',
+	Mountain: 'Hill', Mount: 'Hill', Peak: 'Hill', ViewPoint: 'Hill', RockArea: 'Hill', StrongpointArea: 'Local' };
+// Terrain helpers in CfgWorlds Names, not names to show (CityCenter repeats the
+// town's name). Deer Isle names real places as StrongpointArea and RockArea.
+const TOWN_SKIP = /^(FlatArea|Vegetation|CityCenter|BorderCrossing)/;
+// townType is the style a place's name shows in: its type as Chernarus names
+// it, else a local name, so no custom map's names go missing; '' leaves it out.
 function townType(t) {
 	t = String(t || '').replace(/^Name/, '');
-	return t === 'CityCapital' ? 'Capital' : t === 'Airport' ? 'Local' : t;
+	t = TOWN_ALIAS[t] || t;
+	if (TOWN_TYPES[t]) return t;
+	return TOWN_SKIP.test(t) ? '' : 'Local';
 }
 function toggleTowns() { townsOn = !townsOn; setLayerPref('towns', townsOn ? '1' : '0'); drawTowns(); loadPlaces(); }
 async function loadPlaces() {
@@ -1856,7 +1872,7 @@ async function loadPlaces() {
 	townLayer.clearLayers();
 	for (const p of places) {
 		const ty = townType(p.type);
-		if (!TOWN_TYPES[ty]) continue;
+		if (!ty) continue;
 		L.marker([p.z, p.x], { pane: 'towns', icon: L.divIcon({ className: 'town t-' + ty.toLowerCase(), html: '<span>' + esc(p.name) + '</span>', iconSize: null }),
 			interactive: false, keyboard: false }).addTo(townLayer);
 	}
@@ -1872,9 +1888,67 @@ function zoomBand() {
 }
 setInterval(loadPlaces, 10000);
 
+// Loot tiers: where each tier's loot spawns (areaflags.map: from the mod,
+// <data>/maps/<world>/areaflags.map, or ReCON's built-in copy), each tier on
+// its own toggle, a cell drawn in the highest tier shown there.
+const TIER_COLORS = ['#81c995', '#fdd663', '#f2a65a', '#f28b82', '#c58af9', '#8ab4f8', '#4ecde6', '#e0e0e0', '#f48fb1', '#a1887f'];
+const TIER_FROM = { mod: 'Read from the server', file: 'From areaflags.map in data/maps', default: 'Built into ReCON' };
+let tierGrid = null, tierImage = null, tiersExpanded = layerPref('tiers.open', '0') === '1';
+const tierOn = i => layerPref('tiers.' + i, '0') === '1';
+function tiersWanted() { return !!tierGrid && tierGrid.names.some((_, i) => tierOn(i)); }
+function toggleTiersOpen() { tiersExpanded = !tiersExpanded; setLayerPref('tiers.open', tiersExpanded ? '1' : '0'); drawTiers(); loadTiers(); }
+function toggleTier(i) { setLayerPref('tiers.' + i, tierOn(i) ? '0' : '1'); paintTiers(); drawTiers(); }
+function setAllTiers(on) { if (tierGrid) tierGrid.names.forEach((_, i) => setLayerPref('tiers.' + i, on ? '1' : '0')); paintTiers(); drawTiers(); }
+async function loadTiers() {
+	if (!tiersExpanded && !tiersWanted() && tierGrid) return;
+	try {
+		const d = await api('GET', '/api/mod/tiers');
+		const g = d.found ? d.grid : null;
+		if (JSON.stringify(g) === JSON.stringify(tierGrid)) return;
+		tierGrid = g;
+	} catch (e) { return; }
+	paintTiers(); drawTiers();
+}
+// paintTiers draws the tiers that are on into a picture over the map.
+function paintTiers() {
+	if (tierImage) { tierImage.remove(); tierImage = null; }
+	if (!tiersWanted()) return;
+	const g = tierGrid, n = g.n, cv = document.createElement('canvas');
+	cv.width = cv.height = n;
+	const ctx = cv.getContext('2d'), img = ctx.createImageData(n, n), rgb = TIER_COLORS.map(c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)));
+	const shown = g.names.map((_, i) => tierOn(i));
+	let cell = 0;
+	for (let r = 0; r < g.runs.length; r += 2) {
+		const v = g.runs[r];
+		let col = null;
+		for (let b = g.names.length - 1; b >= 0; b--) if (shown[b] && (v >> b) & 1) { col = rgb[b % rgb.length]; break; }
+		for (let k = 0; k < g.runs[r + 1]; k++, cell++) {
+			if (!col) continue;
+			const p = ((n - 1 - Math.floor(cell / n)) * n + cell % n) * 4; // row 0 is the south edge
+			img.data[p] = col[0]; img.data[p + 1] = col[1]; img.data[p + 2] = col[2]; img.data[p + 3] = 255;
+		}
+	}
+	ctx.putImageData(img, 0, 0);
+	tierImage = L.imageOverlay(cv.toDataURL(), [[0, 0], [g.sizeZ, g.sizeX]], { pane: 'tiers', opacity: 0.4, interactive: false }).addTo(map);
+}
+function drawTiers() {
+	layerButton('tierBtn', tiersWanted(), 'Loot tiers');
+	const btn = document.getElementById('tierBtn');
+	btn.classList.toggle('open', tiersExpanded); btn.setAttribute('aria-expanded', tiersExpanded ? 'true' : 'false');
+	const sub = document.getElementById('tierKinds');
+	sub.hidden = !tiersExpanded;
+	if (!tierGrid) { sub.innerHTML = '<div class="ovnote">No tier data for this map yet</div>'; return; }
+	sub.innerHTML = '<div class="ovpair"><button type="button" onclick="setAllTiers(true)">Select All</button>' +
+		'<button type="button" onclick="setAllTiers(false)">Select None</button></div><div class="ovsep"></div>' + tierGrid.names.map((name, i) => '<button type="button" class="' + (tierOn(i) ? 'on' : '') + '" onclick="toggleTier(' + i + ')">' +
+		'<span class="tsw" style="background:' + TIER_COLORS[i % TIER_COLORS.length] + '"></span>' + esc(String(name).replace(/^Tier(\d+)$/, 'Tier $1')) + '</button>').join('') +
+		'<div class="ovnote">' + esc(TIER_FROM[tierGrid.source] || '') + '</div>';
+}
+setInterval(loadTiers, 30000);
+
 // Event spots: every place the mission spawns an event, active ones in their category's colour.
 const EVENT_CATS = [['heli', 'Heli crashes', '#f2a65a'], ['convoy', 'Convoys', '#8ab4f8'], ['police', 'Police', '#a78bfa'],
-	['medical', 'Medical', '#f28b82'], ['gas', 'Gas zones', '#c5d86d'], ['other', 'Other', '#e0e0e0']];
+	['medical', 'Medical', '#f28b82'], ['gas', 'Gas zones', '#c5d86d'], ['wrecks', 'Wrecks', '#a1887f'], ['boats', 'Boats', '#4ecde6'],
+	['containers', 'Locked containers', '#fdd663'], ['camps', 'Camps & bodies', '#81c995'], ['seasonal', 'Seasonal', '#f48fb1'], ['other', 'Other', '#e0e0e0']];
 const EVENT_DEFAULT = { heli: '1', convoy: '1', gas: '1' };
 let eventSpots = [], eventsExpanded = layerPref('events.open', '0') === '1';
 const eventCatOn = Object.fromEntries(EVENT_CATS.map(([k]) => [k, layerPref('events.' + k, EVENT_DEFAULT[k] || '0') === '1']));
@@ -3401,7 +3475,7 @@ function drawMini(p) {
 	const inView = (x, z) => b.contains([z, x]);
 	if (townsOn && places) for (const t of places) {
 		const ty = townType(t.type);
-		if (TOWN_TYPES[ty] && inView(t.x, t.z)) markAs('town t-' + ty.toLowerCase(), t.x, t.z, '<span>' + esc(t.name) + '</span>');
+		if (ty && inView(t.x, t.z)) markAs('town t-' + ty.toLowerCase(), t.x, t.z, '<span>' + esc(t.name) + '</span>');
 	}
 	if (eventsWanted()) for (const s of shownSpots()) {
 		if (s.radius) spotCircle(s).addTo(miniMarks);
@@ -3840,7 +3914,7 @@ map.on('zoom zoomend resize', drawScale); drawScale();
 // A new size (the window, Full, Exit): at Fit it fits again, otherwise Fit's
 // zoom stays the furthest out. Leaflet fires resize before anything moves.
 map.on('resize', () => mapChanged(false)); fitZoom();
-drawTowns(); loadPlaces();
+drawTowns(); loadPlaces(); drawTiers(); loadTiers();
 drawEvents(); loadEvents();
 drawPredators(); loadPredators();
 drawDeaths(); loadDeaths();

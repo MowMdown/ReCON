@@ -121,14 +121,17 @@ type SyncRequest struct {
 	PredatorsSent Flag       `json:"predatorsSent"`
 	Predators     []Predator `json:"predators"`
 	// The map's place names, when the reply asked for them (WantPlaces).
-	PlacesSent Flag    `json:"placesSent"`
-	Places     []Place `json:"places"`
+	// The loot tier grid from areaflags.map, when the reply asked (WantTiers).
+	TiersSent  Flag      `json:"tiersSent"`
+	Tiers      *ModTiers `json:"tiers"`
+	PlacesSent Flag      `json:"placesSent"`
+	Places     []Place   `json:"places"`
 	// The vehicles with someone in them, every sync (CrewSent), plus each
 	// once more after its last player got out.
 	CrewSent     Flag      `json:"crewSent"`
 	CrewVehicles []Vehicle `json:"crewVehicles"`
 	// Mission files the reply's WantMission asked for (eventspots.go).
-	MissionFiles []MissionFile `json:"missionFiles"`
+	MissionFiles        []MissionFile        `json:"missionFiles"`
 	MissionWriteResults []MissionWriteResult `json:"missionWriteResults"`
 	// How many event spots the mod holds to check, and the ones it checked
 	// this sync.
@@ -381,14 +384,16 @@ type SyncReply struct {
 	WatchPlaced []int `json:"watchPlaced,omitempty"`
 	// WantPlaces asks for the map's place names (once a connection).
 	WantPlaces bool `json:"wantPlaces,omitempty"`
+	// WantTiers asks for the loot tier grid from areaflags.map (once a connection).
+	WantTiers bool `json:"wantTiers,omitempty"`
 	// CatalogNext is 1 + the first catalog entry wanted next (0: none).
 	CatalogNext int `json:"catalogNext"`
 	// Mission files to send, and the event spots to check (SpotsSet:
 	// SpotChecks is the new list).
-	WantMission []string    `json:"wantMission,omitempty"`
+	WantMission  []string       `json:"wantMission,omitempty"`
 	WriteMission []MissionWrite `json:"writeMission,omitempty"`
-	SpotsSet    bool        `json:"spotsSet,omitempty"`
-	SpotChecks  []SpotCheck `json:"spotChecks,omitempty"`
+	SpotsSet     bool           `json:"spotsSet,omitempty"`
+	SpotChecks   []SpotCheck    `json:"spotChecks,omitempty"`
 }
 
 // Player is a player's live state as the pages get it.
@@ -461,13 +466,15 @@ var state struct {
 	// The predators as last sent (nil: not yet this connection).
 	predators []Predator
 	// The map's place names, and the world they are of (asked for once a connection).
-	places    []Place
-	placesFor string
-	nextID    int
-	commands  []*CommandStatus // oldest first: queued and sent ones, then the last keepResults finished
-	missionWrites []MissionWrite
+	places              []Place
+	placesFor           string
+	tiers               *TierGrid // from the mod; nil: it couldn't, or hasn't yet
+	tiersFor            string    // the world the mod last answered WantTiers for
+	nextID              int
+	commands            []*CommandStatus // oldest first: queued and sent ones, then the last keepResults finished
+	missionWrites       []MissionWrite
 	missionWriteResults map[int]MissionWriteResult
-	nextMissionWriteID int
+	nextMissionWriteID  int
 	// SteamIDs saved to the players table this run (one write per player).
 	steamSaved map[string]bool
 	refused    string // the last refusal logged, so it isn't logged every second
@@ -521,6 +528,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		// The server may have restarted with other mods: fetch the item list again.
 		state.catalog, state.catalogTotal, state.catalogTypes = nil, 0, nil
 		state.places, state.placesFor = nil, ""
+		state.tiers, state.tiersFor = nil, ""
 		state.predators, state.vehFileFor = nil, ""
 		state.crewSent = false
 		resetSpots()
@@ -552,6 +560,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 			state.predators = []Predator{}
 		}
 	}
+	takeTiers(req)
 	if req.PlacesSent {
 		state.places, state.placesFor = latinPlaces(req.Places), strings.ToLower(req.World)
 		if state.places == nil {
@@ -639,19 +648,9 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	}
 	// What to send: everything queued, unless it waited too long.
 	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}}
-	ackedWrites := map[int]bool{}
-	for _, result := range req.MissionWriteResults {
-		if state.missionWriteResults == nil { state.missionWriteResults = map[int]MissionWriteResult{} }
-		state.missionWriteResults[result.ID] = result
-		ackedWrites[result.ID] = true
-	}
-	if len(ackedWrites) > 0 {
-		pending := make([]MissionWrite, 0, len(state.missionWrites))
-		for _, write := range state.missionWrites { if !ackedWrites[write.ID] { pending = append(pending, write) } }
-		state.missionWrites = pending
-	}
-	// Resend until acknowledged; writes are idempotent because each request
-	// carries the complete desired file content and a stable request ID.
+	written := takeMissionWriteResults(req)
+	// Resend until answered: each write carries the whole file and a stable
+	// ID, so doing it twice is harmless.
 	reply.WriteMission = append(reply.WriteMission, state.missionWrites...)
 	if len(state.catalog) < state.catalogTotal {
 		reply.CatalogNext = len(state.catalog) + 1
@@ -665,6 +664,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	}
 	sort.Ints(reply.WatchVehicles)
 	reply.WantPlaces = state.placesFor != strings.ToLower(req.World)
+	reply.WantTiers = state.tiersFor != strings.ToLower(req.World)
 	for g, until := range state.watch {
 		if now.After(until) {
 			delete(state.watch, g)
@@ -703,6 +703,12 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	}
 	trimCommands()
 	state.Unlock()
+
+	if hook := missionWriteHook; hook != nil {
+		for _, d := range written {
+			hook(d.write, d.result)
+		}
+	}
 
 	for _, g := range gotInvs {
 		if err := saveLastInventory(g.guid, "watched", g.items, now); err != nil {
@@ -752,29 +758,108 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	return reply, nil
 }
 
-// QueueMissionWrites queues validated, mission-relative XML writes for the
-// next authenticated mod sync. Results are retained for the web UI to poll.
-func QueueMissionWrites(files []MissionWrite) ([]int, error) {
-	if len(files) == 0 { return nil, errors.New("no mission files supplied") }
-	if len(files) > 100 { return nil, errors.New("a publish batch cannot exceed 100 files") }
+// maxMissionWriteBytes is the largest mission file the mod will write.
+const maxMissionWriteBytes = 2 << 20
 
-	// Validate the entire batch before mutating the queue.
-	for _, file := range files {
+// keepMissionWriteResults is how many write results are kept for the web UI.
+const keepMissionWriteResults = 500
+
+// missionWriteHook, when set, hears about each write the mod answered.
+var missionWriteHook func(MissionWrite, MissionWriteResult)
+
+// OnMissionWritten sets the function told about each write the mod answered,
+// with the file it wrote. Call it at startup, before syncs begin.
+func OnMissionWritten(fn func(MissionWrite, MissionWriteResult)) { missionWriteHook = fn }
+
+type missionWriteDone struct {
+	write  MissionWrite
+	result MissionWriteResult
+}
+
+// takeMissionWriteResults records the mod's answers to queued writes and
+// drops those writes from the queue (state is locked). Answers for writes
+// that aren't queued are ignored.
+func takeMissionWriteResults(req SyncRequest) []missionWriteDone {
+	if len(req.MissionWriteResults) == 0 {
+		return nil
+	}
+	answered := make(map[int]MissionWriteResult, len(req.MissionWriteResults))
+	for _, r := range req.MissionWriteResults {
+		answered[r.ID] = r
+	}
+	var done []missionWriteDone
+	pending := state.missionWrites[:0]
+	for _, w := range state.missionWrites {
+		r, ok := answered[w.ID]
+		if !ok {
+			pending = append(pending, w)
+			continue
+		}
+		keepMissionWriteResult(r)
+		done = append(done, missionWriteDone{w, r})
+	}
+	state.missionWrites = pending
+	return done
+}
+
+// keepMissionWriteResult stores a result, forgetting the oldest past
+// keepMissionWriteResults (state is locked).
+func keepMissionWriteResult(r MissionWriteResult) {
+	if state.missionWriteResults == nil {
+		state.missionWriteResults = map[int]MissionWriteResult{}
+	}
+	state.missionWriteResults[r.ID] = r
+	for len(state.missionWriteResults) > keepMissionWriteResults {
+		oldest := 0
+		for id := range state.missionWriteResults {
+			if oldest == 0 || id < oldest {
+				oldest = id
+			}
+		}
+		delete(state.missionWriteResults, oldest)
+	}
+}
+
+// QueueMissionWrites queues mission XML writes for the next mod sync and
+// returns their IDs. A queued write to the same file is replaced.
+func QueueMissionWrites(files []MissionWrite) ([]int, error) {
+	if len(files) == 0 {
+		return nil, errors.New("no mission files supplied")
+	}
+	if len(files) > 100 {
+		return nil, errors.New("a publish batch cannot exceed 100 files")
+	}
+	// Check the whole batch before touching the queue.
+	for i, file := range files {
 		name := strings.ReplaceAll(strings.TrimSpace(file.Name), "\\", "/")
-		clean := path.Clean(name)
-		if name == "" || clean != name || strings.HasPrefix(name, "/") || strings.Contains(name, "..") || strings.Contains(name, ":") || !strings.HasSuffix(strings.ToLower(name), ".xml") {
+		if name == "" || path.Clean(name) != name || strings.HasPrefix(name, "/") || strings.Contains(name, "..") ||
+			strings.Contains(name, ":") || !strings.HasSuffix(strings.ToLower(name), ".xml") {
 			return nil, fmt.Errorf("unsafe mission XML path %q", file.Name)
 		}
-		if len(file.Text) == 0 || len(file.Text) > 2<<20 {
-			return nil, fmt.Errorf("%s must be between 1 byte and 2 MiB", name)
+		if len(file.Text) == 0 || len(file.Text) > maxMissionWriteBytes {
+			return nil, fmt.Errorf("%s must be between 1 byte and %d MiB", name, maxMissionWriteBytes>>20)
 		}
+		files[i].Name = name
 	}
 
 	state.Lock()
 	defer state.Unlock()
+	if state.nextMissionWriteID == 0 {
+		// Start from the clock so IDs from before a ReCON restart (still held
+		// by the mod or a browser) aren't reused. Fits the mod's 32-bit int.
+		state.nextMissionWriteID = int(time.Now().Unix() - 1_700_000_000)
+	}
 	ids := make([]int, 0, len(files))
 	for _, file := range files {
-		file.Name = strings.ReplaceAll(strings.TrimSpace(file.Name), "\\", "/")
+		pending := state.missionWrites[:0]
+		for _, w := range state.missionWrites {
+			if w.Name == file.Name {
+				keepMissionWriteResult(MissionWriteResult{ID: w.ID, Error: "replaced by a newer publish"})
+				continue
+			}
+			pending = append(pending, w)
+		}
+		state.missionWrites = pending
 		state.nextMissionWriteID++
 		file.ID = state.nextMissionWriteID
 		state.missionWrites = append(state.missionWrites, file)
@@ -783,13 +868,23 @@ func QueueMissionWrites(files []MissionWrite) ([]int, error) {
 	return ids, nil
 }
 
-// MissionWriteStatuses returns acknowledgements received from ReCON-Mod.
+// MissionWriteStatuses returns the results for the given write IDs. Writes
+// still queued are left out; IDs ReCON doesn't know (it restarted, or the
+// result was forgotten) come back as failed.
 func MissionWriteStatuses(ids []int) []MissionWriteResult {
 	state.Lock()
 	defer state.Unlock()
+	queued := make(map[int]bool, len(state.missionWrites))
+	for _, w := range state.missionWrites {
+		queued[w.ID] = true
+	}
 	out := make([]MissionWriteResult, 0, len(ids))
 	for _, id := range ids {
-		if result, ok := state.missionWriteResults[id]; ok { out = append(out, result) }
+		if r, ok := state.missionWriteResults[id]; ok {
+			out = append(out, r)
+		} else if !queued[id] {
+			out = append(out, MissionWriteResult{ID: id, Error: "unknown publish ID (ReCON may have restarted)"})
+		}
 	}
 	return out
 }

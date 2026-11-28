@@ -253,7 +253,7 @@ It shows what [recon-mod](#with-recon-mod) sends; without the mod running on the
   - **Predators:** bears, wolves and guard dogs, named, pointing the way they face.
   - **Placed objects:** what players built and placed, ticked by kind (base building, tents and shelters, storage, traps, other; none until you tick one). They show from the 200 m step in, a square in the colour of their condition. Further out they group: a 100 m block zooms in when clicked; a 50 m group opens a list of what's in it, with how many items each holds.
   - **Towns:** the map's place names, the smaller ones only as you zoom in.
-  - **Events:** where the mission spawns events (heli crashes, convoys, police, medical, gas zones, other), ticked by kind and by **Active** / **Inactive**; active ones in their colour, with counts. Gas zones show their area: red when static, grey (at the size it last had) while a dynamic one is down.
+  - **Events:** where the mission spawns events (heli crashes, convoys, police, medical, gas zones, wrecks, boats, locked containers, camps & bodies, seasonal, other), ticked by kind and by **Active** / **Inactive**; active ones in their colour, with counts. Gas zones show their area: red when static, grey (at the size it last had) while a dynamic one is down.
   - **Grid** (on by default): the 1 km lines and their numbers, and 100 m lines from the 200 m step in.
   - **Deaths:** a red X where each player died in the last hour, 6 hours, 24 hours, 7 days or 30 days; hover one for who, how and when.
 - **Legend** shows what every mark means.
