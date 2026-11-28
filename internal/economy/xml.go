@@ -9,9 +9,13 @@ import (
 	"strings"
 )
 
-// maxXMLBytes is the largest XML file the editor takes (the mapgroupcluster
-// files, 3-5 MiB of building loot positions, are skipped on import).
-const maxXMLBytes = 2 << 20
+// maxXMLBytes is the largest XML file the editor takes. Files come from the
+// browser, not over the network from the server, so this is generous.
+const maxXMLBytes = 100 << 20
+
+// maxImportBytes is the largest upload (one ZIP of a mission folder, or
+// many files at once).
+const maxImportBytes = 512 << 20
 
 // XMLDocument retains the XML token stream so unknown CE elements, attributes,
 // comments and ordering survive round-trips.

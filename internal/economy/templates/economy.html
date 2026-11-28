@@ -407,7 +407,7 @@ function render() {
 	}
 	$('detail').hidden = true;
 	document.body.classList.remove('sheet-open');
-	if (!S.files.length) { $('main').innerHTML = '<div class="eco-empty">Import your mission\'s economy files to start: the XML files from <b>db/</b> and the mission folder, or a ZIP of the whole mission folder. Files over 2 MiB are skipped.</div>'; return; }
+	if (!S.files.length) { $('main').innerHTML = '<div class="eco-empty">Import your mission\'s economy files to start: the XML files from <b>db/</b> and the mission folder, or a ZIP of the whole mission folder. XML files over 100 MiB are skipped.</div>'; return; }
 	if (S.mode === 'pro') return renderPro();
 	if (S.section === 'events') return renderEvents();
 	if (S.section === 'spawn') return renderSpawn();

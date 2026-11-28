@@ -167,8 +167,8 @@ func validateHandler() http.HandlerFunc {
 
 func importHandler(s *Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
-		if err := r.ParseMultipartForm(64 << 20); err != nil {
+		r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes)
+		if err := r.ParseMultipartForm(32 << 20); err != nil { // bigger parts spill to disk
 			economyError(w, http.StatusBadRequest, errors.New("invalid or oversized import"))
 			return
 		}
@@ -195,14 +195,14 @@ func importHandler(s *Store) http.HandlerFunc {
 				economyError(w, http.StatusBadRequest, err)
 				return
 			}
-			data, readErr := io.ReadAll(io.LimitReader(f, (64<<20)+1))
+			data, readErr := io.ReadAll(io.LimitReader(f, maxImportBytes+1))
 			_ = f.Close()
 			if readErr != nil {
 				economyError(w, http.StatusBadRequest, readErr)
 				return
 			}
-			if len(data) > 64<<20 {
-				economyError(w, http.StatusRequestEntityTooLarge, errors.New("import file exceeds 64 MiB"))
+			if len(data) > maxImportBytes {
+				economyError(w, http.StatusRequestEntityTooLarge, fmt.Errorf("import file exceeds %d MiB", maxImportBytes>>20))
 				return
 			}
 			if strings.EqualFold(path.Ext(header.Filename), ".zip") {
@@ -226,7 +226,7 @@ func importHandler(s *Store) http.HandlerFunc {
 				return
 			}
 			if len(data) > maxXMLBytes {
-				skipped = append(skipped, name+" (over 2 MiB)")
+				skipped = append(skipped, name+fmt.Sprintf(" (over %d MiB)", maxXMLBytes>>20))
 				continue
 			}
 			if err := s.ImportSource(name, string(data)); err != nil {
@@ -357,7 +357,7 @@ func importZip(s *Store, data []byte) (int, []string, error) {
 			return imported, skipped, fmt.Errorf("unsafe ZIP path %q", entry.Name)
 		}
 		if entry.UncompressedSize64 > maxXMLBytes {
-			skipped = append(skipped, name+" (over 2 MiB)")
+			skipped = append(skipped, name+fmt.Sprintf(" (over %d MiB)", maxXMLBytes>>20))
 			continue
 		}
 		rc, err := entry.Open()
@@ -370,7 +370,7 @@ func importZip(s *Store, data []byte) (int, []string, error) {
 			return imported, skipped, readErr
 		}
 		if len(content) > maxXMLBytes {
-			skipped = append(skipped, name+" (over 2 MiB)")
+			skipped = append(skipped, name+fmt.Sprintf(" (over %d MiB)", maxXMLBytes>>20))
 			continue
 		}
 		if err := s.ImportSource(name, string(content)); err != nil {
