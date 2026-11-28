@@ -32,7 +32,8 @@ func init() {
 			DataDir:     filepath.Dir(environmentOrDefault("DB_PATH", "/data/players.db")),
 		})
 		if err != nil {
-			log.Fatal(err)
+			log.Printf("the Live Map isn't available: %v", err) // ReCON runs on without it
+			return
 		}
 		log.Printf("the Live Map page is at /live")
 	})

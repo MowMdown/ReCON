@@ -298,9 +298,15 @@ func VehicleChoices(now time.Time) (VehicleFile, string, error) {
 	if dataDir == "" {
 		return nil, world, fmt.Errorf("there's no vehicles.json for %s yet", world)
 	}
-	f, err := LoadVehicleFile(vehicleFilePath(world), world)
+	p := vehicleFilePath(world)
+	f, err := LoadVehicleFile(p, world)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, world, fmt.Errorf("there's no vehicles.json for %s yet", world)
+	}
+	if err != nil {
+		logBadFile(p, err)
+	} else {
+		fileOK(p)
 	}
 	return f, world, err
 }

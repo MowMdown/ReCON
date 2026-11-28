@@ -276,16 +276,27 @@ type xmlGroups struct {
 	} `xml:"group"`
 }
 
-// parseXML reads a mission file leniently (they are hand edited).
-func parseXML(text string, v any) {
+// parseXML reads a mission file leniently (they are hand edited); what
+// doesn't parse is left out.
+func parseXML(text string, v any) error {
 	if strings.TrimSpace(text) == "" {
-		return
+		return nil
 	}
 	d := xml.NewDecoder(strings.NewReader(text))
 	d.Strict = false
 	d.AutoClose = xml.HTMLAutoClose
 	d.Entity = xml.HTMLEntity
-	_ = d.Decode(v)
+	return d.Decode(v)
+}
+
+// parseMissionXML parses a mission file the mod sent, logging (once) when it
+// doesn't parse; whatever was read before the error is kept.
+func parseMissionXML(name, text string, v any) {
+	if err := parseXML(text, v); err != nil {
+		logBadFile("mission file "+name, err)
+	} else {
+		fileOK("mission file " + name)
+	}
 }
 
 // spotCategory sorts an event by its name; "" leaves it out.
@@ -368,9 +379,9 @@ func buildSpots(eventsXML, spawnsXML, groupsXML string) ([]EventSpot, []SpotChec
 	var ev xmlEvents
 	var sp xmlSpawns
 	var gr xmlGroups
-	parseXML(eventsXML, &ev)
-	parseXML(spawnsXML, &sp)
-	parseXML(groupsXML, &gr)
+	parseMissionXML("db/events.xml", eventsXML, &ev)
+	parseMissionXML("cfgeventspawns.xml", spawnsXML, &sp)
+	parseMissionXML("cfgeventgroups.xml", groupsXML, &gr)
 	children := map[string][]string{}
 	active := map[string]bool{}
 	for _, e := range ev.Events {

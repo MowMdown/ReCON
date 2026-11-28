@@ -145,7 +145,7 @@ func loadLocations(world string) (ps []Place, ok bool) {
 		locationsCache.path, locationsCache.mod, locationsCache.size = p, st.ModTime(), st.Size()
 		locationsCache.places, locationsCache.err = readLocations(p)
 		if locationsCache.err != nil {
-			log.Printf("recon-mod: %s: %v; showing the game's place names", p, locationsCache.err)
+			logBadFile(p, fmt.Errorf("%v; showing the game's place names", locationsCache.err))
 		}
 	}
 	if locationsCache.err != nil {

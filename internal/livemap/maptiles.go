@@ -2,6 +2,7 @@ package livemap
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -50,11 +51,24 @@ func mapTileList(dataDir string) http.HandlerFunc {
 		b, err := os.ReadFile(p)
 		st, err2 := os.Stat(p)
 		var info tileInfo
-		if err != nil || err2 != nil || json.Unmarshal(b, &info) != nil ||
-			info.Px <= 0 || info.Tile <= 0 || info.Levels < 1 || info.Levels > 20 || !tileFile.MatchString("0_0."+info.Ext) {
+		if err != nil || err2 != nil {
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				logBadFile(p, err)
+			}
 			http.NotFound(w, r)
 			return
 		}
+		if err := json.Unmarshal(b, &info); err != nil {
+			logBadFile(p, err)
+			http.NotFound(w, r)
+			return
+		}
+		if info.Px <= 0 || info.Tile <= 0 || info.Levels < 1 || info.Levels > 20 || !tileFile.MatchString("0_0."+info.Ext) {
+			logBadFile(p, errors.New("px, tile, levels or ext is missing or out of range"))
+			http.NotFound(w, r)
+			return
+		}
+		fileOK(p)
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-cache")
 		json.NewEncoder(w).Encode(map[string]any{"px": info.Px, "tile": info.Tile, "levels": info.Levels, "ext": info.Ext,

@@ -94,10 +94,24 @@ func checkCalibration(pts []CalPoint) error {
 // isn't one (or it can't be read).
 func loadCalibration(dir string) []CalPoint {
 	var pts []CalPoint
-	b, err := os.ReadFile(filepath.Join(dir, calFile))
-	if err != nil || json.Unmarshal(b, &pts) != nil || pts == nil || checkCalibration(pts) != nil {
+	p := filepath.Join(dir, calFile)
+	b, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) {
 		return []CalPoint{}
 	}
+	if err == nil {
+		err = json.Unmarshal(b, &pts)
+	}
+	if err == nil && pts != nil {
+		err = checkCalibration(pts)
+	}
+	if err != nil || pts == nil {
+		if err != nil {
+			logBadFile(p, err)
+		}
+		return []CalPoint{}
+	}
+	fileOK(p)
 	return pts
 }
 

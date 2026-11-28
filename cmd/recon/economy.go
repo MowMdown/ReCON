@@ -41,7 +41,8 @@ func init() {
 			},
 		})
 		if err != nil {
-			log.Fatal(err)
+			log.Printf("the Economy page isn't available: %v", err) // ReCON runs on without it
+			return
 		}
 		log.Printf("the Economy page is at /economy")
 	})

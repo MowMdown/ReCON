@@ -202,11 +202,12 @@ func tiersFromFile(world string) *TierGrid {
 	}
 	data, err := os.ReadFile(p)
 	if err != nil {
+		logBadFile(p, err)
 		return nil
 	}
 	g, err := DecodeAreaFlags(data, TierCells)
 	if err != nil {
-		log.Printf("loot tiers: %s: %v", p, err)
+		logBadFile(p, err)
 		g = nil
 	} else {
 		g.World, g.Source = world, "file"
@@ -300,7 +301,7 @@ func ValueNames(text string) []string {
 			Name string `xml:"name,attr"`
 		} `xml:"valueflags>value"`
 	}
-	parseXML(strings.TrimPrefix(text, "\ufeff"), &doc)
+	parseMissionXML("cfglimitsdefinition.xml", strings.TrimPrefix(text, "\ufeff"), &doc)
 	names := make([]string, 0, len(doc.Values))
 	for _, v := range doc.Values {
 		names = append(names, strings.TrimSpace(v.Name))
