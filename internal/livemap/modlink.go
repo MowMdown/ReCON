@@ -149,18 +149,13 @@ type WorldEvent struct {
 
 // Predator is a bear, wolf or guard dog (ReCON_Predator).
 type Predator struct {
-	ID      int     `json:"id"`
-	Type    string  `json:"type"`
-	Kind    string  `json:"kind"` // bear, wolf or dog
-	X       float64 `json:"x"`
-	Z       float64 `json:"z"`
-	Heading float64 `json:"heading"` // degrees, 0 = north, clockwise
-	// Health 0-1; Behaviour is the AI's DayZAnimalBehaviourSlot, Activity
-	// its DayZAnimalBehaviourAction (-1 unknown); Attacking while it bites.
-	Health    *float64 `json:"health,omitempty"`
-	Behaviour *int     `json:"behaviour,omitempty"`
-	Activity  *int     `json:"activity,omitempty"`
-	Attacking Flag     `json:"attacking"`
+	ID      int      `json:"id"`
+	Type    string   `json:"type"`
+	Kind    string   `json:"kind"` // bear, wolf or dog
+	X       float64  `json:"x"`
+	Z       float64  `json:"z"`
+	Heading float64  `json:"heading"`          // degrees, 0 = north, clockwise
+	Health  *float64 `json:"health,omitempty"` // 0-1
 }
 
 // Place is one of the map's place names (ReCON_Place).

@@ -2053,7 +2053,6 @@ function renderPredator() {
 	let h = '<div class="vpop" data-noicon><h4>' + esc(name) + '</h4><div class="ty">' + esc(a.type) + '</div>';
 	const [, hc] = vehCondition(a.health);
 	h += row('Health', '<span style="color:' + hc + '">' + Math.round(a.health * 100) + '%</span>');
-	h += row('Attacking', a.attacking ? '<b style="color:#f28b82">Yes</b>' : 'No');
 	h += '<div class="err">' + esc(predErr) + '</div><div class="acts" style="justify-content:flex-end">' +
 		confirmPair('pred:' + a.id, 'Remove', 'removePredator(' + a.id + ')', 'Remove this animal from the server') + '</div></div>';
 	predPopup.setLatLng([a.z, a.x]).setContent(h);
