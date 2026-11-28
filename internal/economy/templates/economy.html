@@ -40,11 +40,13 @@
 .chip:hover { border-color: #8ab4f8; }
 .chip.on { background: #8ab4f8; border-color: #8ab4f8; color: #111; }
 /* The item's spawn places and tiers: 4 to a row, fixed in place when clicked. */
+.chip:disabled { opacity: .35; cursor: default; }
 .chips.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .chips.grid4 .chip { padding: 4px 6px; min-height: 40px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .eco-table { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
 .eco-table table { min-width: 620px; table-layout: auto; }
 .eco-table tbody tr { cursor: pointer; }
+#itemRows tr { cursor: default; }
 .eco-table tbody tr:hover td { background: #1b1b1b; }
 .eco-table tr.sel td { background: #1d2533; }
 .eco-table .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -285,7 +287,7 @@ function msg(text, kind) { const el = $('msgLine'); el.textContent = text || '';
 const S = {
 	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
 	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
-	sel: null, cat: 'all', q: '', shown: 200, problems: [], downloaded: false,
+	sel: null, cat: 'all', letter: '', q: '', shown: 200, problems: [], downloaded: false,
 	sec: {}, ev: { sel: null, kind: 'All', q: '' }, sg: { sel: null, q: '', shown: 200 }, gl: { tab: 'all' }, ma: { sel: null, q: '' },
 	fileFilter: null, focus: null, jumpTo: null, closedDirs: new Set((store('closedDirs') || '').split('|').filter(Boolean)),
 };
@@ -566,6 +568,61 @@ function ungroup(el, tag, groups) {
 		for (const m of g ? g.members : []) if (!kids(el, tag).some(x => x.getAttribute('name') === m)) addKid(el, tag, { name: m });
 	}
 }
+// setTier turns one tier on or off and writes the item's tiers back in
+// ascending order, in its file's style: one group (<value user="Tier124"/>,
+// as Namalsk does) when the file uses groups, else one line per tier
+// (<value name="Tier1"/>). It returns whether the tier is now on.
+const tierNo = v => +v.slice(4);
+function setTier(it, L, val) {
+	const el = it.el, cur = expanded(el, 'value', L.valueUser), on = !cur.includes(val);
+	const want = on ? [...cur, val] : cur.filter(v => v !== val);
+	const isTier = v => /^Tier\d+$/.test(v);
+	const tiers = want.filter(isTier).sort((a, b) => tierNo(a) - tierNo(b)), other = want.filter(v => !isTier(v));
+	const out = other.map(n => ({ name: n }));
+	if (fileUsesTierGroups(it.file) && tiers.length > 1) {
+		const same = g => g.members.length === tiers.length && tiers.every(t => g.members.includes(t));
+		const g = L.valueUser.find(same) || addTierGroup(L, 'Tier' + tiers.map(tierNo).join(''), tiers);
+		if (g) out.push({ user: g.name }); else out.push(...tiers.map(n => ({ name: n })));
+	} else out.push(...tiers.map(n => ({ name: n })));
+	replaceKids(el, 'value', out);
+	return on;
+}
+// fileUsesTierGroups says whether any item in the file names a tier group.
+function fileUsesTierGroups(file) {
+	const c = S.itemsCache, m = c.tierGroups || (c.tierGroups = {});
+	if (!(file in m)) m[file] = c.items.some(x => x.file === file && userNames(x.el, 'value').length > 0);
+	return m[file];
+}
+// addTierGroup adds <user name="Tier124"> to cfglimitsdefinitionuser.xml so
+// an item can name it. Without that file it returns null.
+function addTierGroup(L, name, tiers) {
+	const p = 'cfglimitsdefinitionuser.xml';
+	if (!has(p) || !S.docs[p]) return null;
+	let root;
+	try { root = docTree(p).dom.documentElement; } catch (e) { return null; }
+	const vf = kid(root, 'valueflags') || addKid(root, 'valueflags');
+	const u = addKid(vf, 'user', { name }), doc = u.ownerDocument, ind = indentOf(vf), inner = ind + '    ';
+	for (const t of tiers) { u.appendChild(doc.createTextNode('\n' + inner)); u.appendChild(doc.createElement('value')).setAttribute('name', t); }
+	u.appendChild(doc.createTextNode('\n' + ind));
+	const g = { name, members: tiers.slice() };
+	L.valueUser.push(g);
+	touched(p);
+	return g;
+}
+// replaceKids swaps an element's <tag> children for new ones, where the
+// first old one was (or last, if there were none).
+function replaceKids(el, tag, list) {
+	const old = kids(el, tag), doc = el.ownerDocument;
+	if (!old.length) { for (const a of list) addKid(el, tag, a); return; }
+	const anchor = old[0], ws = anchor.previousSibling && anchor.previousSibling.nodeType === 3 ? anchor.previousSibling.nodeValue : '\n' + indentOf(el);
+	for (const a of list) {
+		const c = doc.createElement(tag);
+		for (const k in a) c.setAttribute(k, a[k]);
+		el.insertBefore(c, anchor);
+		el.insertBefore(doc.createTextNode(ws), anchor);
+	}
+	for (const c of old) removeKid(c);
+}
 // groupLabel says what a group covers: Tiers 1+2, Town + Village.
 function groupLabel(g, tiers) {
 	if (!g.members.length) return g.name;
@@ -622,7 +679,9 @@ async function renderItems() {
 		'<input id="itemQ" type="search" placeholder="Search by class name, e.g. AKM" value="' + esc(S.q) + '" autocomplete="off"></label>' +
 		'<div class="chips" id="catChips" role="group" aria-label="Category">' + cats.map(c =>
 			'<button type="button" class="chip' + (S.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c === 'all' ? 'All' : catLabel(c)) + '</button>').join('') + '</div>' +
-		'<div class="eco-table"><table><thead><tr><th>Item</th><th>Category</th><th class="num">On map</th><th class="num">Respawn below</th><th class="num">Despawn</th><th>Status</th></tr></thead>' +
+		'<div class="chips" id="letterChips" role="group" aria-label="First letter">' + ['', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l =>
+			'<button type="button" class="chip' + (S.letter === l ? ' on' : '') + '" data-l="' + l + '">' + (l || 'All') + '</button>').join('') + '</div>' +
+		'<div class="eco-table"><table><thead><tr><th>Item</th><th>Category</th><th class="num">On map</th><th class="num">Respawn below</th><th class="num">Despawn</th><th>Status</th><th></th></tr></thead>' +
 		'<tbody id="itemRows"></tbody></table></div><div class="eco-more" id="itemMore"></div>';
 	$('itemQ').addEventListener('input', e => { S.q = e.target.value; S.shown = 200; renderRows(); });
 	$('catChips').addEventListener('click', e => {
@@ -631,27 +690,52 @@ async function renderItems() {
 		for (const c of $('catChips').children) c.classList.toggle('on', c === b);
 		renderRows();
 	});
-	$('itemRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) selectItem(+tr.dataset.i); });
+	$('letterChips').addEventListener('click', e => {
+		const b = e.target.closest('button'); if (!b) return;
+		S.letter = b.dataset.l; S.shown = 200;
+		for (const c of $('letterChips').children) c.classList.toggle('on', c === b);
+		renderRows();
+	});
+	$('itemRows').addEventListener('click', e => { const b = e.target.closest('button[data-edit]'); if (b) selectItem(+b.dataset.edit); });
 	renderRows();
-	if (S.sel != null && data.items[S.sel]) renderDetail();
+	if (S.sel != null && data.items[S.sel] && $('entryDlg').open) renderDetail();
+}
+// startsWith says whether a class name begins with the letter picked
+// ('' is any, '#' is a digit or symbol).
+function startsWith(name, l) {
+	if (!l) return true;
+	const c = name.charAt(0).toUpperCase();
+	return l === '#' ? !/[A-Z]/.test(c) : c === l;
 }
 function filteredItems() {
 	const { items } = S.itemsCache, q = S.q.trim().toLowerCase();
 	const out = [];
-	items.forEach((it, i) => { if ((!S.fileFilter || it.file === S.fileFilter) && (S.cat === 'all' || itemCat(it) === S.cat) && (!q || it.name.toLowerCase().includes(q))) out.push(i); });
+	const firsts = new Set();
+	items.forEach((it, i) => {
+		if ((S.fileFilter && it.file !== S.fileFilter) || (S.cat !== 'all' && itemCat(it) !== S.cat) || (q && !it.name.toLowerCase().includes(q))) return;
+		const c = it.name.charAt(0).toUpperCase();
+		firsts.add(/[A-Z]/.test(c) ? c : '#');
+		if (startsWith(it.name, S.letter)) out.push(i);
+	});
+	markLetters(firsts);
 	return out;
+}
+// markLetters grays out the letters no item matches (the one picked stays on).
+function markLetters(firsts) {
+	const row = $('letterChips'); if (!row) return;
+	for (const b of row.children) { const l = b.dataset.l; b.disabled = !!l && l !== S.letter && !firsts.has(l); }
 }
 function rowHTML(i) {
 	const it = S.itemsCache.items[i];
 	return '<tr data-i="' + i + '" class="' + (S.sel === i ? 'sel' : '') + '"><td class="cls">' + esc(it.name) + '</td><td>' + esc(catLabel(itemCat(it))) + '</td>' +
 		'<td class="num">' + num(it.el, 'nominal', 0) + '</td><td class="num">' + num(it.el, 'min', 0) + '</td><td class="num">' + hours(num(it.el, 'lifetime', 0)) + '</td>' +
-		'<td>' + itemBadge(it) + '</td></tr>';
+		'<td>' + itemBadge(it) + '</td><td><button type="button" data-edit="' + i + '" aria-label="Edit ' + esc(it.name) + '">Edit</button></td></tr>';
 }
 function renderRows() {
 	const list = filteredItems(), shown = list.slice(0, S.shown);
-	$('itemRows').innerHTML = shown.map(rowHTML).join('') || '<tr><td colspan="6" style="color:#aaa">No items match.</td></tr>';
+	$('itemRows').innerHTML = shown.map(rowHTML).join('') || '<tr><td colspan="7" style="color:#aaa">No items match.</td></tr>';
 	$('itemMore').innerHTML = 'Showing ' + shown.length + ' of ' + list.length + ' items' +
-		(list.length > shown.length ? ' <button type="button" id="moreBtn">Show more</button>' : '') + ' · click a row to edit it';
+		(list.length > shown.length ? ' <button type="button" id="moreBtn">Show more</button>' : '') + ' · press Edit to change an item';
 	const m = $('moreBtn'); if (m) m.onclick = () => { S.shown += 400; renderRows(); };
 }
 function patchRow(i) {
@@ -747,7 +831,11 @@ function renderDetail(it0, L0, after) {
 			itemChanged(it, L, after);
 		};
 		if (b.dataset.usage) toggle('usage', b.dataset.usage);
-		if (b.dataset.value) toggle('value', b.dataset.value);
+		if (b.dataset.value) {
+			const on = setTier(it, L, b.dataset.value);
+			b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+			itemChanged(it, L, after);
+		}
 		if (b.id === 'closeItem') { closeSheet(); return; }
 		if (b.id === 'revertItem' && o) {
 			const fresh = el.ownerDocument.importNode(o, true);
@@ -879,7 +967,7 @@ async function renderEvents() {
 	wireChips('evKinds', k => { S.ev.kind = k; evRows(); });
 	$('evRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.ev.sel; S.ev.sel = +tr.dataset.i; if (p != null) evPatch(p); evPatch(S.ev.sel); evDetail(); } });
 	evRows();
-	if (S.ev.sel != null && c.list[S.ev.sel]) evDetail();
+	if (S.ev.sel != null && c.list[S.ev.sel] && $('entryDlg').open) evDetail();
 }
 function evRowHTML(i) {
 	const it = S.sec.events.list[i], el = it.el, on = evOn(el);
@@ -966,7 +1054,7 @@ async function renderSpawn() {
 	$('sgQ').addEventListener('input', e => { S.sg.q = e.target.value; S.sg.shown = 200; sgRows(); });
 	$('sgRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.sg.sel; S.sg.sel = +tr.dataset.i; if (p != null) sgPatch(p); sgPatch(S.sg.sel); sgDetail(); } });
 	sgRows();
-	if (S.sg.sel != null && c.list[S.sg.sel]) sgDetail();
+	if (S.sg.sel != null && c.list[S.sg.sel] && $('entryDlg').open) sgDetail();
 }
 const sgGroups = el => Array.from(el.children).filter(c => c.tagName === 'attachments' || c.tagName === 'cargo');
 function sgWear(el) {
