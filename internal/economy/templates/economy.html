@@ -99,7 +99,10 @@
 #helpDlg .hd { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px;
 	background: var(--color-surface, #222); border-bottom: 1px solid #333; }
 #helpDlg .hd h2 { margin: 0; font-size: 18px; }
-#helpDlg .hb { padding: 4px 20px 20px; font-size: 14px; line-height: 1.5; }
+#helpDlg .htabs { position: sticky; top: 55px; z-index: 1; overflow-x: auto; padding: 0 12px; background: var(--color-surface, #222); border-bottom: 1px solid #333; }
+#helpDlg .htabs .tab { white-space: nowrap; }
+#helpDlg .hd { border-bottom: 0; }
+#helpDlg .hb { padding: 16px 20px 20px; font-size: 14px; line-height: 1.5; }
 #helpDlg h3 { margin: 20px 0 8px; font-size: 15px; }
 #helpDlg dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
 #helpDlg dt { font-weight: 600; }
@@ -141,48 +144,87 @@
 </div>
 <dialog id="helpDlg" aria-labelledby="helpTitle">
 	<div class="hd"><h2 id="helpTitle">How the economy works</h2><button type="button" id="helpClose">Close</button></div>
+	<div class="tabs htabs" role="tablist" aria-label="Help topics">
+		<button type="button" role="tab" class="tab on" id="htab-start" aria-controls="hpan-start" aria-selected="true" data-help="start">Getting started</button>
+		<button type="button" role="tab" class="tab" id="htab-items" aria-controls="hpan-items" aria-selected="false" data-help="items">Items</button>
+		<button type="button" role="tab" class="tab" id="htab-events" aria-controls="hpan-events" aria-selected="false" data-help="events">Events</button>
+		<button type="button" role="tab" class="tab" id="htab-spawn" aria-controls="hpan-spawn" aria-selected="false" data-help="spawn">Spawn gear</button>
+		<button type="button" role="tab" class="tab" id="htab-world" aria-controls="hpan-world" aria-selected="false" data-help="world">World settings</button>
+		<button type="button" role="tab" class="tab" id="htab-areas" aria-controls="hpan-areas" aria-selected="false" data-help="areas">Map areas</button>
+	</div>
 	<div class="hb">
-		<p>DayZ's Central Economy (CE) keeps the world stocked: it counts every item and spawns more when there are too few. These files tell it what, how many and where.</p>
-		<h3>Making a change</h3>
-		<ol>
-			<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder.</li>
-			<li>Edit in <b>Easy</b> (forms) or <b>Pro</b> (the raw XML). Both change the same files.</li>
-			<li><b>Save draft</b> keeps your edits in ReCON. Nothing on the server changes yet.</li>
-			<li><b>Publish</b> has recon-mod write the files on the server (it keeps a <code>.recon-bak</code> copy of each).</li>
-			<li><b>Restart the server.</b> DayZ reads these files only when it starts.</li>
-		</ol>
-		<h3>Item values (types.xml)</h3>
-		<dl>
-			<dt>Amount on the map <code>nominal</code></dt><dd>How many the CE aims to keep in the world. 0 means it never spawns on its own.</dd>
-			<dt>Respawn when below <code>min</code></dt><dd>When fewer than this are counted, the CE spawns more, up to the amount on the map. Keep it below the amount on the map.</dd>
-			<dt>Despawn after <code>lifetime</code></dt><dd>How long one lies untouched before it's cleaned up. The file stores seconds.</dd>
-			<dt>Restock wait <code>restock</code></dt><dd>How long the CE waits before respawning after the count drops. 0 means as soon as it can. The file stores seconds.</dd>
-			<dt>Spawn priority <code>cost</code></dt><dd>Its place in the spawn queue. 100 is normal; leave it unless you have a reason.</dd>
-			<dt>Quantity <code>quantmin</code> <code>quantmax</code></dt><dd>How full it spawns, in percent: rounds in a magazine, water in a bottle. -1 uses the item's default.</dd>
-			<dt>Category <code>category</code></dt><dd>The kind of item (weapons, clothes, food…). Spawn points in buildings take only some categories.</dd>
-		</dl>
-		<h3>Where it spawns</h3>
-		<dl>
-			<dt>Spawn places <code>usage</code></dt><dd>The kinds of buildings and areas it can appear in: Military, Police, Town, Farm… None selected means any.</dd>
-			<dt>Loot Tiers <code>value</code></dt><dd>Zones of the map, usually Tier 1 on the coast up to Tier 4 deep inland. The item spawns only in the tiers selected; none means any. Some maps have more tiers. See them on the Live Map under Overlays › Loot tiers.</dd>
-		</dl>
-		<h3>What counts toward the map amount <code>flags</code></h3>
-		<dl>
-			<dt>Lying on the map</dt><dd>Items on the ground or in buildings count.</dd>
-			<dt>Inside containers</dt><dd>Items inside other items (bags, cars, crates) count.</dd>
-			<dt>In tents and stashes</dt><dd>Items players stored in tents, barrels and stashes count.</dd>
-			<dt>On players</dt><dd>Items players carry count.</dd>
-			<dt>Crafted only</dt><dd>Players make it; the CE never spawns it.</dd>
-			<dt>Dynamic event loot only</dt><dd>It spawns only at events such as heli crashes.</dd>
-		</dl>
-		<p style="margin-top:8px">The more places that count, the fewer spawn: if players hoard an item in tents, the CE spawns fewer new ones.</p>
-		<h3>The other sections</h3>
-		<dl>
-			<dt>Events <code>events.xml</code></dt><dd>Heli crashes, convoys, animals and zombies: how many, how often, and whether they're on.</dd>
-			<dt>Spawn gear <code>cfgspawnabletypes.xml</code></dt><dd>What items spawn with: attachments on a gun, items in a bag.</dd>
-			<dt>World settings <code>globals.xml</code></dt><dd>Server-wide values: cleanup timers, animal and zombie limits.</dd>
-			<dt>Map areas <code>cfgeventspawns.xml</code></dt><dd>Where on the map each event can spawn.</dd>
-		</dl>
+		<div role="tabpanel" id="hpan-start" aria-labelledby="htab-start">
+			<p>DayZ's Central Economy (CE) keeps the world stocked: it counts every item and spawns more when there are too few. These files tell it what, how many and where.</p>
+			<ol>
+				<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder.</li>
+				<li><b>Edit</b> in Easy (forms) or Pro (the raw XML). Both change the same files.</li>
+				<li><b>Save draft</b> keeps your edits in ReCON. Nothing on the server changes yet.</li>
+				<li><b>Publish</b> has recon-mod write the files on the server, keeping a <code>.recon-bak</code> copy of each.</li>
+				<li><b>Restart the server.</b> DayZ reads these files only when it starts.</li>
+			</ol>
+		</div>
+		<div role="tabpanel" id="hpan-items" aria-labelledby="htab-items" hidden>
+			<p>Every item the CE spawns, from <code>types.xml</code>.</p>
+			<dl>
+				<dt>Amount on the map <code>nominal</code></dt><dd>How many the CE aims to keep in the world. 0 means it never spawns on its own.</dd>
+				<dt>Respawn when below <code>min</code></dt><dd>When fewer are counted, more spawn, up to the amount on the map. Keep it below the amount on the map.</dd>
+				<dt>Despawn after <code>lifetime</code></dt><dd>How long one lies untouched before it's cleaned up. The file stores seconds.</dd>
+				<dt>Restock wait <code>restock</code></dt><dd>How long to wait before respawning. 0 means as soon as it can. The file stores seconds.</dd>
+				<dt>Spawn priority <code>cost</code></dt><dd>Its place in the spawn queue. 100 is normal; leave it unless you have a reason.</dd>
+				<dt>Quantity <code>quantmin / quantmax</code></dt><dd>How full it spawns, in percent: rounds in a magazine, water in a bottle. -1 uses the default.</dd>
+				<dt>Category <code>category</code></dt><dd>The kind of item. Spawn points in buildings take only some categories.</dd>
+				<dt>Spawn places <code>usage</code></dt><dd>Kinds of buildings and areas it appears in: Military, Police, Town… None means any.</dd>
+				<dt>Loot Tiers <code>value</code></dt><dd>Map zones, usually Tier 1 on the coast up to Tier 4 inland. None means any. Some maps have more; see them on the Live Map under Overlays › Loot tiers.</dd>
+				<dt>Lying on the map <code>count_in_map</code></dt><dd>Items on the ground or in buildings count toward the amount.</dd>
+				<dt>Inside containers <code>count_in_cargo</code></dt><dd>Items inside bags, cars and crates count.</dd>
+				<dt>In tents and stashes <code>count_in_hoarder</code></dt><dd>Items players stored count, so hoarding means fewer new spawns.</dd>
+				<dt>On players <code>count_in_player</code></dt><dd>Items players carry count.</dd>
+				<dt>Crafted only <code>crafted</code></dt><dd>Players make it; the CE never spawns it.</dd>
+				<dt>Dynamic event loot only <code>deloot</code></dt><dd>It spawns only at events such as heli crashes.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" id="hpan-events" aria-labelledby="htab-events" hidden>
+			<p>Wrecks, convoys, vehicles, animals and infected, from <code>events.xml</code>.</p>
+			<dl>
+				<dt>On <code>active</code></dt><dd>Off means the event never spawns.</dd>
+				<dt>How many to aim for <code>nominal</code></dt><dd>How many of this event the CE keeps going.</dd>
+				<dt>Respawn when below <code>min</code></dt><dd>When fewer are up, new ones spawn.</dd>
+				<dt>Most at once <code>max</code></dt><dd>Never more than this at the same time.</dd>
+				<dt>Lasts <code>lifetime</code></dt><dd>How long one stays before it's removed.</dd>
+				<dt>Keep players away <code>saferadius</code></dt><dd>It won't spawn this close to a player.</dd>
+				<dt>Space between <code>distanceradius</code></dt><dd>Two of them won't spawn closer than this.</dd>
+				<dt>Clean up within <code>cleanupradius</code></dt><dd>How far around it is cleared when it's removed.</dd>
+				<dt>Where it spawns <code>position</code></dt><dd>At fixed spots (set in Map areas) or near players.</dd>
+				<dt>What spawns <code>child</code></dt><dd>The objects it puts down, how many, and how much loot with each.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" id="hpan-spawn" aria-labelledby="htab-spawn" hidden>
+			<p>What items spawn with, from <code>cfgspawnabletypes.xml</code>.</p>
+			<dl>
+				<dt>Condition <code>damage</code></dt><dd>How worn it spawns, from pristine to badly damaged.</dd>
+				<dt>Attachment group <code>attachments</code></dt><dd>Things fitted to it, like a stock or a scope.</dd>
+				<dt>Cargo group <code>cargo</code></dt><dd>Things inside it, like a magazine in a bag.</dd>
+				<dt>Group chance <code>chance</code></dt><dd>How likely the group spawns at all.</dd>
+				<dt>Item chance <code>item chance</code></dt><dd>One item is picked from each group that spawns, by these chances.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" id="hpan-world" aria-labelledby="htab-world" hidden>
+			<p>Server-wide values, from <code>globals.xml</code>.</p>
+			<dl>
+				<dt>Cleanup <code>CleanupLifetime…</code></dt><dd>How long bodies and ruined items stay before they're removed.</dd>
+				<dt>Limits <code>ZombieMaxCount, AnimalMaxCount</code></dt><dd>How many infected and animals can be alive at once.</dd>
+				<dt>Loot <code>LootDamageMin/Max</code></dt><dd>How worn loot spawns, and how close to players it can appear.</dd>
+				<dt>Players <code>TimeLogin, TimeLogout</code></dt><dd>Login, logout and server-hop wait times.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" id="hpan-areas" aria-labelledby="htab-areas" hidden>
+			<p>Where on the map each event can spawn, from <code>cfgeventspawns.xml</code>.</p>
+			<dl>
+				<dt>Spots <code>pos</code></dt><dd>Each spot is a place on the map: meters east and north, and which way it faces.</dd>
+				<dt>Adding</dt><dd>Click the map to add a spot. Click a spot to pick it; remove it from the list.</dd>
+			</dl>
+			<p>An event spawns only at its spots when it's set to fixed spots in Events.</p>
+		</div>
 	</div>
 </dialog>
 <script>
@@ -788,6 +830,14 @@ async function pollPublish() {
 	render();
 }
 $('helpBtn').onclick = () => $('helpDlg').showModal();
+document.querySelector('#helpDlg .htabs').addEventListener('click', e => {
+	const b = e.target.closest('button'); if (!b) return;
+	for (const t of document.querySelectorAll('#helpDlg .htabs .tab')) {
+		const on = t === b; t.classList.toggle('on', on); t.setAttribute('aria-selected', on);
+		$('hpan-' + t.dataset.help).hidden = !on;
+	}
+	$('helpDlg').scrollTop = 0;
+});
 $('helpClose').onclick = () => $('helpDlg').close();
 $('helpDlg').addEventListener('click', e => { if (e.target === $('helpDlg')) $('helpDlg').close(); });
 window.addEventListener('beforeunload', e => { syncProText(); if (anyDirty()) { e.preventDefault(); e.returnValue = ''; } });
