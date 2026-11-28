@@ -124,6 +124,18 @@ func (s *Store) SaveWorkingCopy(path, content, expectedSourceHash string) error 
 	return tx.Commit()
 }
 
+// Revert drops a file's draft: its working copy goes back to the source.
+func (s *Store) Revert(path string) error {
+	res, err := s.db.Exec("UPDATE economy_files SET working_content=source_content, working_hash=source_hash, updated_at=CURRENT_TIMESTAMP WHERE path=?", path)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotInWorkspace
+	}
+	return nil
+}
+
 // MarkPublished records content the mod wrote to the mission as the file's
 // new baseline. The working copy is left alone, so edits made since the
 // publish still show as changes.

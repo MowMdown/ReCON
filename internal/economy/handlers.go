@@ -52,6 +52,7 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/economy/file", fileHandler(store))
 	h.AddRoute("POST /api/economy/save", saveHandler(store))
 	h.AddRoute("POST /api/economy/validate", validateHandler())
+	h.AddRoute("POST /api/economy/revert", revertHandler(store))
 	h.AddRoute("POST /api/economy/import", importHandler(store))
 	h.AddRoute("GET /api/economy/export", exportHandler(store))
 	if h.QueueMissionWrites != nil && h.MissionWriteStatuses != nil {
@@ -141,6 +142,32 @@ func saveHandler(s *Store) http.HandlerFunc {
 			return
 		}
 		writeEconomyJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Working copy saved in ReCON. Publish to the mission separately."})
+	}
+}
+
+func revertHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Path string `json:"path"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
+			economyError(w, http.StatusBadRequest, errors.New("invalid request body"))
+			return
+		}
+		name := cleanMissionPath(req.Path)
+		if name == "" {
+			economyError(w, http.StatusBadRequest, errors.New("valid mission-relative path required"))
+			return
+		}
+		if err := s.Revert(name); err != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(err, ErrNotInWorkspace) {
+				status = http.StatusNotFound
+			}
+			economyError(w, status, err)
+			return
+		}
+		writeEconomyJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }
 
@@ -448,7 +475,11 @@ func publishHandler(s *Store, queue func([]MissionWrite) ([]int, error)) http.Ha
 			economyError(w, http.StatusBadRequest, err)
 			return
 		}
-		writeEconomyJSON(w, http.StatusAccepted, map[string]any{"ok": true, "message": "Publish queued; waiting for ReCON-Mod to confirm each file write.", "ids": ids})
+		queued := make([]map[string]any, len(ids))
+		for i, id := range ids {
+			queued[i] = map[string]any{"id": id, "path": writes[i].Name}
+		}
+		writeEconomyJSON(w, http.StatusAccepted, map[string]any{"ok": true, "message": "Publish queued; waiting for ReCON-Mod to confirm each file write.", "ids": ids, "files": queued})
 	}
 }
 

@@ -7,18 +7,75 @@
 {{template "icons" .}}
 {{template "style" .}}
 <style>
-.economy-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:16px;min-height:65vh}
-.economy-files,.economy-editor{background:var(--color-surface,#1a1a1a);border:1px solid var(--color-divider,#333);border-radius:8px;min-width:0}
-.economy-files{padding:12px}.economy-section-title{font-size:13px;font-weight:650;margin-bottom:10px}
-.economy-file-list{display:flex;flex-direction:column;gap:5px}
-.economy-file{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:9px;border:1px solid transparent;border-radius:5px;background:transparent;color:inherit;cursor:pointer}
-.economy-file:hover,.economy-file.active{background:var(--color-bg,#111);border-color:var(--color-divider,#444)}
-.economy-file small,.muted{color:var(--color-neutral-400,#999)}
-.economy-editor{display:flex;flex-direction:column;padding:12px;gap:10px}
-.economy-editor-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-#xmlEditor{box-sizing:border-box;width:100%;flex:1;min-height:55vh;resize:vertical;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto;background:var(--color-bg,#111);color:var(--color-text,#eee);border:1px solid var(--color-divider,#444);padding:10px}
-#validationResults{font-size:13px;white-space:pre-wrap}
-@media(max-width:760px){.economy-layout{grid-template-columns:1fr}.economy-files{max-height:220px;overflow:auto}}
+.eco-info { display: flex; flex-direction: column; gap: 2px; margin-bottom: 16px; font-size: 13px; color: #aaa; }
+.eco-info b { color: var(--color-text, #eee); font-weight: 600; }
+.eco-info .warn { color: #fdd663; } .eco-info .bad { color: #f28b82; } .eco-info .good { color: #81c995; }
+#modeBtn { min-width: 5.5em; font-weight: 600; }
+.eco-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.eco-side { flex: 1 1 200px; max-width: 260px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eco-side .label { font-size: 13px; color: #aaa; padding: 0 12px 6px; }
+.eco-side button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; margin: 0; min-height: 40px; padding: 8px 12px;
+	text-align: left; background: transparent; color: #ccc; border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14px; }
+.eco-side button:hover { background: #1b1b1b; }
+.eco-side button.on { background: var(--color-surface, #222); color: var(--color-text, #eee); font-weight: 600; }
+.eco-side button small { color: #aaa; font-weight: 400; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eco-side button .ed { color: #8ab4f8; font-size: 12px; font-weight: 400; }
+.eco-side .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: normal; }
+.eco-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.eco-detail { flex: 1 1 340px; max-width: 420px; min-width: 0; box-sizing: border-box; background: var(--color-surface, #222); border-radius: 8px; padding: 20px;
+	display: flex; flex-direction: column; gap: 16px; }
+.eco-empty { padding: 24px; border: 1px dashed #555; border-radius: 8px; color: #aaa; line-height: 1.5; }
+.eco-main input[type=search], .eco-detail input[type=number] { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { margin: 0; min-height: 32px; padding: 4px 12px; border-radius: 16px; border: 1px solid #555; background: transparent; color: #ccc; cursor: pointer; font: inherit; font-size: 13px; }
+.chip:hover { border-color: #8ab4f8; }
+.chip.on { background: #8ab4f8; border-color: #8ab4f8; color: #111; font-weight: 600; }
+.eco-table { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
+.eco-table table { min-width: 620px; table-layout: auto; }
+.eco-table tbody tr { cursor: pointer; }
+.eco-table tbody tr:hover td { background: #1b1b1b; }
+.eco-table tr.sel td { background: #1d2533; }
+.eco-table tr.sel td:first-child { box-shadow: inset 3px 0 0 #8ab4f8; }
+.eco-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.eco-table .cls { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.badge.ed { border: 1px solid #8ab4f8; color: #8ab4f8; } .badge.chk { border: 1px solid #fdd663; color: #fdd663; }
+.eco-more { font-size: 13px; color: #aaa; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.eco-detail h2 { margin: 0; font-size: 18px; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+.eco-detail .sub { font-size: 13px; color: #aaa; }
+.eco-detail .summary { margin: 0; padding: 10px 12px; background: var(--color-bg, #111); border-radius: 6px; font-size: 13px; line-height: 1.5; color: #ccc; }
+.eco-detail .warnline { margin: 0; font-size: 13px; color: #fdd663; }
+.eco-detail .warnline:empty { display: none; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #ccc; }
+.fields label small { font-size: 12px; color: #aaa; }
+.eco-detail fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.eco-detail legend { font-size: 13px; color: #ccc; padding: 0; margin-bottom: 8px; }
+.eco-detail .check { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; font-size: 14px; }
+.eco-detail .check input { width: 18px; height: 18px; margin: 0; accent-color: #8ab4f8; }
+.eco-detail .acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.pro { border: 1px solid #333; border-radius: 6px; background: #161616; display: flex; flex-direction: column; min-width: 0; }
+.pro-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 12px; border-bottom: 1px solid #333; }
+.tabs { display: flex; }
+.tab { margin: 0; min-height: 40px; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #aaa; cursor: pointer; font: inherit; font-size: 14px; }
+.tab.on { color: var(--color-text, #eee); border-bottom-color: #8ab4f8; font-weight: 600; }
+.pro-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0; }
+.pro-tools input { width: 200px; max-width: 100%; margin: 0; padding: 6px 8px; }
+.code { display: flex; height: 62vh; min-height: 320px; font: 13px/20px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.code pre { margin: 0; padding: 8px 12px 8px 0; width: 56px; flex: none; text-align: right; color: #666; overflow: hidden; user-select: none; background: #141414; }
+.code textarea { flex: 1; margin: 0; border: 0; padding: 8px 12px; resize: none; background: transparent; color: var(--color-text, #eee); font: inherit; white-space: pre; overflow: auto; tab-size: 4; }
+.diff { height: 62vh; min-height: 320px; overflow: auto; font: 13px/20px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.diff div { white-space: pre; padding: 0 12px; }
+.diff .add { background: #1b3324; color: #81c995; } .diff .del { background: #3a1f1e; color: #f28b82; } .diff .ctx { color: #aaa; }
+.diff .gap { color: #666; padding: 4px 12px; font-family: system-ui, sans-serif; }
+.problems { min-height: 120px; }
+.problems button { display: flex; gap: 10px; align-items: baseline; width: 100%; margin: 0; min-height: 36px; padding: 8px 12px; text-align: left;
+	border: 0; border-bottom: 1px solid #333; background: transparent; color: #ccc; cursor: pointer; font: inherit; font-size: 13px; }
+.problems button:hover { background: #1b1b1b; }
+.problems .sev { font-weight: 600; white-space: nowrap; } .problems .sev.error { color: #f28b82; } .problems .sev.warning { color: #fdd663; } .problems .sev.info { color: #8ab4f8; }
+.problems .where { color: #aaa; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+.problems p { margin: 0; padding: 16px 12px; color: #aaa; }
+.pro-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid #333; font-size: 12px; color: #aaa; }
 </style>
 {{template "theme" .}}
 </head>
@@ -26,46 +83,621 @@
 <nav>{{template "navlinks" "economy"}}</nav>
 {{template "statusbar" .}}
 <div class="top">
-  <h1>Economy</h1>
-  <div>
-    <button type="button" onclick="document.getElementById('importFiles').click()">Import XML / ZIP</button>
-    <input id="importFiles" type="file" accept=".xml,.zip,application/xml,application/zip" multiple hidden>
-    <button type="button" onclick="exportEconomy()">Export changes</button>
-  </div>
+	<h1>Economy</h1>
+	<div>
+		<button type="button" id="modeBtn" title="Switch between Easy and Pro (raw XML)">Easy</button>
+		<button type="button" id="importBtn">Import</button>
+		<input id="importFiles" type="file" accept=".xml,.zip,application/xml,application/zip" multiple hidden>
+		<button type="button" id="exportBtn">Export</button>
+		<button type="button" id="saveBtn">Save draft</button>
+		<button type="button" id="publishBtn">Publish</button>
+	</div>
 </div>
-<div id="economyStatus" class="statusbar">Loading economy workspace…</div>
-<div class="economy-layout">
-  <aside class="economy-files">
-    <div class="economy-section-title">Mission files</div>
-    <div id="economyFiles" class="economy-file-list">Import XML/ZIP to begin.</div>
-  </aside>
-  <main class="economy-editor">
-    <div class="economy-editor-head">
-      <strong id="activeFile">Select or import an economy XML file</strong>
-      <div><button type="button" id="validateButton" disabled>Validate</button><button type="button" id="saveButton" disabled>Save draft</button></div>
-    </div>
-    <textarea id="xmlEditor" spellcheck="false" placeholder="The selected XML file will appear here."></textarea>
-    <div id="validationResults" aria-live="polite"></div>
-  </main>
+<div class="eco-info">
+	<span id="wsLine">Loading the economy workspace…</span>
+	<span id="msgLine" aria-live="polite"></span>
+</div>
+<div class="eco-layout">
+	<aside class="eco-side" id="side"></aside>
+	<main class="eco-main" id="main"></main>
+	<section class="eco-detail" id="detail" aria-label="Item details" hidden></section>
 </div>
 <script>
-(()=>{
- const $=id=>document.getElementById(id);
- let currentPath="",sourceHash="",files=[];
- const request=async(url,options={})=>{const response=await fetch(url,options);const data=await response.json();if(!response.ok||data.ok===false)throw new Error(data.error||("HTTP "+response.status));return data;};
- async function refresh(){
-  const data=await request("/api/economy/status");files=data.files||[];const changed=data.workspace.changed;
-  $("economyStatus").textContent=files.length+" file(s) in workspace · "+changed+" changed file(s)"+(changed?" · restart required after publishing":"");
-  $("economyFiles").replaceChildren();
-  if(!files.length){$("economyFiles").textContent="Import XML/ZIP to begin.";return;}
-  for(const file of files){const button=document.createElement("button");button.type="button";button.className="economy-file"+(file.path===currentPath?" active":"");const name=document.createElement("span");name.textContent=file.path;const state=document.createElement("small");state.textContent=file.hasChanges?"Modified":"Clean";button.append(name,state);button.onclick=()=>openFile(file.path);$("economyFiles").append(button);}
- }
- async function openFile(name){const data=await request("/api/economy/file?path="+encodeURIComponent(name));currentPath=name;sourceHash=data.sourceHash;$("activeFile").textContent=name;$("xmlEditor").value=data.xml;$("saveButton").disabled=false;$("validateButton").disabled=false;$("validationResults").textContent="";await refresh();}
- $("importFiles").addEventListener("change",async event=>{const selected=event.target.files;if(!selected.length)return;const body=new FormData();for(const file of selected)body.append("files",file);try{const data=await request("/api/economy/import",{method:"POST",body});await refresh();$("economyStatus").textContent="Imported "+data.imported+" XML file(s)."+(data.skipped&&data.skipped.length?" Skipped: "+data.skipped.join(", "):"");if(files.length)await openFile(files[0].path);}catch(error){alert(error.message);}finally{event.target.value="";}});
- $("saveButton").onclick=async()=>{try{await request("/api/economy/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:currentPath,xml:$("xmlEditor").value,sourceHash})});await refresh();$("validationResults").textContent="Draft saved in ReCON. It has not been written to the DayZ mission yet.";}catch(error){alert(error.message);}};
- $("validateButton").onclick=async()=>{try{const data=await request("/api/economy/validate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:currentPath,xml:$("xmlEditor").value})});$("validationResults").textContent=data.result.valid?"XML syntax is valid.":data.result.issues.map(i=>i.severity.toUpperCase()+": "+i.message).join("\n");}catch(error){alert(error.message);}};
- window.exportEconomy=()=>{window.location.href="/api/economy/export";};
- refresh().catch(error=>$("economyStatus").textContent=error.message);
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('eco.' + k); localStorage.setItem('eco.' + k, v); } catch (e) { return null; } };
+async function api(method, url, body) {
+	const opt = { method, headers: {} };
+	if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+	const r = await fetch(url, opt);
+	let d = {};
+	try { d = await r.json(); } catch (e) { }
+	if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
+	return d;
+}
+function msg(text, kind) { const el = $('msgLine'); el.textContent = text || ''; el.className = kind || ''; }
+
+// ---- State ----------------------------------------------------------------
+// docs: path -> { source, text, sourceHash, dirty (unsaved edits here), dom,
+// stale (dom changed since text), orig (item name -> its XML as published) }.
+const S = {
+	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
+	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
+	sel: null, cat: 'all', q: '', shown: 200, problems: [], publishing: null, published: false,
+};
+const SECTIONS = [
+	['items', 'Items', 'types.xml'], ['events', 'Events', 'events.xml'], ['spawn', 'Spawn gear', 'cfgspawnabletypes'],
+	['globals', 'World settings', 'globals.xml'], ['areas', 'Map areas', 'cfgeventspawns'],
+];
+const SECTION_FILE = { events: 'db/events.xml', spawn: 'cfgspawnabletypes.xml', globals: 'db/globals.xml', areas: 'cfgeventspawns.xml' };
+const has = p => S.files.some(f => f.path === p);
+const anyDirty = () => Object.values(S.docs).some(d => d.dirty);
+
+// ---- XML documents, edited in place ----------------------------------------
+// The text is parsed in the browser and only the parts edited change; the
+// declaration, comments, order and unknown entries are kept as they are.
+function parseDoc(text) {
+	const bom = text.charCodeAt(0) === 0xfeff ? '﻿' : '';
+	const body = bom ? text.slice(1) : text;
+	const decl = (body.match(/^\s*<\?xml[^>]*\?>[ \t]*\r?\n?/) || [''])[0];
+	const tail = (body.match(/\s*$/) || [''])[0];
+	const dom = new DOMParser().parseFromString(body, 'application/xml');
+	const err = dom.getElementsByTagName('parsererror')[0];
+	if (err) throw new Error((err.textContent || 'not valid XML').split('\n').filter(Boolean).slice(0, 2).join(' '));
+	return { dom, bom, decl, tail };
+}
+function serializeDoc(p) {
+	let s = new XMLSerializer().serializeToString(p.dom).replace(/^<\?xml[^>]*\?>\s*/, '');
+	return p.bom + p.decl + s.replace(/\s*$/, '') + p.tail;
+}
+const kids = (el, tag) => Array.from(el.children).filter(c => c.tagName === tag);
+const kid = (el, tag) => kids(el, tag)[0];
+function indentOf(el) {
+	const t = el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild.nodeValue : '';
+	const m = t.match(/\n([ \t]*)$/);
+	return m ? m[1] : '    ';
+}
+// addKid puts a new child last, indented like its siblings.
+function addKid(el, tag, attrs, text) {
+	const doc = el.ownerDocument, c = doc.createElement(tag);
+	for (const k in attrs || {}) c.setAttribute(k, attrs[k]);
+	if (text != null) c.textContent = text;
+	const ind = indentOf(el), last = el.lastChild;
+	const closing = last && last.nodeType === 3 && /^\s*$/.test(last.nodeValue) ? last : null;
+	const closeWs = closing ? closing.nodeValue : '\n' + ind.slice(0, Math.max(0, ind.length - 4));
+	if (closing) closing.nodeValue = '\n' + ind; else el.appendChild(doc.createTextNode('\n' + ind));
+	el.appendChild(c);
+	el.appendChild(doc.createTextNode(closeWs));
+	return c;
+}
+function removeKid(c) {
+	const prev = c.previousSibling;
+	if (prev && prev.nodeType === 3 && /^\s*$/.test(prev.nodeValue)) prev.remove();
+	c.remove();
+}
+function setKidText(el, tag, value) { (kid(el, tag) || addKid(el, tag, null, '')).textContent = String(value); }
+const outer = el => new XMLSerializer().serializeToString(el).replace(/ xmlns="[^"]*"/, '');
+
+async function getDoc(path) {
+	if (S.docs[path]) return S.docs[path];
+	const d = await api('GET', '/api/economy/file?path=' + encodeURIComponent(path));
+	S.docs[path] = { source: d.source, text: d.xml, sourceHash: d.sourceHash, dirty: false, dom: null, stale: false, orig: null };
+	return S.docs[path];
+}
+function docTree(path) {
+	const d = S.docs[path];
+	if (!d.dom) d.dom = parseDoc(d.text);
+	return d.dom;
+}
+function docText(path) {
+	const d = S.docs[path];
+	if (d.stale) { d.text = serializeDoc(d.dom); d.stale = false; }
+	return d.text;
+}
+function touched(path) { const d = S.docs[path]; d.dirty = true; d.stale = true; renderTop(); }
+
+// ---- Workspace status and the top buttons -----------------------------------
+async function loadStatus() {
+	const d = await api('GET', '/api/economy/status');
+	S.files = d.files || [];
+	renderTop();
+}
+function changedCount() {
+	const set = new Set(S.files.filter(f => f.hasChanges).map(f => f.path));
+	for (const p in S.docs) if (S.docs[p].dirty) set.add(p);
+	return set.size;
+}
+function renderTop() {
+	$('modeBtn').textContent = S.mode === 'pro' ? 'Pro' : 'Easy';
+	$('modeBtn').title = S.mode === 'pro' ? 'Pro mode: raw XML. Click for Easy mode' : 'Easy mode. Click for Pro mode (raw XML)';
+	const n = changedCount(), dirty = anyDirty();
+	$('saveBtn').disabled = !dirty;
+	$('exportBtn').disabled = !S.files.some(f => f.hasChanges);
+	$('publishBtn').disabled = !n || !!S.publishing;
+	$('publishBtn').textContent = n ? 'Publish ' + n + (n === 1 ? ' file' : ' files') : 'Publish';
+	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · unsaved edits' : '') +
+		' · drafts stay in ReCON until you publish' : 'No mission files yet. <b>Import</b> your mission\'s XML files, or a ZIP of the mission folder.';
+	if (S.published) line += '<br><span class="warn">Restart the server</span> · DayZ reads economy files only when it starts';
+	$('wsLine').innerHTML = line;
+}
+
+// ---- Layout: side list and main area ----------------------------------------
+function render() {
+	renderTop();
+	const side = $('side');
+	if (S.mode === 'easy') {
+		side.innerHTML = '<span class="label">Sections</span>' + SECTIONS.map(([k, label, file]) =>
+			'<button type="button" data-sec="' + k + '" class="' + (S.section === k ? 'on' : '') + '">' + esc(label) + ' <small>' + esc(file) + '</small></button>').join('');
+	} else {
+		side.innerHTML = '<span class="label">Mission files</span>' + (S.files.length ? S.files.map(f => {
+			const ed = f.hasChanges || (S.docs[f.path] && S.docs[f.path].dirty);
+			return '<button type="button" data-file="' + esc(f.path) + '" class="mono ' + (S.proFile === f.path ? 'on' : '') + '"><span>' + esc(f.path) + '</span>' +
+				(ed ? '<span class="ed">Edited</span>' : '') + '</button>';
+		}).join('') : '<span class="label">None yet</span>');
+	}
+	$('detail').hidden = true;
+	if (!S.files.length) { $('main').innerHTML = '<div class="eco-empty">Import your mission\'s economy files to start: the XML files from <b>db/</b> and the mission folder, or a ZIP of the whole mission folder. Files over 2 MiB are skipped.</div>'; return; }
+	if (S.mode === 'pro') return renderPro();
+	if (S.section === 'items') return renderItems();
+	const file = SECTION_FILE[S.section];
+	$('main').innerHTML = '<div class="eco-empty">Easy editing for <b>' + esc(SECTIONS.find(s => s[0] === S.section)[1]) + '</b> is on its way. ' +
+		(has(file) ? 'Edit <b>' + esc(file) + '</b> in Pro mode for now.<br><br><button type="button" id="openPro">Open in Pro</button>' : 'Import <b>' + esc(file) + '</b> to edit it.') + '</div>';
+	const b = $('openPro');
+	if (b) b.onclick = () => { S.proFile = file; store('proFile', file); setMode('pro'); };
+}
+$('side').addEventListener('click', e => {
+	const b = e.target.closest('button');
+	if (!b) return;
+	if (b.dataset.sec) { S.section = b.dataset.sec; store('section', S.section); render(); }
+	if (b.dataset.file) { syncProText(); S.proFile = b.dataset.file; store('proFile', S.proFile); S.problems = []; render(); }
+});
+
+async function setMode(m) {
+	if (m === S.mode) return;
+	if (m === 'easy') {
+		syncProText();
+		// Edits made as text must parse before Easy mode can show them.
+		for (const p in S.docs) {
+			const d = S.docs[p];
+			if (!d.dom) continue;
+			try { d.dom = parseDoc(d.text); d.stale = false; }
+			catch (e) { msg(p + ' isn\'t valid XML, so Easy mode can\'t show it: ' + e.message, 'bad'); return; }
+		}
+		S.itemsCache = null;
+	} else {
+		for (const p in S.docs) docText(p);
+	}
+	S.mode = m; store('mode', m); msg('');
+	render();
+}
+$('modeBtn').onclick = () => setMode(S.mode === 'pro' ? 'easy' : 'pro');
+
+// ---- Easy: Items (types.xml and the files cfgeconomycore.xml adds) ------------
+const FLAGS = [['count_in_map', 'Lying on the map'], ['count_in_cargo', 'Inside containers'], ['count_in_hoarder', 'In tents and stashes'],
+	['count_in_player', 'On players'], ['crafted', 'Crafted only'], ['deloot', 'Dynamic event loot only']];
+const num = (el, tag, d) => { const k = kid(el, tag); const v = k ? parseFloat(k.textContent) : NaN; return isNaN(v) ? d : v; };
+const names = (el, tag) => kids(el, tag).map(c => c.getAttribute('name') || '').filter(Boolean);
+
+async function typeFiles() {
+	const out = has('db/types.xml') ? ['db/types.xml'] : [];
+	if (has('cfgeconomycore.xml')) {
+		try {
+			await getDoc('cfgeconomycore.xml');
+			const core = docTree('cfgeconomycore.xml').dom;
+			for (const ce of core.getElementsByTagName('ce')) for (const f of kids(ce, 'file'))
+				if ((f.getAttribute('type') || '') === 'types') {
+					const p = (ce.getAttribute('folder') || '').replace(/\/+$/, '') + '/' + f.getAttribute('name');
+					if (has(p) && !out.includes(p)) out.push(p);
+				}
+		} catch (e) { msg('cfgeconomycore.xml couldn\'t be read: ' + e.message, 'warn'); }
+	}
+	return out;
+}
+async function limits() {
+	const L = { usage: [], value: [], category: [] };
+	for (const p of ['cfglimitsdefinition.xml', 'cfglimitsdefinitionuser.xml']) {
+		if (!has(p)) continue;
+		try {
+			await getDoc(p);
+			const dom = docTree(p).dom;
+			for (const [list, tag] of [['usage', 'usageflags'], ['value', 'valueflags'], ['category', 'categories']])
+				for (const g of dom.getElementsByTagName(tag)) for (const c of g.children) { const n = c.getAttribute('name'); if (n && !L[list].includes(n)) L[list].push(n); }
+		} catch (e) { }
+	}
+	return L;
+}
+// loadItems reads every item from the types files (once per mode switch).
+async function loadItems() {
+	if (S.itemsCache) return S.itemsCache;
+	const files = await typeFiles(), items = [];
+	for (const p of files) {
+		const d = await getDoc(p);
+		let tree;
+		try { tree = docTree(p); } catch (e) { msg(p + ' isn\'t valid XML: ' + e.message + '. Fix it in Pro mode.', 'bad'); continue; }
+		if (!d.orig) {
+			d.orig = new Map();
+			try { for (const el of kids(parseDoc(d.source).dom.documentElement, 'type')) d.orig.set(el.getAttribute('name'), outer(el)); } catch (e) { }
+		}
+		for (const el of kids(tree.dom.documentElement, 'type')) items.push({ el, file: p, name: el.getAttribute('name') || '' });
+	}
+	const L = await limits();
+	const seen = { usage: new Set(L.usage), value: new Set(L.value), category: new Set(L.category) };
+	for (const it of items) {
+		for (const u of names(it.el, 'usage')) if (!seen.usage.has(u)) { seen.usage.add(u); L.usage.push(u); }
+		for (const v of names(it.el, 'value')) if (!seen.value.has(v)) { seen.value.add(v); L.value.push(v); }
+		const c = (kid(it.el, 'category') || { getAttribute: () => '' }).getAttribute('name');
+		if (c && !seen.category.has(c)) { seen.category.add(c); L.category.push(c); }
+	}
+	S.itemsCache = { files, items, L };
+	return S.itemsCache;
+}
+const itemCat = it => { const c = kid(it.el, 'category'); return c ? c.getAttribute('name') || '' : ''; };
+const itemEdited = it => { const o = S.docs[it.file].orig; return !o || o.get(it.name) !== outer(it.el); };
+function itemBadge(it) {
+	if (num(it.el, 'min', 0) > num(it.el, 'nominal', 0)) return '<span class="badge chk">Check</span>';
+	return itemEdited(it) ? '<span class="badge ed">Edited</span>' : '';
+}
+const hours = s => { const h = s / 3600; return (Math.round(h * 10) / 10) + ' h'; };
+const catLabel = c => c ? c.charAt(0).toUpperCase() + c.slice(1) : 'None';
+
+async function renderItems() {
+	const main = $('main');
+	if (!S.itemsCache) main.innerHTML = '<div class="eco-empty">Reading the item files…</div>';
+	let data;
+	try { data = await loadItems(); } catch (e) { main.innerHTML = '<div class="eco-empty">' + esc(e.message) + '</div>'; return; }
+	if (S.mode !== 'easy' || S.section !== 'items') return;
+	if (!data.items.length) { main.innerHTML = '<div class="eco-empty">Import <b>db/types.xml</b> to edit items.</div>'; return; }
+	const cats = ['all'].concat(data.L.category);
+	main.innerHTML =
+		'<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#aaa">Find an item</span>' +
+		'<input id="itemQ" type="search" placeholder="Search by class name, e.g. AKM" value="' + esc(S.q) + '" autocomplete="off"></label>' +
+		'<div class="chips" id="catChips" role="group" aria-label="Category">' + cats.map(c =>
+			'<button type="button" class="chip' + (S.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c === 'all' ? 'All' : catLabel(c)) + '</button>').join('') + '</div>' +
+		'<div class="eco-table"><table><thead><tr><th>Item</th><th>Category</th><th class="num">On map</th><th class="num">Respawn below</th><th class="num">Despawn</th><th>Status</th></tr></thead>' +
+		'<tbody id="itemRows"></tbody></table></div><div class="eco-more" id="itemMore"></div>';
+	$('itemQ').addEventListener('input', e => { S.q = e.target.value; S.shown = 200; renderRows(); });
+	$('catChips').addEventListener('click', e => {
+		const b = e.target.closest('button'); if (!b) return;
+		S.cat = b.dataset.cat; S.shown = 200;
+		for (const c of $('catChips').children) c.classList.toggle('on', c === b);
+		renderRows();
+	});
+	$('itemRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr) selectItem(+tr.dataset.i); });
+	renderRows();
+	if (S.sel != null && data.items[S.sel]) renderDetail();
+}
+function filteredItems() {
+	const { items } = S.itemsCache, q = S.q.trim().toLowerCase();
+	const out = [];
+	items.forEach((it, i) => { if ((S.cat === 'all' || itemCat(it) === S.cat) && (!q || it.name.toLowerCase().includes(q))) out.push(i); });
+	return out;
+}
+function rowHTML(i) {
+	const it = S.itemsCache.items[i];
+	return '<tr data-i="' + i + '" class="' + (S.sel === i ? 'sel' : '') + '"><td class="cls">' + esc(it.name) + '</td><td>' + esc(catLabel(itemCat(it))) + '</td>' +
+		'<td class="num">' + num(it.el, 'nominal', 0) + '</td><td class="num">' + num(it.el, 'min', 0) + '</td><td class="num">' + hours(num(it.el, 'lifetime', 0)) + '</td>' +
+		'<td>' + itemBadge(it) + '</td></tr>';
+}
+function renderRows() {
+	const list = filteredItems(), shown = list.slice(0, S.shown);
+	$('itemRows').innerHTML = shown.map(rowHTML).join('') || '<tr><td colspan="6" style="color:#aaa">No items match.</td></tr>';
+	$('itemMore').innerHTML = 'Showing ' + shown.length + ' of ' + list.length + ' items' +
+		(list.length > shown.length ? ' <button type="button" id="moreBtn">Show more</button>' : '') + ' · click a row to edit it';
+	const m = $('moreBtn'); if (m) m.onclick = () => { S.shown += 400; renderRows(); };
+}
+function patchRow(i) {
+	const tr = document.querySelector('#itemRows tr[data-i="' + i + '"]');
+	if (tr) tr.outerHTML = rowHTML(i);
+}
+function selectItem(i) {
+	const prev = S.sel; S.sel = i;
+	if (prev != null) patchRow(prev);
+	patchRow(i);
+	renderDetail();
+}
+function itemSummary(it) {
+	const where = names(it.el, 'usage'), tiers = names(it.el, 'value');
+	return 'Keeps up to ' + num(it.el, 'nominal', 0) + ' on the map and spawns more when fewer than ' + num(it.el, 'min', 0) + ' are left. Each one despawns after ' +
+		hours(num(it.el, 'lifetime', 0)) + '. Spawns in ' + (where.length ? where.join(', ') : 'any') + ' areas, ' + (tiers.length ? tiers.join(', ') : 'any tier') + '.';
+}
+function itemWarn(it) {
+	const n = num(it.el, 'nominal', 0), m = num(it.el, 'min', 0);
+	if (m > n) return 'Respawn amount is higher than the map amount, so this item keeps respawning.';
+	if (n === 0) return 'Map amount is 0, so this item doesn\'t spawn on its own.';
+	return '';
+}
+const ITEM_FIELDS = [
+	['nominal', 'Amount on the map', 1, 'nominal'], ['min', 'Respawn when below', 1, 'min'],
+	['lifetime', 'Despawn after (hours)', 3600, 'lifetime'], ['restock', 'Restock wait (minutes)', 60, 'restock'],
+	['cost', 'Spawn priority', 1, 'cost · 100 is normal'], ['quantmin', 'Quantity min (%)', 1, 'quantmin · -1 default'],
+	['quantmax', 'Quantity max (%)', 1, 'quantmax · -1 default'],
+];
+function origEl(it) {
+	const o = S.docs[it.file].orig, x = o && o.get(it.name);
+	if (!x) return null;
+	try { return new DOMParser().parseFromString(x, 'application/xml').documentElement; } catch (e) { return null; }
+}
+function renderDetail() {
+	const it = S.itemsCache.items[S.sel], el = it.el, L = S.itemsCache.L, o = origEl(it), det = $('detail');
+	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
+	const usage = names(el, 'usage'), value = names(el, 'value'), flags = kid(el, 'flags');
+	det.hidden = false;
+	det.innerHTML =
+		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
+		'<h2>' + esc(it.name) + '</h2><span class="sub">' + esc(catLabel(itemCat(it))) + ' · ' + esc(it.file) + '</span></div><span id="detBadge">' + itemBadge(it) + '</span></div>' +
+		'<p class="summary" id="detSummary">' + esc(itemSummary(it)) + '</p><p class="warnline" id="detWarn">' + esc(itemWarn(it)) + '</p>' +
+		'<div class="fields">' + ITEM_FIELDS.map(([tag, label, scale, note]) =>
+			'<label>' + esc(label) + '<input type="number" data-f="' + tag + '" data-scale="' + scale + '" value="' + (Math.round(num(el, tag, tag.startsWith('quant') ? -1 : 0) / scale * 100) / 100) + '">' +
+			'<small data-was="' + tag + '">' + esc(was(tag, scale) || note) + '</small></label>').join('') +
+		'<label>Category<select data-cat="1" style="margin:0">' + ['', ...L.category].map(c => '<option value="' + esc(c) + '"' + (c === itemCat(it) ? ' selected' : '') + '>' + esc(c ? catLabel(c) : 'None') + '</option>').join('') + '</select><small>category</small></label>' +
+		'</div>' +
+		'<fieldset><legend>Where it spawns</legend><div class="chips">' + L.usage.map(u =>
+			'<button type="button" class="chip' + (usage.includes(u) ? ' on' : '') + '" aria-pressed="' + usage.includes(u) + '" data-usage="' + esc(u) + '">' + esc(u) + '</button>').join('') + '</div>' +
+		'<div class="chips">' + L.value.map(v =>
+			'<button type="button" class="chip' + (value.includes(v) ? ' on' : '') + '" aria-pressed="' + value.includes(v) + '" data-value="' + esc(v) + '">' + esc(v.replace(/^Tier(\d+)$/, 'Tier $1')) + '</button>').join('') + '</div></fieldset>' +
+		'<fieldset><legend>What counts toward the map amount</legend>' + FLAGS.map(([k, label]) =>
+			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
+		'<div class="acts"><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button></div>';
+	det.oninput = e => {
+		const t = e.target;
+		if (t.dataset.f) {
+			const v = parseFloat(t.value);
+			if (isNaN(v)) return;
+			setKidText(el, t.dataset.f, Math.round(v * +t.dataset.scale));
+			const w = det.querySelector('[data-was="' + t.dataset.f + '"]');
+			if (w) w.textContent = was(t.dataset.f, +t.dataset.scale) || ITEM_FIELDS.find(f => f[0] === t.dataset.f)[3];
+			itemChanged(it);
+		}
+	};
+	det.onchange = e => {
+		const t = e.target;
+		if (t.dataset.cat) {
+			const c = kid(el, 'category');
+			if (!t.value) { if (c) removeKid(c); } else if (c) c.setAttribute('name', t.value); else addKid(el, 'category', { name: t.value });
+			itemChanged(it);
+		}
+		if (t.dataset.flag) {
+			const f = kid(el, 'flags') || addKid(el, 'flags', Object.fromEntries(FLAGS.map(([k]) => [k, '0'])));
+			f.setAttribute(t.dataset.flag, t.checked ? '1' : '0');
+			itemChanged(it);
+		}
+	};
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		const toggle = (tag, val) => {
+			const ex = kids(el, tag).find(c => c.getAttribute('name') === val);
+			if (ex) removeKid(ex); else addKid(el, tag, { name: val });
+			const on = !ex; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+			itemChanged(it);
+		};
+		if (b.dataset.usage) toggle('usage', b.dataset.usage);
+		if (b.dataset.value) toggle('value', b.dataset.value);
+		if (b.id === 'revertItem' && o) {
+			const fresh = el.ownerDocument.importNode(o, true);
+			el.replaceWith(fresh); it.el = fresh;
+			itemChanged(it); renderDetail();
+		}
+	};
+}
+// itemChanged patches the row, badge, summary and warning in place.
+function itemChanged(it) {
+	touched(it.file);
+	patchRow(S.sel);
+	$('detBadge').innerHTML = itemBadge(it);
+	$('detSummary').textContent = itemSummary(it);
+	$('detWarn').textContent = itemWarn(it);
+	const r = $('revertItem'); if (r) r.disabled = !itemEdited(it);
+}
+
+// ---- Pro: raw XML for any file ----------------------------------------------
+function syncProText() {
+	const ta = $('code');
+	if (S.mode !== 'pro' || !ta || !S.docs[S.proFile]) return;
+	const d = S.docs[S.proFile];
+	if (ta.value !== docText(S.proFile)) { d.text = ta.value; d.dirty = true; d.dom = null; S.itemsCache = null; }
+}
+async function renderPro() {
+	if (!has(S.proFile)) S.proFile = S.files[0].path;
+	const path = S.proFile, main = $('main');
+	main.innerHTML = '<div class="eco-empty">Opening ' + esc(path) + '…</div>';
+	let d;
+	try { d = await getDoc(path); } catch (e) { main.innerHTML = '<div class="eco-empty">' + esc(e.message) + '</div>'; return; }
+	if (S.mode !== 'pro' || S.proFile !== path) return;
+	const tabs = [['editor', 'Editor'], ['diff', 'Changes'], ['problems', 'Problems' + (S.problems.length ? ' (' + S.problems.length + ')' : '')]];
+	main.innerHTML = '<div class="pro"><div class="pro-head"><div class="tabs" role="tablist">' + tabs.map(([k, l]) =>
+		'<button type="button" role="tab" class="tab' + (S.proTab === k ? ' on' : '') + '" aria-selected="' + (S.proTab === k) + '" data-tab="' + k + '">' + esc(l) + '</button>').join('') + '</div>' +
+		'<div class="pro-tools"><input id="findQ" type="search" placeholder="Find in ' + esc(path) + '" aria-label="Find in file" autocomplete="off">' +
+		'<button type="button" id="validateBtn">Validate</button><button type="button" id="revertBtn"' + (d.source === docText(path) && !S.files.find(f => f.path === path).hasChanges ? ' disabled' : '') + '>Revert file</button></div></div>' +
+		'<div id="proBody"></div><div class="pro-foot"><span id="proLeft"></span><span id="proRight">UTF-8</span></div></div>';
+	main.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { syncProText(); S.proTab = b.dataset.tab; renderPro(); } };
+	$('findQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findNext(e.target.value); } });
+	$('validateBtn').onclick = () => { syncProText(); validatePro(true); };
+	$('revertBtn').onclick = () => inlineConfirm($('revertBtn'), 'Revert ' + path, async () => {
+		try {
+			await api('POST', '/api/economy/revert', { path });
+			delete S.docs[path]; S.itemsCache = null; S.problems = [];
+			await loadStatus(); msg('Reverted ' + path + ' to the server copy.', 'good'); render();
+		} catch (e) { msg(e.message, 'bad'); }
+	});
+	const body = $('proBody'), text = docText(path);
+	if (S.proTab === 'editor') {
+		body.innerHTML = '<div class="code"><pre id="gutter" aria-hidden="true"></pre><textarea id="code" spellcheck="false" aria-label="' + esc(path) + '"></textarea></div>';
+		const ta = $('code'), gut = $('gutter');
+		ta.value = text;
+		const lines = () => { const n = ta.value.split('\n').length; let s = ''; for (let i = 1; i <= n; i++) s += i + '\n'; gut.textContent = s; $('proLeft').textContent = path + ' · ' + n + ' lines'; };
+		lines();
+		let t = null;
+		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = ta.value; dd.dirty = true; dd.dom = null; S.itemsCache = null; renderTop(); clearTimeout(t); t = setTimeout(lines, 200); });
+		ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
+		ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
+	} else if (S.proTab === 'diff') {
+		body.innerHTML = '<div class="diff">' + diffHTML(d.source, text) + '</div>';
+		$('proLeft').textContent = path + ' · server copy → your draft';
+	} else {
+		body.innerHTML = '<div class="problems" id="probList"></div>';
+		renderProblems();
+		validatePro(false);
+	}
+}
+function lineOffset(text, line) { let i = 0; for (let n = 1; n < line && i >= 0; n++) i = text.indexOf('\n', i) + 1; return Math.max(0, i); }
+function goLine(line) {
+	S.proTab = 'editor'; renderPro().then(() => {
+		const ta = $('code'); if (!ta) return;
+		const a = lineOffset(ta.value, line), b = ta.value.indexOf('\n', a);
+		ta.focus(); ta.setSelectionRange(a, b < 0 ? ta.value.length : b);
+		ta.scrollTop = Math.max(0, (line - 5) * 20);
+	});
+}
+function findNext(q) {
+	const ta = $('code'); if (!ta || !q) return;
+	const v = ta.value.toLowerCase(), s = q.toLowerCase();
+	let i = v.indexOf(s, ta.selectionEnd);
+	if (i < 0) i = v.indexOf(s);
+	if (i < 0) { msg('“' + q + '” isn\'t in this file.', 'warn'); return; }
+	msg('');
+	ta.focus(); ta.setSelectionRange(i, i + q.length);
+	ta.scrollTop = Math.max(0, (v.slice(0, i).split('\n').length - 5) * 20);
+}
+// diffHTML shows the changed lines with 3 lines around each change.
+function diffHTML(a, b) {
+	const A = a.split('\n'), B = b.split('\n');
+	let s = 0; while (s < A.length && s < B.length && A[s] === B[s]) s++;
+	let ea = A.length, eb = B.length; while (ea > s && eb > s && A[ea - 1] === B[eb - 1]) { ea--; eb--; }
+	if (s === ea && s === eb) return '<div class="gap">No changes: this file matches the server copy.</div>';
+	const ops = [], x = A.slice(s, ea), y = B.slice(s, eb);
+	if (x.length * y.length <= 4e6) {
+		const n = x.length, m = y.length, L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+		for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+		let i = 0, j = 0;
+		while (i < n || j < m) {
+			if (i < n && j < m && x[i] === y[j]) { ops.push([' ', x[i], s + i + 1]); i++; j++; }
+			else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) { ops.push(['+', y[j], s + j + 1]); j++; }
+			else { ops.push(['-', x[i], s + i + 1]); i++; }
+		}
+	} else {
+		for (const l of x) ops.push(['-', l]); for (const l of y) ops.push(['+', l]);
+	}
+	const keep = ops.map(() => false);
+	ops.forEach((o, k) => { if (o[0] !== ' ') for (let q = Math.max(0, k - 3); q <= Math.min(ops.length - 1, k + 3); q++) keep[q] = true; });
+	let out = '', gap = false;
+	ops.forEach((o, k) => {
+		if (!keep[k]) { gap = true; return; }
+		if (gap) { out += '<div class="gap">…</div>'; gap = false; }
+		out += '<div class="' + (o[0] === '+' ? 'add' : o[0] === '-' ? 'del' : 'ctx') + '">' + o[0] + ' ' + esc(o[1]) + '</div>';
+	});
+	return (s ? '<div class="gap">… ' + s + ' lines the same</div>' : '') + out + (A.length - ea ? '<div class="gap">… ' + (A.length - ea) + ' lines the same</div>' : '');
+}
+async function validatePro(showTab) {
+	const path = S.proFile, text = docText(path), out = [];
+	try {
+		const d = await api('POST', '/api/economy/validate', { path, xml: text });
+		for (const i of d.result.issues || []) {
+			const m = String(i.message).match(/line (\d+)/);
+			out.push({ sev: i.severity, msg: i.message, line: m ? +m[1] : 0 });
+		}
+		if (!out.length && /types/.test(path)) {
+			try {
+				const dom = parseDoc(text).dom;
+				for (const el of kids(dom.documentElement, 'type')) {
+					const n = num(el, 'nominal', 0), m = num(el, 'min', 0), name = el.getAttribute('name');
+					if (m > n) out.push({ sev: 'warning', msg: name + ': min (' + m + ') is higher than nominal (' + n + '), so it keeps respawning.', line: lineOf(text, 'name="' + name + '"') });
+				}
+			} catch (e) { }
+		}
+	} catch (e) { msg(e.message, 'bad'); return; }
+	S.problems = out;
+	if (showTab) { S.proTab = 'problems'; renderPro(); return; }
+	renderProblems();
+	const tab = document.querySelector('.tab[data-tab="problems"]');
+	if (tab) tab.textContent = 'Problems' + (out.length ? ' (' + out.length + ')' : '');
+}
+function lineOf(text, needle) { const i = text.indexOf(needle); return i < 0 ? 0 : text.slice(0, i).split('\n').length; }
+function renderProblems() {
+	const el = $('probList'); if (!el) return;
+	el.innerHTML = S.problems.length ? S.problems.map((p, k) =>
+		'<button type="button" data-k="' + k + '"><span class="sev ' + esc(p.sev) + '">' + esc(p.sev.charAt(0).toUpperCase() + p.sev.slice(1)) + '</span>' +
+		(p.line ? '<span class="where">Line ' + p.line + '</span>' : '') + '<span>' + esc(p.msg) + '</span></button>').join('') : '<p>No problems found.</p>';
+	el.onclick = e => { const b = e.target.closest('button'); if (b && S.problems[+b.dataset.k].line) goLine(S.problems[+b.dataset.k].line); };
+	$('proLeft').textContent = S.proFile + ' · ' + (S.problems.length ? S.problems.length + ' problems' : 'valid XML');
+}
+
+// ---- Save, import, export, publish ------------------------------------------
+async function saveAll() {
+	syncProText();
+	const dirty = Object.keys(S.docs).filter(p => S.docs[p].dirty);
+	for (const p of dirty) {
+		const d = S.docs[p], text = docText(p);
+		try {
+			await api('POST', '/api/economy/save', { path: p, xml: text, sourceHash: d.sourceHash });
+			d.dirty = false;
+		} catch (e) { msg(p + ': ' + e.message, 'bad'); renderTop(); return false; }
+	}
+	await loadStatus();
+	if (dirty.length) msg('Draft saved in ReCON (' + dirty.length + (dirty.length === 1 ? ' file' : ' files') + '). Publish to write it to the server.', 'good');
+	if (S.mode === 'pro') render();
+	return true;
+}
+$('saveBtn').onclick = () => saveAll();
+$('exportBtn').onclick = () => { window.location.href = '/api/economy/export'; };
+$('importBtn').onclick = () => {
+	if (anyDirty()) { msg('Save or revert your edits before importing.', 'warn'); return; }
+	$('importFiles').click();
+};
+$('importFiles').addEventListener('change', async e => {
+	const sel = e.target.files;
+	if (!sel.length) return;
+	const body = new FormData();
+	for (const f of sel) body.append('files', f);
+	msg('Importing…');
+	try {
+		const r = await fetch('/api/economy/import', { method: 'POST', body });
+		const d = await r.json();
+		if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
+		S.docs = {}; S.itemsCache = null; S.sel = null;
+		await loadStatus();
+		msg('Imported ' + d.imported + (d.imported === 1 ? ' file' : ' files') + '.' + (d.skipped && d.skipped.length ? ' Skipped: ' + d.skipped.join(', ') : ''), d.skipped && d.skipped.length ? 'warn' : 'good');
+		render();
+	} catch (err) { msg(err.message, 'bad'); }
+	finally { e.target.value = ''; }
+});
+$('publishBtn').onclick = () => {
+	const n = changedCount();
+	inlineConfirm($('publishBtn'), 'Write ' + n + (n === 1 ? ' file' : ' files') + ' to the server', publish);
+};
+async function publish() {
+	if (!(await saveAll())) return;
+	let d;
+	try { d = await api('POST', '/api/economy/publish'); } catch (e) { msg(e.message, 'bad'); return; }
+	S.publishing = { files: d.files || d.ids.map(id => ({ id, path: '#' + id })), started: Date.now(), results: {} };
+	renderTop(); pollPublish();
+}
+async function pollPublish() {
+	const P = S.publishing; if (!P) return;
+	try {
+		const d = await api('GET', '/api/economy/publish/status?ids=' + P.files.map(f => f.id).join(','));
+		for (const r of d.results || []) P.results[r.id] = r;
+	} catch (e) { }
+	const done = P.files.filter(f => P.results[f.id]), bad = done.filter(f => !P.results[f.id].ok);
+	if (done.length < P.files.length) {
+		if (Date.now() - P.started > 5 * 60 * 1000) {
+			S.publishing = null; renderTop();
+			msg('No answer from the server yet. recon-mod writes the files when it next connects.', 'warn'); return;
+		}
+		msg('Writing ' + P.files.length + (P.files.length === 1 ? ' file' : ' files') + ' to the server… ' + done.length + ' done');
+		setTimeout(pollPublish, 2000); return;
+	}
+	S.publishing = null;
+	S.docs = {}; S.itemsCache = null;
+	await loadStatus();
+	if (bad.length) msg(bad.map(f => f.path + ': ' + P.results[f.id].error).join(' · '), 'bad');
+	else { S.published = true; msg('Published ' + P.files.length + (P.files.length === 1 ? ' file.' : ' files.'), 'good'); }
+	render();
+}
+window.addEventListener('beforeunload', e => { syncProText(); if (anyDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+loadStatus().then(render).catch(e => { $('wsLine').textContent = e.message; });
 })();
 </script>
 </body>
