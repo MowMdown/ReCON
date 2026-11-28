@@ -23,11 +23,16 @@ html[data-theme]:not([data-theme="default"]) {
 	--lm-muted: var(--color-neutral-400); --lm-faint: var(--color-neutral-500);
 	--lm-overlay: color-mix(in srgb, var(--color-surface) 92%, transparent);
 }
-/* HUD colours and thresholds come from DayZ's scripts (Bohemia Interactive,
+/* HUD colors and thresholds come from DayZ's scripts (Bohemia Interactive,
    DayZ Public License; see NOTICE). */
 :root { --hud-white: rgb(220,220,220); --hud-yellow: rgb(220,220,0); --hud-red: rgb(220,0,0); --hud-lblue: rgb(0,206,209); --hud-blue: rgb(30,144,220); }
 .live { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; height: calc(100vh - 210px); min-height: 420px; }
 @media (max-width: 760px) { .live { grid-template-columns: minmax(0, 1fr); height: auto; } .mapwrap { height: 70vh; } }
+/* << on a wide screen: the player list is taken out and the map takes its
+   place, so nothing is left under the map to click or to widen the page. */
+@media (min-width: 761px) { .live.wide { grid-template-columns: minmax(0, 1fr); } .live.wide > .side { display: none; } }
+@media (max-width: 760px) { #sideBtn { display: none; } }
+.mapwrap.full #sideBtn { display: none; }
 /* Portrait phone: a square map first, players two to a row under it. */
 @media (max-width: 760px) and (orientation: portrait) {
 	.live .mapwrap { order: -1; height: auto; min-height: 0; aspect-ratio: 1; max-height: 75svh; }
@@ -79,11 +84,14 @@ html[data-theme]:not([data-theme="default"]) {
 .mapscale #scaleXY:empty { display: none; }
 .mapbar { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 500; display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; pointer-events: none; }
 /* One row that never overflows: Fit, Fill and Full keep their size; the
-   chips, then Overlays and Legend, shrink (with …) instead. */
+   chips, then Layers and Legend, shrink (with …) instead. */
 .mapbar > * { flex: none; }
 .mapbar #trackBtn, .mapbar .pick, .mapbar .ovwrap { flex: 0 1 auto; min-width: 0; }
 .mapbar #trackBtn, .mapbar .pick, .mapbar .ovwrap > button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mapbar > * { pointer-events: auto; }
+/* Hidden (and not clickable) while zoomed in at the map's top or bottom edge: see edgeBar. */
+.mapbar, .mapscale, #map .leaflet-bottom.leaflet-right { transition: opacity .15s, visibility 0s; }
+:is(.mapbar, .mapscale, #map .leaflet-bottom.leaflet-right).edgehide { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
 .mapbar.menuopen { z-index: 1001; }
 .mapbar button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
 .vmark svg { position: absolute; left: -9px; top: -9px; overflow: visible; cursor: pointer; }
@@ -94,7 +102,18 @@ html[data-theme]:not([data-theme="default"]) {
 .leaflet-popup-content-wrapper { position: relative; } /* holds the close button */
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
 .leaflet-popup-content { margin: 10px 12px; font-size: 13px; line-height: 1.45; min-width: 210px; }
-.leaflet-container a.leaflet-popup-close-button { color: var(--lm-muted); }
+.leaflet-container a.leaflet-popup-close-button, #popWrap a.leaflet-popup-close-button { color: var(--lm-muted); }
+/* Leaflet styles the close button only inside the map: the same for the card. */
+#popWrap a.leaflet-popup-close-button { position: absolute; top: 0; right: 0; width: 24px; height: 24px; font: 16px/24px Tahoma, Verdana, sans-serif; text-align: center; text-decoration: none; background: transparent; border: none; }
+#popWrap a.leaflet-popup-close-button:hover { color: var(--lm-text-hi); }
+/* On a small map a popup is a card in the middle of the screen, in front of the map (see POPUP_SMALL_W). */
+/* Above Leaflet's controls (+/−, zoom to an area: 1000), under the dialogs. */
+#popWrap { position: fixed; inset: 0; z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.35); }
+#popWrap[hidden] { display: none; }
+#popWrap .leaflet-popup { position: relative !important; left: auto !important; bottom: auto !important; transform: none !important; margin: 0; width: 100%; max-width: 480px; }
+#popWrap .leaflet-popup-content { width: auto !important; min-width: 0; }
+#popWrap .leaflet-popup-content-wrapper { transform: none !important; max-height: calc(100svh - 32px); overflow-y: auto; }
+#popWrap .leaflet-popup-tip-container { display: none; }
 .vpop h4 { margin: 0 0 2px; font-size: 14px; }
 .vpop .ty { color: var(--lm-muted); font-size: 11.5px; font-family: ui-monospace, Consolas, monospace; margin-bottom: 6px; overflow-wrap: anywhere; }
 .vpop .row { display: flex; justify-content: space-between; gap: 12px; }
@@ -102,6 +121,7 @@ html[data-theme]:not([data-theme="default"]) {
 .vpop .acts { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vpop .acts.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .vpop .acts.pairs button { width: 100%; }
+.vpop .acts.pairs > button:only-child { grid-column: 1 / -1; }
 .vpop .acts button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
 .vpop .acts.split { justify-content: space-between; }
 /* Popup buttons keep the popup's look, not the page theme's. */
@@ -163,6 +183,8 @@ button.danger.go { background: #5c3533 !important; color: #fff !important; borde
 /* Zoom to an area: the button above +, and the box being drawn. One finger
    draws on a touch screen while it is on. */
 #map.boxing, #map.boxing .leaflet-interactive { cursor: crosshair; touch-action: none; }
+/* Zooming to an area: marks can't be clicked or hovered, and the cursor stays a + over them. */
+#map.boxing .leaflet-marker-icon, #map.boxing .leaflet-marker-icon *, #map.boxing .leaflet-interactive { pointer-events: none !important; cursor: crosshair !important; }
 #map .zoombox a { display: flex; align-items: center; justify-content: center; color: #333; }
 #map .zoombox a.on { background: var(--lm-sel); color: var(--lm-text-hi); }
 .zoomrect { position: absolute; z-index: 800; box-sizing: border-box; border: 1.5px dashed var(--lm-accent); background: color-mix(in srgb, var(--lm-accent) 15%, transparent); pointer-events: none; }
@@ -182,6 +204,16 @@ button.danger.go { background: #5c3533 !important; color: #fff !important; borde
 .gpop .glist button:hover { background: var(--lm-sel); }
 .gpop .glist .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gpop .glist .ct { color: var(--lm-muted); font-size: 12px; white-space: nowrap; }
+/* The stack popup: bigger rows than a placed group's, crew indented under their vehicle. */
+.spop .glist { gap: 2px; }
+.spop .glist button { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; padding: 6px; font-size: 14px; }
+.spop .glist .ct { font-size: 12.5px; }
+.spop .glist svg { width: 18px; height: 18px; overflow: visible; }
+.spop .glist button.crew { position: relative; padding-left: 26px; }
+.spop .glist button.crew::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--lm-line); border-bottom: 1px solid var(--lm-line); }
+.vpop .stback { display: inline-block; margin-bottom: 2px; font-size: 12px; color: var(--lm-muted); text-decoration: none; }
+.vpop .stback:hover { color: var(--lm-text-hi); }
+.vpop hr { border: 0; border-top: 1px solid var(--lm-line); margin: 6px 0; }
 :is(#gModal, #vModal) .box { width: min(1000px, 95vw); }
 :is(#gModal, #vModal) .ilist { max-height: 62vh; overflow-y: auto; padding-right: 4px; }
 :is(#gModal, #vModal) .idet { max-height: 62vh; overflow-y: auto; }
@@ -224,7 +256,7 @@ button.danger.go { background: #5c3533 !important; color: #fff !important; borde
 	.mapbar .mapbtns { gap: 5px; }
 	.mapbar > button, .mapbar > .ovwrap > button, .mapbar .mapbtns > button, .mapbar .pick { padding: 4px 8px; font-size: 12px; }
 }
-/* Overlays and Legend menus. */
+/* Layers and Legend menus. */
 .ovwrap { position: relative; }
 .ovmenu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 2; min-width: min(300px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 2px; padding: 5px;
 	overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; box-sizing: border-box;
@@ -270,7 +302,8 @@ button.danger.go { background: #5c3533 !important; color: #fff !important; borde
 #rModal .rtree { max-height: 60vh; overflow-y: auto; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 6px 10px; }
 #rModal .rkids { padding-left: 22px; }
 #rModal label.rn { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; cursor: pointer; }
-#rModal label.rn input { margin: 0; accent-color: var(--lm-accent); }
+/* width/padding: the default theme sizes every input to the full width. */
+#rModal label.rn input { width: auto; flex: none; margin: 0; padding: 0; accent-color: var(--lm-accent); }
 #rModal label.rn .sl { color: var(--lm-muted); font-size: 12px; min-width: 64px; }
 #rModal label.rn .ex { color: var(--lm-muted); font-size: 12px; }
 #rModal label.rn .done { color: var(--lm-faint); font-size: 11px; border: 1px solid var(--lm-line); border-radius: 4px; padding: 0 5px; }
@@ -289,9 +322,13 @@ html[data-theme]:not([data-theme="default"]) .gridlbl span { border-color: var(-
 .pmark span { position: absolute; left: 11px; top: -8px; white-space: nowrap; font-size: 12px; color: var(--lm-text); cursor: pointer; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; }
 .pmark.sel svg circle { display: block !important; }
 .pmark .dx { display: none; }
+/* A crown above the name: green for a Mod, red for an Admin. */
+.pmark .role { position: absolute; left: 11px; top: -20px; width: 12px; height: 12px; pointer-events: none; }
+.pmark .role svg { position: static; display: block; width: 12px; height: 12px; }
+.lgi .role svg { width: 12px; height: 12px; }
 .pmark.dead .dx { display: inline; }
 .pmark.dead .arr { display: none; }
-.modal { z-index: 1000; align-items: flex-start; padding-top: 4vh; overflow-y: auto; }
+.modal { z-index: 1100; align-items: flex-start; padding-top: 4vh; overflow-y: auto; }
 .box.wide { width: min(860px, 95vw); box-sizing: border-box; margin-bottom: 4vh; }
 .dlg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
 .dlg-head h2 { margin: 0; font-size: 20px; }
@@ -438,7 +475,7 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 #fTeleport { align-items: center; }
 #fTeleport .tpopts { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; min-width: 0; }
 #fTeleport .tpopt { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
-#fTeleport .tpopt input[type=radio] { margin: 0; padding: 0; accent-color: var(--lm-accent); }
+#fTeleport .tpopt input[type=radio] { width: auto; flex: none; margin: 0; padding: 0; accent-color: var(--lm-accent); }
 #fTeleport .tpopt b { font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 #fTeleport .tpbtns { display: flex; gap: 8px; margin-left: auto; }
 @media (max-width: 900px) { #fTeleport .tpopts { flex-direction: column; align-items: flex-start; flex-basis: 100%; } #fTeleport .tpbtns { margin-left: 0; } }
@@ -543,8 +580,9 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 		<div class="ctx" id="ctx" hidden role="menu" data-noicon></div>
 		<div class="twohint" id="twoHint" aria-hidden="true">Use two fingers to move the map</div>
 		<div class="mapbar">
+			<button type="button" id="sideBtn" onclick="toggleSide()" title="Hide the player list and widen the map" aria-label="Hide the player list">&lt;&lt;</button>
 			<div class="ovwrap">
-				<button type="button" id="ovBtn" onclick="toggleOvMenu()" aria-expanded="false" aria-controls="ovMenu" title="Show or hide what's drawn on the map">Overlays</button>
+				<button type="button" id="ovBtn" onclick="toggleOvMenu()" aria-expanded="false" aria-controls="ovMenu" title="Show or hide what's drawn on the map">Layers</button>
 				<div class="ovmenu" id="ovMenu" hidden data-noicon role="menu">
 					<button type="button" id="plyBtn" onclick="togglePlayers()" title="Show the players on the map">Players</button>
 					<button type="button" id="vehBtn" onclick="toggleVehicles()" title="Show every car, motorbike and boat on the server">Vehicles</button>
@@ -753,7 +791,7 @@ function item(s) { return s ? s.replace(/_/g, ' ') : ''; }
 function handsOf(p) { return p.handsName || item(p.hands); }
 function vehicleOf(p) { return p.vehicleName || item(p.vehicle); }
 
-// hud is DayZ's HUD colour (and blink) for a stat, per PlayerBase.GetStatLevel
+// hud is DayZ's HUD color (and blink) for a stat, per PlayerBase.GetStatLevel
 // and PlayerConstants.SL_* (critical, low, normal).
 const LEVELS = { health: [15, 30, 50], blood: [3000, 3500, 4000], energy: [0, 300, 800], water: [0, 300, 1000] };
 function hud(stat, v) {
@@ -802,7 +840,7 @@ async function poll() {
 
 // ---- The map ------------------------------------------------------------
 
-// Map sizes in metres; an unknown map is sized to fit its players.
+// Map sizes in meters; an unknown map is sized to fit its players.
 const SIZES = { chernarusplus: 15360, enoch: 12800, namalsk: 12800, deerisle: 16384, sakhal: 15360, esseker: 12800, takistanplus: 12800, banov: 15360, chiemsee: 10240, pripyat: 20480, rostow: 14336, iztek: 8192, alteria: 8192, nasdara: 16384 };
 const NAMES = { chernarusplus: 'Chernarus', enoch: 'Livonia', namalsk: 'Namalsk', deerisle: 'Deer Isle', sakhal: 'Sakhal', esseker: 'Esseker', takistanplus: 'Takistan', banov: 'Banov', chiemsee: 'Chiemsee', pripyat: 'Pripyat', rostow: 'Rostow', iztek: 'Iztek', alteria: 'Alteria', nasdara: 'Nasdara' };
 // dataMaps are the maps with a picture in ReCON's data folder, so one can
@@ -817,7 +855,7 @@ let map, size = 0, world = '', gridLayer, labelLayer, imageLayer, markers = {};
 // would go past the map's top edge opens below its marker instead (if it
 // fits, or there is more room below), and one past the map's left or right
 // edge slides its body back inside, its tip still on the marker.
-const POPUP_TOP = 6, POPUP_GAP = 8;
+const POPUP_TOP = 6, POPUP_GAP = 8, POPUP_SMALL_W = 560, POPUP_SMALL_H = 480;
 (function () {
 	// The close button goes inside the popup's body (Leaflet puts it beside
 	// it), so it stays in the body's corner wherever the body is.
@@ -843,43 +881,76 @@ const POPUP_TOP = 6, POPUP_GAP = 8;
 		if (this._wrapper) this._wrapper.style.transform = dx ? 'translateX(' + Math.round(dx) + 'px)' : '';
 		return r;
 	};
+	// On a small map (a phone: narrower than POPUP_SMALL_W or lower than
+	// POPUP_SMALL_H) the big map's popups open as a card in the middle of the
+	// screen, in front of the map, not tied to the marker. A tap beside it
+	// closes it.
+	const add = L.Popup.prototype.onAdd, rem = L.Popup.prototype.onRemove, pos = L.Popup.prototype._updatePosition, anim = L.Popup.prototype._animateZoom;
+	L.Popup.prototype.onAdd = function (m) {
+		add.call(this, m);
+		const s = m.getSize();
+		this._centered = m === map && (s.x < POPUP_SMALL_W || s.y < POPUP_SMALL_H);
+		this._container.classList.toggle('centered', this._centered);
+		if (!this._centered) return;
+		let wrap = document.getElementById('popWrap');
+		if (!wrap) {
+			wrap = document.createElement('div');
+			wrap.id = 'popWrap';
+			wrap.addEventListener('click', e => { if (e.target === wrap) map.closePopup(); });
+			document.body.appendChild(wrap);
+		}
+		wrap.appendChild(this._container);
+		wrap.hidden = false;
+	};
+	L.Popup.prototype.onRemove = function (m) {
+		rem.call(this, m);
+		if (!this._centered) return;
+		this._centered = false;
+		this._container.classList.remove('centered');
+		const wrap = document.getElementById('popWrap');
+		if (wrap && !wrap.querySelector('.leaflet-popup.centered')) wrap.hidden = true;
+	};
+	L.Popup.prototype._updatePosition = function () { if (!this._centered) return pos.call(this); };
+	L.Popup.prototype._animateZoom = function (e) { if (!this._centered) return anim.call(this, e); };
 })();
-// viewSpan is the metres across the map's view.
+// viewSpan is the meters across the map's view.
 function viewSpan() { return Math.round(map.getSize().x / Math.pow(2, map.getZoom())); }
 // The scale bar is always SCALE_PX long. + and −, a double-click and the
 // keyboard zoom in its SCALE_STEPS, out until the whole map is in view; the
 // wheel zooms WHEEL_ZOOM a click, and a pinch stops wherever it lands.
 const SCALE_PX = 100, SCALE_STEPS = [25, 50, 100, 200, 500, 1000, 2000, 5000, 10000], WHEEL_ZOOM = 1.2;
 function zoomForBar(m) { return Math.log2(SCALE_PX / m); }
-// barMetres is the scale bar's length in metres at zoom z (default: the
+// barMeters is the scale bar's length in meters at zoom z (default: the
 // zoom the map is at or animating to).
-function barMetres(z) {
+function barMeters(z) {
 	if (z === undefined) z = map._animatingZoom ? map._animateToZoom : map.getZoom();
 	return SCALE_PX / Math.pow(2, z);
 }
 // stepZoom zooms one step in (dir 1) or out (dir -1) about a container
-// point (default: the centre).
+// point (default: the center); while following, on who is followed.
 function stepZoom(dir, around) {
-	const cur = barMetres();
+	const cur = barMeters();
 	const next = dir > 0 ? [...SCALE_STEPS].reverse().find(m => m < cur * 0.99) : SCALE_STEPS.find(m => m > cur * 1.01);
 	// Out past the last step, or a step past the whole map: all the way out.
 	const z = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), next ? zoomForBar(next) : dir > 0 ? map.getMaxZoom() : map.getMinZoom()));
 	if (Math.abs(z - map.getZoom()) < 1e-6) return;
-	if (around) map.setZoomAround(around, z); else map.setZoom(z);
+	const at = trackLatLng();
+	if (at) map.setView(at, z); else if (around) map.setZoomAround(around, z); else map.setZoom(z);
 }
 // smoothWheel zooms map m with the wheel the way a pinch does: gliding,
-// about the cursor (or its centre while centre() says so), WHEEL_ZOOM a mouse
+// about the cursor (or its center while center() says so, or centered on what
+// pin() gives, if anything), WHEEL_ZOOM a mouse
 // wheel click, continuously on a trackpad. Like Leaflet's pinch, it moves the
 // map frame by frame (tiles and lines scaled) and redraws them sharp at the end.
-function smoothWheel(m, el, centre) {
-	let target = null, around = null, frame = 0, idle = 0;
+function smoothWheel(m, el, center, pin) {
+	let target = null, around = null, pinned = null, frame = 0, idle = 0;
 	const perPx = Math.log2(WHEEL_ZOOM) / 100; // a mouse click is about 100 px of wheel
 	const clamp = z => Math.max(m.getMinZoom(), Math.min(m.getMaxZoom(), z));
 	const step = () => {
 		frame = 0;
 		const z = m.getZoom(), next = Math.abs(target - z) < 0.002 ? target : z + (target - z) * 0.35;
-		let c = m.getCenter();
-		if (around) {
+		let c = pinned || m.getCenter();
+		if (around && !pinned) {
 			// The point under the cursor stays under it (as setZoomAround).
 			const half = m.getSize().divideBy(2), scale = m.getZoomScale(next, z);
 			c = m.containerPointToLatLng(half.add(around.subtract(half).multiplyBy(1 - 1 / scale)));
@@ -900,14 +971,15 @@ function smoothWheel(m, el, centre) {
 		if (target == null) { m._stop(); m._moveStart(true, false); target = m.getZoom(); m._wheeling = true; }
 		// A trackpad pinch comes as small wheel steps with Ctrl held: zoom faster.
 		target = clamp(target - px * perPx * (e.ctrlKey ? 4 : 1));
-		around = centre && centre() ? null : m.mouseEventToContainerPoint(e);
+		pinned = pin ? pin() : null;
+		around = center && center() ? null : m.mouseEventToContainerPoint(e);
 		clearTimeout(idle);
 		if (!frame) frame = requestAnimationFrame(step);
 	}, { passive: false });
 }
 // stepWheel sets up the big map's zoom: the wheel, + and −, double-click and keys.
 function stepWheel() {
-	smoothWheel(map, map.getContainer());
+	smoothWheel(map, map.getContainer(), null, trackLatLng);
 	map.zoomIn = function () { stepZoom(1); return this; };
 	map.zoomOut = function () { stepZoom(-1); return this; };
 	map.on('dblclick', e => stepZoom(e.originalEvent.shiftKey ? -1 : 1, e.containerPoint));
@@ -918,7 +990,7 @@ function stepWheel() {
 function drawScale() {
 	const span = viewSpan(), km = m => m >= 1000 ? (m / 1000).toFixed(1).replace(/\.0$/, '') + ' km' : m + ' m';
 	if (!(span > 0)) return;
-	const m = barMetres(map.getZoom()), step = SCALE_STEPS.find(s => Math.abs(s - m) / s < 0.01);
+	const m = barMeters(map.getZoom()), step = SCALE_STEPS.find(s => Math.abs(s - m) / s < 0.01);
 	document.getElementById('scaleBar').style.width = SCALE_PX + 'px';
 	document.getElementById('scaleLen').textContent = km(step || (m >= 1000 ? Math.round(m / 100) * 100 : m >= 100 ? Math.round(m / 10) * 10 : Math.round(m)));
 	document.getElementById('scaleSpan').textContent = km(span) + ' across';
@@ -962,7 +1034,28 @@ function initMap() {
 	map.on('dragstart zoomstart', closeCtx);
 	map.on('dragstart', () => { if (track) setTrack(null); });
 	map.on('click', pickClick);
+	map.on('move zoom', edgeBar);
 	map.setView([7680, 7680], -5);
+}
+// edgeBar hides what sits over the map's edges while zoomed in to
+// EDGE_HIDE_M or closer, so marks along the edge can be clicked: the bar
+// (<<, Layers … Full) while the map's top edge is less than EDGE_HIDE_PX
+// above the view's top, the scale and the zoom buttons while its bottom edge
+// is less than that below the view's bottom (the bar is about 40 px tall:
+// the rest is margin). They come back once the edge is further off, or
+// zoomed out. The bar stays while one of its menus is open; the zoom buttons
+// while zooming to an area (marks can't be clicked then, and its button ends it).
+const EDGE_HIDE_M = 501, EDGE_HIDE_PX = 100;
+function edgeBar() {
+	const bar = document.querySelector('.mapbar'), el = map.getContainer();
+	if (!bar) return;
+	const close = barMeters() <= EDGE_HIDE_M, b = mapBounds();
+	const top = map.latLngToContainerPoint([b.getNorth(), 0]).y, bottom = map.latLngToContainerPoint([b.getSouth(), 0]).y - map.getSize().y;
+	bar.classList.toggle('edgehide', close && top > -EDGE_HIDE_PX && !bar.classList.contains('menuopen'));
+	const low = close && bottom < EDGE_HIDE_PX;
+	document.querySelector('.mapscale').classList.toggle('edgehide', low);
+	const zoom = el.querySelector('.leaflet-bottom.leaflet-right');
+	if (zoom) zoom.classList.toggle('edgehide', low && !boxMode);
 }
 
 // The map's picture: satmap tiles (maps/<world>/<level>/<col>_<row>.jpg,
@@ -995,12 +1088,12 @@ function srcLoaded(url) {
 // reported x, z and where they really were on the picture (u from its west
 // edge, v from its north edge, 0 to 1).
 let calPoints = [];
-const CAL_MIN = 1000; // metres two points must be apart to set the picture's size
+const CAL_MIN = 1000; // meters two points must be apart to set the picture's size
 // placement is where the picture lies: its north-west corner at (W, N), L
-// metres across. One calibration point moves it; two CAL_MIN apart also size it.
+// meters across. One calibration point moves it; two CAL_MIN apart also size it.
 function placement() {
 	const S = size || 15360, p = calPoints;
-	// A picture within 2% of the map's size is 1 px a metre (Deer Isle's is
+	// A picture within 2% of the map's size is 1 px a meter (Deer Isle's is
 	// 16512 px for 16384 m).
 	const px = pic && (pic.px || (pic.img && pic.img.naturalWidth));
 	const L0 = px && Math.abs(px - S) <= S * 0.02 ? px : S;
@@ -1016,26 +1109,26 @@ function placement() {
 	return { W: W / use.length, N: N / use.length, L };
 }
 
-// drawPicture draws the square of map from (x0, z0), span metres across,
+// drawPicture draws the square of map from (x0, z0), span meters across,
 // onto canvas cv; again() is called when a missing tile has loaded.
 function drawPicture(cv, x0, z0, span, again) {
 	const ctx = cv.getContext('2d');
 	ctx.clearRect(0, 0, cv.width, cv.height);
 	if (!pic || !span) return;
-	const P = placement(), f = cv.width / span; // canvas px a metre
+	const P = placement(), f = cv.width / span; // canvas px a meter
 	ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-	// put draws image im, which covers w × h metres west-north from (ix, iTop),
+	// put draws image im, which covers w × h meters west-north from (ix, iTop),
 	// clipped to the canvas and to the box [cx0, cx1] × [cb, ct].
 	const put = (im, ix, iTop, w, h, cx0 = -Infinity, cx1 = Infinity, cb = -Infinity, ct = Infinity) => {
 		const vx0 = Math.max(x0, ix, cx0), vx1 = Math.min(x0 + span, ix + w, cx1);
 		const vt = Math.min(z0 + span, iTop, ct), vb = Math.max(z0, iTop - h, cb);
 		if (vx1 <= vx0 || vt <= vb) return;
-		const kx = im.naturalWidth / w, ky = im.naturalHeight / h; // image px a metre
+		const kx = im.naturalWidth / w, ky = im.naturalHeight / h; // image px a meter
 		ctx.drawImage(im, (vx0 - ix) * kx, (iTop - vt) * ky, (vx1 - vx0) * kx, (vt - vb) * ky,
 			(vx0 - x0) * f, (z0 + span - vt) * f, (vx1 - vx0) * f + 0.5, (vt - vb) * f + 0.5);
 	};
 	if (pic.img) { put(pic.img, P.W, P.N, P.L, P.L); return; }
-	// At level k a tile pixel is m(k) metres: use the first level as sharp as the canvas.
+	// At level k a tile pixel is m(k) meters: use the first level as sharp as the canvas.
 	const top = pic.levels - 1, m = k => Math.pow(2, top - k) * P.L / pic.px;
 	let k = 0;
 	while (k < top && m(k) > 1 / f) k++;
@@ -1079,7 +1172,7 @@ const PictureLayer = L.GridLayer.extend({
 		const t = document.createElement('canvas'), ts = this.getTileSize().x;
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
 		t.width = t.height = Math.round(ts * dpr);
-		// In CRS.Simple a pixel at zoom z is 2^-z metres; tile y grows south.
+		// In CRS.Simple a pixel at zoom z is 2^-z meters; tile y grows south.
 		const m = ts / Math.pow(2, c.z), x0 = c.x * m, z0 = -(c.y + 1) * m;
 		const again = () => { if (t.isConnected) drawPicture(t, x0, z0, m, again); };
 		drawPicture(t, x0, z0, m, again);
@@ -1171,6 +1264,13 @@ function arrowSVG(color) {
 		'<path d="M0 0.6 L-0.9 2 L0.9 2 Z" fill="#111" stroke="none"/><path d="M-1.2 3.4 V6.2 M1.2 3.4 V6.2" stroke-width="1.4"/></g></svg>';
 }
 
+// ROLE_SVG is a crown: green for a Mod (1), red for an Admin (2).
+const ROLE_NAME = { 1: 'Mod', 2: 'Admin' };
+function crownSVG(c) { return '<svg viewBox="0 0 12 12"><path d="M1.2 10 L.8 3.4 L3.8 6 L6 1.8 L8.2 6 L11.2 3.4 L10.8 10 Z" fill="' + c + '" stroke="#111" stroke-width="1"/></svg>'; }
+const ROLE_SVG = {
+	1: crownSVG('#81c995'),
+	2: crownSVG('#f28b82'),
+};
 function drawMarkers() {
 	const seen = {};
 	players.forEach(p => {
@@ -1178,8 +1278,9 @@ function drawMarkers() {
 		let m = markers[p.guid];
 		if (!m) {
 			const guid = p.guid;
-			m = L.marker([p.z, p.x], { pane: 'players', icon: L.divIcon({ className: 'pmark', html: arrowSVG(colorOf(guid)) + '<span></span>', iconSize: [0, 0] }), keyboard: false });
-			m.on('click', () => openPlayerPopup(guid));
+			m = L.marker([p.z, p.x], { pane: 'players', icon: L.divIcon({ className: 'pmark', html: arrowSVG(colorOf(guid)) + '<span></span><i class="role"></i>', iconSize: [0, 0] }), keyboard: false });
+			m._st = { k: 'ply', id: guid };
+			m.on('click', () => stackOr(m, () => openPlayerPopup(guid)));
 			m.on('contextmenu', e => showPlayerCtx(guid, e));
 			m.addTo(map);
 			markers[guid] = m;
@@ -1189,6 +1290,8 @@ function drawMarkers() {
 		if (el) {
 			el.querySelector('.arr').setAttribute('transform', 'rotate(' + (p.heading || 0) + ')');
 			el.querySelector('span').textContent = p.name;
+			const r = el.querySelector('.role'), role = p.role === 1 || p.role === 2 ? p.role : 0;
+			if (r && r.dataset.role !== String(role)) { r.dataset.role = role; r.innerHTML = ROLE_SVG[role] || ''; r.title = ROLE_NAME[role] || ''; }
 			el.classList.toggle('sel', p.guid === selGuid);
 			el.classList.toggle('dead', !p.alive);
 			// In a shown vehicle the vehicle's marker stands for them.
@@ -1198,6 +1301,7 @@ function drawMarkers() {
 	for (const g in markers) if (!seen[g]) { markers[g].remove(); delete markers[g]; }
 	if (track && track.kind === 'player') followTrack();
 	renderPlayerPopup();
+	renderStack();
 }
 
 // ---- Fit: the whole map, edge to edge ----------------------------------------
@@ -1217,7 +1321,7 @@ function fitZoom() {
 	map.fire('zoomlevelschange');
 	if (map.getZoom() < map.options.minZoom) map.setZoom(map.options.minZoom, { animate: false });
 }
-// fitMap shows the whole map, centred (Leaflet drops a fit made mid zoom
+// fitMap shows the whole map, centered (Leaflet drops a fit made mid zoom
 // animation, so it waits for one to end). Unanimated, it also resets the
 // map's edges (see setEdges).
 function fitMap(animate) {
@@ -1233,7 +1337,7 @@ function fitMap(animate) {
 }
 // setEdges makes the map picture's edges the limit: an edge drags a little way
 // inside the view, with some give, and springs back when let go (maxBoundsViscosity);
-// a map smaller than the view stays centred.
+// a map smaller than the view stays centered.
 // Off while the view is set: Leaflet's pan back inside them is animated and
 // would undo it.
 function setEdges(on) { map.setMaxBounds(on ? mapBounds() : L.latLngBounds([])); }
@@ -1257,7 +1361,7 @@ function setTouchDrag() {
 // ---- Zoom to an area ----------------------------------------------------------
 // The button above + switches the map between moving it (drag) and zooming to
 // an area (drag a box around it; letting go zooms to fit the box). It stays on
-// until clicked again or Esc. A click without a drag still opens a marker.
+// until clicked again or Esc. Marks can't be clicked meanwhile.
 let boxMode = false, boxEndedAt = 0;
 const BoxControl = L.Control.extend({
 	options: { position: 'bottomright' },
@@ -1282,6 +1386,7 @@ function setBoxMode(on) {
 	}
 	map.getContainer().classList.toggle('boxing', on);
 	setTouchDrag();
+	edgeBar();
 }
 // initBoxZoom draws the box while boxMode is on and zooms to it on release.
 function initBoxZoom() {
@@ -1342,6 +1447,29 @@ function twoFingerHint(id) {
 	hintTimers[id] = setTimeout(() => h.classList.remove('on'), 1200);
 }
 function hideHint(id) { clearTimeout(hintTimers[id]); document.getElementById(id).classList.remove('on'); }
+// toggleSide hides the player list (wide screen), the map widening to the
+// left over its place, or shows it again; remembered in this browser. What
+// is on the map stays where it is on screen (at Fit it fits again).
+function toggleSide(hide) {
+	const live = document.querySelector('.live'), wrap = document.querySelector('.mapwrap');
+	hide = hide === undefined ? !live.classList.contains('wide') : hide;
+	const b = document.getElementById('sideBtn');
+	b.innerHTML = hide ? '&gt;&gt;' : '&lt;&lt;';
+	b.title = hide ? 'Show the player list' : 'Hide the player list and widen the map';
+	b.setAttribute('aria-label', b.title);
+	setLayerPref('side', hide ? '0' : '1');
+	if (live.classList.contains('wide') === hide) return;
+	const left = wrap.getBoundingClientRect().left, wasFit = atFit();
+	live.classList.toggle('wide', hide);
+	const dx = wrap.getBoundingClientRect().left - left;
+	if (!map) return;
+	setEdges(false);
+	map.invalidateSize({ pan: false });
+	if (wasFit) fitMap();
+	else if (dx) map.panBy([dx, 0], { animate: false });
+	setEdges(true);
+	drawScale();
+}
 // toggleFull makes the map fill the window, at Fill, or puts it back.
 function toggleFull(on) {
 	const wrap = document.querySelector('.mapwrap');
@@ -1404,8 +1532,8 @@ function drawArrowsShown() {
 	for (const p of players) { const m = markers[p.guid], el = m && m.getElement(); if (el) el.style.display = inShownVehicle(p) ? 'none' : ''; }
 }
 function inShownVehicle(p) { return vehOn && p.seat >= 0 && vehicles.some(v => v.id === p.vehicleId); }
-// vehColor: the driver's colour; blue with passengers only; green parked
-// with the engine running; grey parked.
+// vehColor: the driver's color; blue with passengers only; green parked
+// with the engine running; gray parked.
 function vehColor(v) {
 	const driver = crewOf(v).find(p => p.driver);
 	if (driver) return colorOf(driver.guid);
@@ -1425,7 +1553,6 @@ function drawVehicles() {
 	const btn = document.getElementById('vehBtn');
 	btn.classList.toggle('on', vehOn);
 	btn.textContent = 'Vehicles' + (vehOn ? ' ' + vehicles.length : '');
-	renderOvBtn();
 	if (!vehLayer) vehLayer = L.layerGroup();
 	if (!vehOn) { vehLayer.remove(); drawArrowsShown(); return; }
 	if (!map.hasLayer(vehLayer)) vehLayer.addTo(map);
@@ -1436,8 +1563,9 @@ function drawVehicles() {
 		let m = vehMarkers[v.id];
 		if (!m) {
 			m = vehMarkers[v.id] = L.marker([v.z, v.x], { pane: 'vehicles', icon, keyboard: false, title: catLabel(v) }).addTo(vehLayer);
-			m.on('click', () => openVehicle(v.id));
 			const vid = v.id;
+			m._st = { k: 'veh', id: vid };
+			m.on('click', () => stackOr(m, () => openVehicle(vid)));
 			m.on('contextmenu', e => showVehicleCtx(vid, e));
 		} else {
 			m.setLatLng([v.z, v.x]);
@@ -1449,6 +1577,7 @@ function drawVehicles() {
 		if (seen[vehOpen]) renderVehicle(); else map.closePopup(vehPopup);
 	}
 	renderVehicleInfo();
+	renderStack();
 	if (track && track.kind === 'vehicle') followTrack();
 }
 function catLabel(v) { return v.name && v.name[0] !== '$' ? v.name : item(v.type); }
@@ -1530,14 +1659,32 @@ function deleteButton(v) {
 	return confirmPair('veh:' + v.id, 'Delete', 'deleteVehicle(' + v.id + ')',
 		v.crew ? v.crew + (v.crew === 1 ? ' person is' : ' people are') + ' in it: they get out first' : 'Delete it and everything in it');
 }
+// vehPopRows is the vehicle popup's facts: condition, engine and fuel, then
+// a line and who is in it (each name opens their popup in its place).
+function vehPopRows(v) {
+	const row = (k, x) => '<div class="row"><span>' + k + '</span><span>' + x + '</span></div>', [cn, cc] = vehCondition(v.health), crew = crewOf(v);
+	return row('Condition', '<span style="color:' + cc + '">' + cn + '</span>') + row('Engine', v.engine ? 'Running' : 'Off') + row('Fuel', v.fuel >= 0 ? Math.round(v.fuel * 100) + '%' : '—') +
+		(crew.length ? '<hr>' + crew.map(p => row(p.driver ? 'Driver' : 'Passenger',
+			'<a href="#" onclick="event.preventDefault(); event.stopPropagation(); crewPopup(\'' + p.guid + '\')" title="Their popup">' + esc(p.name) + '</a>')).join('')
+			: v.crew ? '<hr>' + row('Inside', v.crew + (v.crew === 1 ? ' person' : ' people')) : '');
+}
+// crewPopup opens the popup of someone in the open vehicle, keeping the
+// stack's Back if the vehicle came from one.
+function crewPopup(guid) {
+	const back = stackBack && stackHas('veh', vehOpen);
+	openPlayerPopup(guid);
+	if (back) { stackBack = true; plPopup._html = null; renderPlayerPopup(); }
+}
 function renderVehicle() {
 	const v = vehicles.find(x => x.id === vehOpen);
-	if (v) vehPopup.setLatLng([v.z, v.x]).setContent('<div class="vpop" data-noicon><h4>' + esc(catLabel(v)) + '</h4><div class="ty">' + esc(v.type) + '</div>' +
-		vehFacts(v).map(([k, x]) => '<div class="row"><span>' + k + '</span><span>' + x + '</span></div>').join('') +
+	if (v) vehPopup.setLatLng([v.z, v.x]).setContent('<div class="vpop" data-noicon>' + backLink('veh', v.id) + '<h4>' + esc(catLabel(v)) + '</h4><div class="ty">' + esc(v.type) + '</div>' +
+		vehPopRows(v) +
 		'<div class="acts pairs"><button type="button" onclick="event.stopPropagation(); openVehicleInfo(' + v.id + ')" title="Its parts, damage, cargo and Delete">Info…</button>' +
-		(track && track.kind === 'vehicle' && track.id === v.id
-			? '<button type="button" class="on" onclick="event.stopPropagation(); vehicleFollow(' + v.id + ')" title="Stop keeping the map on it">Stop</button>'
-			: '<button type="button" onclick="event.stopPropagation(); vehicleFollow(' + v.id + ')" title="Keep the map on it as it moves">Follow</button>') + '</div></div>');
+		// Follow (its driver) only with a driver, Stop while following; Info
+		// alone spans the row, so the popup keeps its width.
+		(followingVeh(v)
+			? '<button type="button" class="on" onclick="event.stopPropagation(); vehicleFollow(' + v.id + ')" title="Stop keeping the map on them">Stop</button>'
+			: vehDriver(v) ? '<button type="button" onclick="event.stopPropagation(); vehicleFollow(' + v.id + ')" title="Keep the map on ' + esc(vehDriver(v).name) + ', its driver, as they move">Follow</button>' : '') + '</div></div>');
 	renderVehicleInfo();
 	drawArrowsShown();
 }
@@ -1699,7 +1846,7 @@ async function deleteVehicle(id) {
 	renderVehicle();
 }
 
-// ---- Confirm in place, layer preferences, the Overlays and Legend menus ------
+// ---- Confirm in place, layer preferences, the Layers and Legend menus --------
 
 // confirmPair is a red button that, clicked, turns into Cancel and the red
 // action in place. key names what it is for (one at a time); go is the
@@ -1738,12 +1885,6 @@ function layerButton(id, on, text, title) {
 	b.classList.toggle('on', on);
 	b.textContent = text;
 	if (title) b.title = title;
-	renderOvBtn();
-}
-// renderOvBtn counts the layers on (not their filters).
-function renderOvBtn() {
-	const n = document.querySelectorAll('#ovMenu > button.on, #ovMenu > .ovrow > button.on').length;
-	document.getElementById('ovBtn').textContent = 'Overlays' + (n ? ' · ' + n : '');
 }
 // fitMenu keeps an open menu inside the map (which clips it): moved left and
 // capped in width and height, scrolling inside. While one is open the bar
@@ -1793,6 +1934,8 @@ function legendHTML() {
 	return col(sec('Players', [
 			row(arrowSVG('#c58af9'), 'Player'),
 			row('<span class="lgdead">' + arrowSVG('#c58af9') + '</span>', 'Dead player'),
+			row('<span class="role">' + ROLE_SVG[1] + '</span>', 'Mod'),
+			row('<span class="role">' + ROLE_SVG[2] + '</span>', 'Admin'),
 			row(DEATH_SVG, 'Where a player died')]) +
 		sec('Vehicles', [
 			row(vehShape('#e8eaed'), 'Parked; Engine off'),
@@ -1835,7 +1978,7 @@ function drawGridToggle() {
 const fineGrid = L.layerGroup();
 function drawFineGrid() {
 	fineGrid.clearLayers();
-	if (!gridOn || !size || barMetres(map.getZoom()) > 200 * 1.01) return;
+	if (!gridOn || !size || barMeters(map.getZoom()) > 200 * 1.01) return;
 	const b = map.getBounds().pad(0.2), line = { className: 'gridfine', weight: 1, interactive: false };
 	const x0 = Math.max(0, Math.floor(b.getWest() / 100) * 100), x1 = Math.min(size, b.getEast());
 	const z0 = Math.max(0, Math.floor(b.getSouth() / 100) * 100), z1 = Math.min(size, b.getNorth());
@@ -1951,7 +2094,7 @@ function drawTiers() {
 }
 setInterval(loadTiers, 30000);
 
-// Event spots: every place the mission spawns an event, active ones in their category's colour.
+// Event spots: every place the mission spawns an event, active ones in their category's color.
 const EVENT_CATS = [['heli', 'Heli crashes', '#f2a65a'], ['convoy', 'Convoys', '#8ab4f8'], ['police', 'Police', '#a78bfa'],
 	['medical', 'Medical', '#f28b82'], ['gas', 'Gas zones', '#c5d86d'], ['wrecks', 'Wrecks', '#a1887f'], ['boats', 'Boats', '#4ecde6'],
 	['containers', 'Locked containers', '#fdd663'], ['camps', 'Camps & bodies', '#81c995'], ['seasonal', 'Seasonal', '#f48fb1'], ['other', 'Other', '#e0e0e0']];
@@ -2014,8 +2157,8 @@ function drawEvents() {
 	}
 }
 // shownSpots is the event spots the filters show, with how each is drawn.
-// Gas zones: red when static, the category's colour while a dynamic one is
-// up, grey (at its last known size) while down.
+// Gas zones: red when static, the category's color while a dynamic one is
+// up, gray (at its last known size) while down.
 function shownSpots() {
 	return eventSpots.filter(e => eventCatOn[e.category] && (e.on ? eventStateOn.active : eventStateOn.inactive)).map(e => {
 		const gas = e.category === 'gas' && !e.hot, [, , c0] = eventCat(e.category);
@@ -2056,7 +2199,7 @@ function renderPredator() {
 	if (!a) { map.closePopup(predPopup); return; }
 	const [name, c] = PRED[a.kind] || [item(a.type), '#ccc'];
 	const row = (k, v) => '<div class="row"><span>' + k + '</span><span>' + v + '</span></div>';
-	let h = '<div class="vpop" data-noicon><h4>' + esc(name) + '</h4><div class="ty">' + esc(a.type) + '</div>';
+	let h = '<div class="vpop" data-noicon>' + backLink('pred', a.id) + '<h4>' + esc(name) + '</h4><div class="ty">' + esc(a.type) + '</div>';
 	const [, hc] = vehCondition(a.health);
 	h += row('Health', '<span style="color:' + hc + '">' + Math.round(a.health * 100) + '%</span>');
 	h += '<div class="err">' + esc(predErr) + '</div><div class="acts" style="justify-content:flex-end">' +
@@ -2094,7 +2237,8 @@ function drawPredators() {
 		if (!m) {
 			m = predMarkers[a.id] = L.marker([a.z, a.x], { pane: 'vehicles', icon, keyboard: false }).bindTooltip(tip, { direction: 'top', offset: [0, -8] }).addTo(predLayer);
 			const pid = a.id;
-			m.on('click', () => openPredator(pid));
+			m._st = { k: 'pred', id: pid };
+			m.on('click', () => stackOr(m, () => openPredator(pid)));
 		} else { m.setLatLng([a.z, a.x]); m.setIcon(icon); m.setTooltipContent(tip); }
 	}
 	for (const id in predMarkers) if (!seen[id]) { predMarkers[id].remove(); delete predMarkers[id]; }
@@ -2139,7 +2283,7 @@ document.getElementById('rTree').addEventListener('change', e => {
 	box.closest('.rnode').querySelectorAll('.rkids input').forEach(c => { c.checked = box.checked; });
 	restoreCount();
 });
-document.getElementById('rAll').addEventListener('click', () => { document.querySelectorAll('#rTree input').forEach(c => { c.checked = !c.dataset.done; }); restoreCount(); });
+document.getElementById('rAll').addEventListener('click', () => { document.querySelectorAll('#rTree input').forEach(c => { c.checked = true; }); restoreCount(); }); // given back or not
 document.getElementById('rNone').addEventListener('click', () => { document.querySelectorAll('#rTree input').forEach(c => { c.checked = false; }); restoreCount(); });
 document.getElementById('rGo').addEventListener('click', async () => {
 	const s = restoreSave;
@@ -2214,18 +2358,21 @@ function drawPlaced() {
 				let m = placedMarkers[o.id];
 				if (!m) {
 					m = placedMarkers[o.id] = L.marker([o.z, o.x], { pane: 'vehicles', icon, keyboard: false, title: placedName(o) }).addTo(map);
-					m.on('click', () => openPlacedPopup(o.id));
+					const oid = o.id;
+					m._st = { k: 'obj', id: oid };
+					m.on('click', () => stackOr(m, () => openPlacedPopup(oid)));
 				} else { m.setLatLng([o.z, o.x]); m.setIcon(icon); }
 				keep[o.id] = true;
 			}
 			continue;
 		}
-		const [, c] = vehCondition(worstHealth(objs)), at = centreOf(objs);
+		const [, c] = vehCondition(worstHealth(objs)), at = centerOf(objs);
 		const icon = L.divIcon({ className: 'gmark', iconSize: [0, 0], html: groupSVG(c) + '<span class="n">×' + objs.length + '</span>' });
 		let m = placedMarkers['g' + key];
 		if (!m) {
 			m = placedMarkers['g' + key] = L.marker([at[1], at[0]], { pane: 'vehicles', icon, keyboard: false, title: objs.length + ' placed objects' }).addTo(map);
-			m.on('click', () => level === GROUP_M ? openGroupPopup(key) : zoomToBlock(key));
+			m._st = { k: 'grp', id: key };
+			m.on('click', () => stackOr(m, () => level === GROUP_M ? openGroupPopup(key) : zoomToBlock(key)));
 		} else { m.setLatLng([at[1], at[0]]); m.setIcon(icon); m.options.title = objs.length + ' placed objects'; }
 		if (m.getElement()) m.getElement().title = objs.length + ' placed objects' + (level === GROUP_M ? '' : ' · click to zoom in');
 		keep['g' + key] = true;
@@ -2249,7 +2396,7 @@ function renderPlacedPopup() {
 	if (!o) return;
 	const [cn, cc] = vehCondition(o.health);
 	const row = (k, v) => '<div class="row"><span>' + k + '</span><span>' + v + '</span></div>';
-	plcPopup.setLatLng([o.z, o.x]).setContent('<div class="vpop" data-noicon><h4>' + esc(placedName(o)) + '</h4><div class="ty">' + grid(o.x, o.z) + '</div>' +
+	plcPopup.setLatLng([o.z, o.x]).setContent('<div class="vpop" data-noicon>' + backLink('obj', o.id) + '<h4>' + esc(placedName(o)) + '</h4><div class="ty">' + grid(o.x, o.z) + '</div>' +
 		row('Condition', '<span style="color:' + cc + '">' + cn + '</span>') + row('Placed by', placedBy(o)) +
 		'<div class="acts"><button type="button" onclick="event.stopPropagation(); openPlacedInfo(' + o.id + ')" title="What is in and on it, and Remove">Info</button></div></div>');
 }
@@ -2258,17 +2405,17 @@ function openPlacedInfo(id) { openGroupInfo('id:' + id); }
 // A group is the shown objects in one GROUP_M (or, further out, BLOCK_M)
 // square of the map. Its popup and dialog ask the mod for what is in each.
 const GROUP_M = 50, BLOCK_M = 100, ZOOM_IN_M = 300;
-// showOnMap centres the map on x, z, ZOOM_IN_M metres across.
+// showOnMap centers the map on x, z, ZOOM_IN_M meters across.
 function showOnMap(x, z) { map.setView([z, x], Math.min(map.getMaxZoom(), Math.log2(map.getSize().x / ZOOM_IN_M))); }
 let groupOpen = null, groupInfo = null, groupSel = null, groupItemSel = null, groupDetail = {}, groupRun = 0;
-// groupKey names the square of size m (metres) an object is in: "50:12,40".
+// groupKey names the square of size m (meters) an object is in: "50:12,40".
 function groupKey(o, m) { m = m || GROUP_M; return m + ':' + Math.floor(o.x / m) + ',' + Math.floor(o.z / m); }
 // isOneKey: "id:<n>" is the single object n.
 function isOneKey(key) { return String(key).startsWith('id:'); }
 function keyParts(key) { const [m, ij] = key.split(':'), [i, j] = ij.split(',').map(Number); return [+m, i, j]; }
 // groupLevel is the square size placed objects group by at this zoom (0: none).
 function groupLevel() {
-	const bar = barMetres(map.getZoom());
+	const bar = barMeters(map.getZoom());
 	return bar >= 140 ? BLOCK_M : bar >= 70 ? GROUP_M : 0;
 }
 // nearbyOf is, for a single object's key, the other shown objects in its 50 m square.
@@ -2284,11 +2431,11 @@ function groupOf(key) {
 		.sort((a, b) => placedName(a).localeCompare(placedName(b)) || a.id - b.id);
 }
 function worstHealth(objs) { return Math.min(...objs.map(o => o.health)); }
-function centreOf(objs) { return [objs.reduce((n, o) => n + o.x, 0) / objs.length, objs.reduce((n, o) => n + o.z, 0) / objs.length]; }
-function squareCentre(key) { const [m, i, j] = keyParts(key); return [(i + 0.5) * m, (j + 0.5) * m]; }
+function centerOf(objs) { return [objs.reduce((n, o) => n + o.x, 0) / objs.length, objs.reduce((n, o) => n + o.z, 0) / objs.length]; }
+function squareCenter(key) { const [m, i, j] = keyParts(key); return [(i + 0.5) * m, (j + 0.5) * m]; }
 function groupGrid(key) {
 	if (isOneKey(key)) { const o = groupOf(key)[0]; return o ? grid(o.x, o.z) : ''; }
-	const [x, z] = squareCentre(key); return grid(x, z);
+	const [x, z] = squareCenter(key); return grid(x, z);
 }
 function objCount(d) { return (d.items || []).reduce((n, it) => n + 1 + countIn(it), 0); }
 function itemsText(n) { return n ? n + (n === 1 ? ' item' : ' items') : 'empty'; }
@@ -2328,8 +2475,8 @@ function renderGroupPopup() {
 	if (!objs.length) { map.closePopup(plcPopup); return; }
 	if (objs.length === 1) { openPlacedPopup(objs[0].id); return; }
 	const el = plcPopup.getElement(), list = el && el.querySelector('.glist'), top = list ? list.scrollTop : 0;
-	const [x, z] = squareCentre(groupOpen), q = '\'' + groupOpen + '\'';
-	plcPopup.setLatLng([z, x]).setContent('<div class="vpop gpop" data-noicon><h4>' + objs.length + ' placed objects</h4><div class="ty">' + groupGrid(groupOpen) + '</div>' +
+	const [x, z] = squareCenter(groupOpen), q = '\'' + groupOpen + '\'';
+	plcPopup.setLatLng([z, x]).setContent('<div class="vpop gpop" data-noicon>' + backLink('grp', groupOpen) + '<h4>' + objs.length + ' placed objects</h4><div class="ty">' + groupGrid(groupOpen) + '</div>' +
 		'<div class="glist">' + objs.map(o => '<button type="button" onclick="event.stopPropagation(); openPlacedPopup(' + o.id + ')" title="' + esc(o.type) + '">' +
 			placedSVG(vehCondition(o.health)[1]) +
 			'<span class="nm">' + esc(placedName(o)) + '</span><span class="ct">' + countText(o.id) + '</span></button>').join('') + '</div>' +
@@ -2342,11 +2489,11 @@ function renderGroupPopup() {
 // block where its groups show.
 function zoomToGroup(key) {
 	map.closePopup(plcPopup);
-	const [x, z] = squareCentre(key);
+	const [x, z] = squareCenter(key);
 	map.setView([z, x], Math.min(map.getMaxZoom(), zoomForBar(50)));
 }
 function zoomToBlock(key) {
-	const [x, z] = squareCentre(key);
+	const [x, z] = squareCenter(key);
 	map.setView([z, x], Math.min(map.getMaxZoom(), zoomForBar(100)));
 }
 function openGroupInfo(key) {
@@ -2591,14 +2738,14 @@ function showPlayerCtx(guid, e) {
 function showVehicleCtx(id, e) {
 	const v = vehicles.find(x => x.id === id);
 	if (!v) return;
-	const following = track && track.kind === 'vehicle' && track.id === id;
+	const following = followingVeh(v), d = vehDriver(v);
 	openCtx(e.containerPoint, { id },
 		'<div class="hd">' + esc(catLabel(v)) + ' · ' + grid(v.x, v.z) + '</div>' +
-		ctxItem('info', 'Info…') + ctxItem('follow', following ? 'Stop following' : 'Follow Vehicle') +
+		ctxItem('info', 'Info…') + (following ? ctxItem('follow', 'Stop following') : d ? ctxItem('follow', 'Follow ' + esc(d.name)) : '') +
 		ctxTeleportList('Teleport a player beside it') + '<div class="lbl">Vehicle</div>' + ctxItem('delete', 'Delete', 'bad'),
 		a => {
 			if (a === 'info') { closeCtx(); openVehicleInfo(id); }
-			else if (a === 'follow') { closeCtx(); setTrack(following ? null : { kind: 'vehicle', id }); }
+			else if (a === 'follow') { closeCtx(); vehicleFollow(id); }
 			else if (ctxAsk(a)) return;
 			// Beside it (3 m east), not on top of it.
 			else if (a.startsWith('tpok:')) { const p = byGuid[a.slice(5)]; ctxRun('Teleporting ' + (p ? p.name : 'them'), '/api/mod/players/' + a.slice(5) + '/teleport', { x: v.x + 3, z: v.z, y: 0 }); }
@@ -2625,7 +2772,11 @@ function followTrack() {
 	if (!p) { track = null; renderTrack(); return; }
 	map.panTo([p.z, p.x], { animate: true, duration: 0.4 });
 }
+// trackLatLng is where who (or what) is followed is, or null.
+function trackLatLng() { const p = trackPos(); return p ? L.latLng(p.z, p.x) : null; }
 function renderTrack() {
+	// A pinch zooms on the center (where they are) while following, without moving the map.
+	if (map) map.options.touchZoom = track ? 'center' : true;
 	const b = document.getElementById('trackBtn'), p = trackPos();
 	b.hidden = !track;
 	if (track) b.textContent = 'Following ' + (track.kind === 'player' ? (p ? p.name : '') : (p ? catLabel(p) : '')) + ' ✕';
@@ -2713,11 +2864,11 @@ async function doSpawnAt() {
 
 // fillZoom is the zoom at which the map's width just fills the view.
 function fillZoom() { const b = mapBounds(); return Math.log2(map.getSize().x / (b.getEast() - b.getWest())); }
-// fillWidth zooms so the map's width fills the view, keeping the centre's
+// fillWidth zooms so the map's width fills the view, keeping the center's
 // north-south position (within the map).
 function fillWidth() {
 	const b = mapBounds(), view = map.getSize(), s = b.getNorth() - b.getSouth();
-	const z = fillZoom(), h = view.y / Math.pow(2, z); // metres the view is high
+	const z = fillZoom(), h = view.y / Math.pow(2, z); // meters the view is high
 	const lat = h >= s ? (b.getNorth() + b.getSouth()) / 2 : Math.min(b.getNorth() - h / 2, Math.max(b.getSouth() + h / 2, map.getCenter().lat));
 	map.setView([lat, (b.getWest() + b.getEast()) / 2], z, { animate: false });
 }
@@ -2759,7 +2910,7 @@ function render() {
 	setStatusCount(connected ? players.length + ' player(s) on the map' : '');
 	renderList();
 	drawMarkers();
-	if (vehOn && players.some(p => p.seat >= 0)) drawVehicles(); // drivers' colours
+	if (vehOn && players.some(p => p.seat >= 0)) drawVehicles(); // drivers' colors
 	if (selGuid) renderPlayer();
 	if (isOpen('wModal')) renderWorld();
 }
@@ -2835,22 +2986,148 @@ function renderList() {
 	}).join(''));
 }
 
-// A click on an online player follows them on the map at the 100 m step; an
-// offline one (no position) opens their dialog.
+// followPlayer follows an online player on the map at the 100 m step: a
+// click on them in the list, and Follow in a player's or vehicle's popup.
+function followPlayer(guid) {
+	const p = byGuid[guid];
+	if (!p) return;
+	track = { kind: 'player', id: guid };
+	renderTrack();
+	renderPlayerPopup();
+	renderVehicle();
+	map.setView([p.z, p.x], Math.min(map.getMaxZoom(), zoomForBar(100)));
+}
+// A click on an online player follows them; an offline one (no position)
+// opens their dialog.
 document.getElementById('plist').addEventListener('click', e => {
 	const b = e.target.closest('.prow');
 	if (!b) return;
-	const g = b.dataset.guid, p = byGuid[g];
-	if (!p) { openPlayer(g); return; }
-	track = { kind: 'player', id: g };
-	renderTrack();
-	renderPlayerPopup();
-	map.setView([p.z, p.x], Math.min(map.getMaxZoom(), zoomForBar(100)));
+	const g = b.dataset.guid;
+	if (!byGuid[g]) { openPlayer(g); return; }
+	followPlayer(g);
 	document.querySelector('.mapwrap').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 });
 document.getElementById('find').addEventListener('input', renderList);
 document.querySelector('.ptoggle').addEventListener('click', e => { const b = e.target.closest('[data-plist]'); if (b) setPlistMode(b.dataset.plist); });
 loadOffline();
+
+// ---- Stacks: markers drawn on top of one another --------------------------
+// Clicking a marker whose drawn shape touches others' on screen (and those
+// touching them) opens a list of them all; picking one opens its own popup in
+// its place, with ‹ Back to the list. A vehicle brings who is in it, listed
+// under it. A marker touching nothing opens its own popup as before.
+
+// var: drawMarkers and drawVehicles call renderStack, maybe before this line runs.
+var stackPopup = L.popup({ autoPan: false, offset: [0, -6] });
+var stack = null, stackBack = false; // stack: { at: latlng, items: [{ k, id, crew }] }
+// shapeBox is the screen box of what a marker draws: not its label, nor a
+// hidden part (a dead player's arrow, the selected ring).
+function shapeBox(m) {
+	const el = m.getElement(), svg = el && el.querySelector('svg');
+	if (!svg) return null;
+	let r = null;
+	for (const s of svg.querySelectorAll('path, rect, circle')) {
+		if (s.getAttribute('fill') === 'none') continue;
+		const b = s.getBoundingClientRect();
+		if (!b.width || !b.height) continue;
+		r = r ? [Math.min(r[0], b.left), Math.min(r[1], b.top), Math.max(r[2], b.right), Math.max(r[3], b.bottom)] : [b.left, b.top, b.right, b.bottom];
+	}
+	return r;
+}
+// Marks that touch stack (1 px apart with a mouse). On a touch screen a
+// finger can't pick between near-touching marks, so those STACK_TOUCH_PX
+// apart stack too.
+const STACK_TOUCH_PX = 4;
+function boxesTouch(a, b, pad) { return a[0] <= b[2] + pad && b[0] <= a[2] + pad && a[1] <= b[3] + pad && b[1] <= a[3] + pad; }
+// stackOf is what marker m's stack lists: vehicles (each with its crew),
+// players, predators, placed objects, placed groups.
+function stackOf(m) {
+	const first = shapeBox(m);
+	if (!first) return [m._st];
+	const left = [];
+	for (const set of [markers, vehMarkers, predMarkers, placedMarkers])
+		for (const id in set) { const x = set[id]; if (x !== m && x._st && map.hasLayer(x)) { const b = shapeBox(x); if (b) left.push([x, b]); } }
+	const got = [m], boxes = [first], pad = matchMedia('(pointer: coarse)').matches ? STACK_TOUCH_PX : 1;
+	for (let i = 0; i < boxes.length; i++)
+		for (let j = left.length - 1; j >= 0; j--)
+			if (boxesTouch(boxes[i], left[j][1], pad)) { got.push(left[j][0]); boxes.push(left[j][1]); left.splice(j, 1); }
+	const rank = { veh: 0, ply: 1, pred: 2, obj: 3, grp: 4 }, items = [], seen = new Set();
+	const add = it => { const k = it.k + ':' + it.id; if (!seen.has(k)) { seen.add(k); items.push(it); } };
+	for (const st of got.map(x => x._st).sort((a, b) => rank[a.k] - rank[b.k])) {
+		add({ k: st.k, id: st.id });
+		const v = st.k === 'veh' && vehicles.find(x => x.id === st.id);
+		if (v) for (const p of crewOf(v)) add({ k: 'ply', id: p.guid, crew: true });
+	}
+	return items;
+}
+// stackOr opens marker m's stack, or (alone) its own popup with open().
+function stackOr(m, open) {
+	stackBack = false;
+	const items = stackOf(m);
+	if (items.length < 2) { open(); return; }
+	stack = { at: m.getLatLng(), items };
+	if (renderStack(true)) stackPopup.openOn(map);
+}
+// stackThing is a stack item's player, vehicle, animal, object or group (null: gone).
+function stackThing(it) {
+	if (it.k === 'ply') return byGuid[it.id] || null;
+	if (it.k === 'veh') return vehicles.find(v => v.id === it.id) || null;
+	if (it.k === 'pred') return predators.find(a => a.id === it.id) || null;
+	if (it.k === 'obj') return placedList.find(o => o.id === it.id) || null;
+	const objs = groupOf(it.id);
+	return objs.length ? objs : null;
+}
+function stackHas(k, id) { return !!stack && stack.items.some(it => it.k === k && it.id === id); }
+// plyIcon is a player's arrow, pointing up; faded if dead.
+function plyIcon(p) {
+	return '<svg viewBox="-9 -9 18 18"' + (p.alive ? '' : ' opacity=".45"') + '><path d="M0,-8 L5.6,6.4 L0,2.8 L-5.6,6.4 Z" fill="' + colorOf(p.guid) + '" stroke="#111" stroke-width="1.2"/></svg>';
+}
+function stackRow(it, i) {
+	const t = stackThing(it);
+	if (!t) return '';
+	let ico, nm, ct = '', title = '';
+	if (it.k === 'veh') { ico = vehShape(vehColor(t), 0); nm = catLabel(t); ct = vehCondition(t.health)[0]; title = t.type; }
+	else if (it.k === 'ply') { ico = plyIcon(t); nm = t.name; ct = it.crew ? (t.driver ? 'driving' : 'passenger') : !t.alive ? 'dead' : t.unconscious ? 'unconscious' : ''; }
+	else if (it.k === 'pred') { const [n, c] = PRED[t.kind] || [item(t.type), '#ccc']; ico = predShape(c, 0); nm = n; ct = Math.round(t.health * 100) + '%'; title = t.type; }
+	else if (it.k === 'obj') { ico = placedSVG(vehCondition(t.health)[1]); nm = placedName(t); ct = vehCondition(t.health)[0]; title = t.type; }
+	else { ico = groupSVG(vehCondition(worstHealth(t))[1]); nm = t.length + ' placed objects'; ct = 'group'; }
+	return '<button type="button"' + (it.crew ? ' class="crew"' : '') + ' onclick="event.stopPropagation(); stackPick(' + i + ')"' + (title ? ' title="' + esc(title) + '"' : '') + '>' +
+		ico + '<span class="nm">' + esc(nm) + '</span><span class="ct">' + esc(ct) + '</span></button>';
+}
+// renderStack redraws the open stack popup (or, with force, the closed one
+// about to open); false when nothing in it is left.
+function renderStack(force) {
+	if (!stack || (!force && !stackPopup.isOpen())) return false;
+	const n = stack.items.filter(stackThing).length;
+	if (!n) { map.closePopup(stackPopup); return false; }
+	const h = '<div class="vpop gpop spop" data-noicon><h4>' + n + ' Objects</h4><div class="ty">' + grid(stack.at.lng, stack.at.lat) + '</div>' +
+		'<div class="glist">' + stack.items.map(stackRow).join('') + '</div></div>';
+	stackPopup.setLatLng(stack.at);
+	if (h === stackPopup._html) return true;
+	stackPopup._html = h;
+	const el = stackPopup.getElement(), list = el && el.querySelector('.glist'), top = list ? list.scrollTop : 0;
+	stackPopup.setContent(h);
+	const nl = stackPopup.getElement() && stackPopup.getElement().querySelector('.glist');
+	if (nl) nl.scrollTop = top;
+	return true;
+}
+function stackPick(i) {
+	const it = stack && stack.items[i];
+	if (!it || !stackThing(it)) return;
+	stackBack = true;
+	if (it.k === 'ply') openPlayerPopup(it.id);
+	else if (it.k === 'veh') openVehicle(it.id);
+	else if (it.k === 'pred') openPredator(it.id);
+	else if (it.k === 'obj') openPlacedPopup(it.id);
+	else if (keyParts(it.id)[0] === GROUP_M) openGroupPopup(it.id);
+	else { stackBack = false; map.closePopup(stackPopup); zoomToBlock(it.id); }
+}
+// backLink is ‹ Back to the stack, atop the popup of something picked from it.
+function backLink(k, id) {
+	if (!stackBack || !stackHas(k, id)) return '';
+	return '<a href="#" class="stback" onclick="event.preventDefault(); event.stopPropagation(); stackReturn()">‹ Back</a>';
+}
+function stackReturn() { stackBack = false; if (renderStack(true)) stackPopup.openOn(map); }
 
 // ---- A player's popup -------------------------------------------------------
 // Their gear is read every 2 s while it is open (which keeps ReCON asking
@@ -2874,15 +3151,24 @@ async function loadPlayerPopup() {
 	} catch (e) { }
 }
 setInterval(() => { if (plOpen) loadPlayerPopup(); }, 2000);
+// Following a vehicle follows its driver, so the map stays on them when
+// they get out. vehDriver is who drives v (none: no Follow).
+function vehDriver(v) { return crewOf(v).find(p => p.driver) || null; }
+function followingVeh(v) {
+	const d = vehDriver(v);
+	return !!track && (track.kind === 'vehicle' ? track.id === v.id : !!d && track.id === d.guid);
+}
 function vehicleFollow(id) {
-	const following = track && track.kind === 'vehicle' && track.id === id;
-	setTrack(following ? null : { kind: 'vehicle', id });
+	const v = vehicles.find(x => x.id === id), d = v && vehDriver(v);
+	if (!v) return;
+	if (followingVeh(v)) setTrack(null);
+	else if (d) followPlayer(d.guid);
 	renderVehicle();
 }
 // playerFollow leaves the popup open: a moving player is hard to long-press.
 function playerFollow(guid) {
 	const following = track && track.kind === 'player' && track.id === guid;
-	setTrack(following ? null : { kind: 'player', id: guid });
+	if (following) setTrack(null); else followPlayer(guid);
 	renderPlayerPopup();
 }
 // playerPopupAct is the popup's Teleport (pick a spot) and Spawn.
@@ -2898,7 +3184,7 @@ function renderPlayerPopup() {
 	const row = (k, v) => '<div class="row"><span>' + k + '</span><span>' + v + '</span></div>';
 	const pc = (v, max) => Math.round(Math.max(0, Math.min(100, 100 * v / max))) + '%';
 	const state = !p.alive ? 'Dead' : p.unconscious ? 'Unconscious' : p.restrained ? 'Restrained' : '';
-	let h = '<div class="vpop" data-noicon><h4>' + esc(p.name) + '</h4><div class="ty">' + grid(p.x, p.z) + ' · ' + Math.round(p.x) + ', ' + Math.round(p.z) + '</div>' +
+	let h = '<div class="vpop" data-noicon>' + backLink('ply', p.guid) + '<h4>' + esc(p.name) + '</h4><div class="ty">' + grid(p.x, p.z) + ' · ' + Math.round(p.x) + ', ' + Math.round(p.z) + '</div>' +
 		(state ? row('State', state) : '') +
 		'<div class="stats2">' + [[['Health', pc(p.health, 100)], ['Food', pc(p.energy, 5000)]], [['Blood', pc(p.blood, 5000)], ['Water', pc(p.water, 5000)]]]
 			.map(([[k1, v1], [k2, v2]]) => '<span class="k">' + k1 + '</span><span class="v">' + v1 + '</span><span class="sep">|</span><span class="k">' + k2 + '</span><span class="v">' + v2 + '</span>').join('') + '</div>' +
@@ -2970,9 +3256,9 @@ async function loadDetail() {
 // Every 2 s while open, which keeps ReCON asking the mod for their inventory.
 setInterval(() => { if (selGuid) loadDetail(); }, 2000);
 
-function bar(label, v, max, colour, blink, text) {
+function bar(label, v, max, color, blink, text) {
 	return '<div class="bar' + (blink ? ' blink' : '') + '"><span class="k">' + label + '</span><div class="track"><div class="fill" style="width:' +
-		Math.max(0, Math.min(100, 100 * v / max)) + '%;background:' + colour + '"></div></div><span class="v" style="color:' + colour + '">' + text + '</span></div>';
+		Math.max(0, Math.min(100, 100 * v / max)) + '%;background:' + color + '"></div></div><span class="v" style="color:' + color + '">' + text + '</span></div>';
 }
 function num(v) { return Math.round(v).toLocaleString(); }
 
@@ -2982,7 +3268,7 @@ function num(v) { return Math.round(v).toLocaleString(); }
 let drag = null, pending = {}, staged = {};
 const STAT_LABEL = { health: 'health', blood: 'blood', water: 'water', energy: 'food', heatBuffer: 'comfort' };
 function statText(stat, v, max) { return stat === 'heatBuffer' ? Math.round(100 * v / max) + '%' : num(v); }
-function dragBar(stat, label, v, max, colour, blink, text, extra) {
+function dragBar(stat, label, v, max, color, blink, text, extra) {
 	const now = Math.max(0, Math.min(100, 100 * v / max));
 	const pend = pending[stat], st = pend ? undefined : staged[stat];
 	const fmt = x => statText(stat, x, max);
@@ -2995,9 +3281,9 @@ function dragBar(stat, label, v, max, colour, blink, text, extra) {
 	}
 	return '<div class="bar can' + (st !== undefined ? ' staged' : '') + (blink && !pend ? ' blink' : '') + '" data-stat="' + stat + '" data-max="' + max + '" data-v="' + v + '">' +
 		'<span class="k">' + label + '</span><div class="track" title="Drag to set ' + STAT_LABEL[stat] + ', then Save">' +
-		'<div class="fill" style="width:' + now + '%;background:' + colour + '"></div>' + extra + ghost +
+		'<div class="fill" style="width:' + now + '%;background:' + color + '"></div>' + extra + ghost +
 		'<div class="handle" style="left:' + at + '%"></div></div>' +
-		'<span class="v" style="color:' + colour + '">' + shown + '</span></div>';
+		'<span class="v" style="color:' + color + '">' + shown + '</span></div>';
 }
 // valueAt is the stat's value under the pointer, rounded to a sensible step.
 function valueAt(row, clientX) {
@@ -3729,7 +4015,7 @@ function doTeleport() {
 		return;
 	}
 	const x = parseFloat(document.getElementById('tpX').value), z = parseFloat(document.getElementById('tpZ').value);
-	if (!(x > 0) || !(z > 0)) { err.textContent = 'Enter where to (X and Y, in metres) or click the mini-map.'; return; }
+	if (!(x > 0) || !(z > 0)) { err.textContent = 'Enter where to (X and Y, in meters) or click the mini-map.'; return; }
 	act('teleport', { x, z, y: 0 }).then(ok => { if (ok) clearTeleport(); });
 }
 function doMessage() {
@@ -3906,6 +4192,7 @@ map.on('popupclose', e => {
 	if (e.popup === vehPopup) vehOpen = null;
 	if (e.popup === predPopup) predOpen = null;
 	if (e.popup === plPopup) { plOpen = null; plInv = null; }
+	if (e.popup !== stackPopup) setTimeout(() => { if (![plPopup, vehPopup, predPopup, plcPopup].some(x => x.isOpen())) stackBack = false; });
 });
 buildWorld();
 drawVehicles();
@@ -3919,6 +4206,7 @@ map.on('zoom zoomend resize', drawScale); drawScale();
 // A new size (the window, Full, Exit): at Fit it fits again, otherwise Fit's
 // zoom stays the furthest out. Leaflet fires resize before anything moves.
 map.on('resize', () => mapChanged(false)); fitZoom();
+if (layerPref('side', '1') === '0') toggleSide(true);
 drawTowns(); loadPlaces(); drawTiers(); loadTiers();
 drawEvents(); loadEvents();
 drawPredators(); loadPredators();
@@ -3935,7 +4223,7 @@ function bandFor(bar) {
 }
 function refreshEvery() {
 	if (selGuid && isOpen('pModal')) return 1000;
-	return bandFor(barMetres(map.getZoom()));
+	return bandFor(barMeters(map.getZoom()));
 }
 setInterval(() => {
 	const every = refreshEvery(), now = Date.now();
