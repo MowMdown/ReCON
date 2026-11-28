@@ -127,8 +127,7 @@
 		<button type="button" id="modeBtn" title="Switch between Easy and Pro (raw XML)">Easy</button>
 		<button type="button" id="importBtn">Import</button>
 		<input id="importFiles" type="file" accept=".xml,.zip,application/xml,application/zip" multiple hidden>
-		<button type="button" id="saveBtn">Save draft</button>
-		<button type="button" id="downloadBtn" title="A ZIP of the changed files to copy into the server's mission folder">Download changes</button>
+		<button type="button" id="downloadBtn" title="A ZIP of the changed files to copy into the server's mission folder">Export</button>
 		<button type="button" id="helpBtn" aria-haspopup="dialog">Help</button>
 	</div>
 </div>
@@ -157,8 +156,8 @@
 			<ol>
 				<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder.</li>
 				<li><b>Edit</b> in Easy (forms) or Pro (the raw XML). Both change the same files.</li>
-				<li><b>Save draft</b> keeps your edits in ReCON. Nothing on the server changes yet.</li>
-				<li><b>Download changes</b> gives you a ZIP of the changed files, in their mission folders.</li>
+				<li>Your edits are saved in ReCON as you go. Nothing on the server changes.</li>
+				<li><b>Export</b> gives you a ZIP of the changed files, in their mission folders.</li>
 				<li><b>Copy them into the server's mission folder</b>, replacing the old ones. Keep a copy of the old files if you might want them back.</li>
 				<li><b>Restart the server.</b> DayZ reads these files only when it starts.</li>
 			</ol>
@@ -246,7 +245,8 @@ function msg(text, kind) { const el = $('msgLine'); el.textContent = text || '';
 
 // ---- State ----------------------------------------------------------------
 // docs: path -> { source, text, sourceHash, dirty (unsaved edits here), dom,
-// stale (dom changed since text), orig (item name -> its XML as last imported or downloaded) }.
+// stale (dom changed since text), orig (item name -> its XML as last imported or exported), ver (bumped
+// on each edit, so a save that raced an edit leaves it unsaved) }.
 const S = {
 	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
 	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
@@ -321,7 +321,10 @@ function docText(path) {
 	if (d.stale) { d.text = serializeDoc(d.dom); d.stale = false; }
 	return d.text;
 }
-function touched(path) { const d = S.docs[path]; d.dirty = true; d.stale = true; renderTop(); }
+function touched(path) { const d = S.docs[path]; d.dirty = true; d.stale = true; d.ver = (d.ver || 0) + 1; renderTop(); autosave(); }
+// autosave saves edits a moment after the last one (there's no Save button).
+let saveTimer = null;
+function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveAll(true), 1500); }
 
 // ---- Workspace status and the top buttons -----------------------------------
 async function loadStatus() {
@@ -338,12 +341,10 @@ function renderTop() {
 	$('modeBtn').textContent = S.mode === 'pro' ? 'Pro' : 'Easy';
 	$('modeBtn').title = S.mode === 'pro' ? 'Pro mode: raw XML. Click for Easy mode' : 'Easy mode. Click for Pro mode (raw XML)';
 	const n = changedCount(), dirty = anyDirty();
-	$('saveBtn').disabled = !dirty;
 	$('downloadBtn').disabled = !n;
-	$('downloadBtn').textContent = n ? 'Download ' + n + (n === 1 ? ' file' : ' files') : 'Download changes';
-	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · unsaved edits' : '') +
-		' · drafts stay in ReCON until you download them' : 'No mission files yet. <b>Import</b> your mission\'s XML files, or a ZIP of the mission folder.';
-	if (S.downloaded) line += '<br><span class="warn">Copy the downloaded files into the mission folder, then restart the server</span> · DayZ reads them only when it starts';
+	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · saving…' : '') +
+		' · edits are saved in ReCON as you go; Export to get the files' : 'No mission files yet. <b>Import</b> your mission\'s XML files, or a ZIP of the mission folder.';
+	if (S.downloaded) line += '<br><span class="warn">Copy the exported files into the mission folder, then restart the server</span> · DayZ reads them only when it starts';
 	$('wsLine').innerHTML = line;
 }
 
@@ -662,7 +663,7 @@ async function renderPro() {
 		const lines = () => { const n = ta.value.split('\n').length; let s = ''; for (let i = 1; i <= n; i++) s += i + '\n'; gut.textContent = s; $('proLeft').textContent = path + ' · ' + n + ' lines'; };
 		lines();
 		let t = null;
-		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = ta.value; dd.dirty = true; dd.dom = null; S.itemsCache = null; renderTop(); clearTimeout(t); t = setTimeout(lines, 200); });
+		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = ta.value; dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; S.itemsCache = null; renderTop(); autosave(); clearTimeout(t); t = setTimeout(lines, 200); });
 		ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
 		ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
 	} else if (S.proTab === 'diff') {
@@ -756,23 +757,29 @@ function renderProblems() {
 	$('proLeft').textContent = S.proFile + ' · ' + (S.problems.length ? S.problems.length + ' problems' : 'valid XML');
 }
 
-// ---- Save, import, download ----------------------------------------------------
-async function saveAll() {
+// ---- Save, import, export -----------------------------------------------------
+// saveAll saves every edited file. quiet (autosave) changes nothing on
+// screen but the status line, so typing isn't interrupted.
+async function saveAll(quiet) {
+	clearTimeout(saveTimer);
 	syncProText();
 	const dirty = Object.keys(S.docs).filter(p => S.docs[p].dirty);
 	for (const p of dirty) {
-		const d = S.docs[p], text = docText(p);
+		const d = S.docs[p], text = docText(p), ver = d.ver;
 		try {
 			await api('POST', '/api/economy/save', { path: p, xml: text, sourceHash: d.sourceHash });
-			d.dirty = false;
-		} catch (e) { msg(p + ': ' + e.message, 'bad'); renderTop(); return false; }
+			if (d.ver === ver) d.dirty = false;
+		} catch (e) {
+			msg(/invalid XML/i.test(e.message) ? 'Not saved yet: ' + p + ' isn\'t valid XML. ' + e.message : p + ': ' + e.message, quiet ? 'warn' : 'bad');
+			renderTop(); return false;
+		}
 	}
 	await loadStatus();
-	if (dirty.length) msg('Draft saved in ReCON (' + dirty.length + (dirty.length === 1 ? ' file' : ' files') + '). Download the changes when you\'re ready.', 'good');
-	if (S.mode === 'pro') render();
+	if (dirty.length && !quiet) msg('Saved in ReCON.', 'good');
+	if (dirty.length && quiet && /^Not saved yet/.test($('msgLine').textContent)) msg('');
+	if (S.mode === 'pro' && !quiet) render();
 	return true;
 }
-$('saveBtn').onclick = () => saveAll();
 $('importBtn').onclick = () => {
 	if (anyDirty()) { msg('Save or revert your edits before importing.', 'warn'); return; }
 	$('importFiles').click();
@@ -794,7 +801,7 @@ $('importFiles').addEventListener('change', async e => {
 	} catch (err) { msg(err.message, 'bad'); }
 	finally { e.target.value = ''; }
 });
-// Download changes: saves, then the browser downloads the ZIP (a form post,
+// Export: saves, then the browser downloads the ZIP (a form post,
 // so it saves as a file); what it holds becomes the new baseline.
 $('downloadBtn').onclick = async () => {
 	if (!(await saveAll())) return;
@@ -804,7 +811,7 @@ $('downloadBtn').onclick = async () => {
 	f.method = 'POST'; f.action = '/api/economy/export'; f.hidden = true;
 	document.body.append(f); f.submit(); f.remove();
 	S.downloaded = true;
-	msg('Downloaded ' + n + (n === 1 ? ' file' : ' files') + '. Unzip into the mission folder, keeping the folders (db/…), and restart the server.', 'good');
+	msg('Exported ' + n + (n === 1 ? ' file' : ' files') + '. Unzip into the mission folder, keeping the folders (db/…), and restart the server.', 'good');
 	setTimeout(async () => { S.docs = {}; S.itemsCache = null; await loadStatus(); render(); }, 1500);
 };
 $('helpBtn').onclick = () => $('helpDlg').showModal();
