@@ -141,7 +141,7 @@ type WorldEvent struct {
 	Kind   string  `json:"kind"` // crash, gas or area
 	X      float64 `json:"x"`
 	Z      float64 `json:"z"`
-	Radius float64 `json:"radius"` // an area's, in metres
+	Radius float64 `json:"radius"` // an area's, in meters
 }
 
 // Predator is a bear, wolf or guard dog (ReCON_Predator).
@@ -152,11 +152,7 @@ type Predator struct {
 	X       float64 `json:"x"`
 	Z       float64 `json:"z"`
 	Heading float64 `json:"heading"` // degrees, 0 = north, clockwise
-	// Health 0-1; Behaviour is the AI's DayZAnimalBehaviourSlot, Activity
-	// its DayZAnimalBehaviourAction (-1 unknown); Attacking while it bites.
 	Health    *float64 `json:"health,omitempty"`
-	Behaviour *int     `json:"behaviour,omitempty"`
-	Activity  *int     `json:"activity,omitempty"`
 	Attacking Flag     `json:"attacking"`
 }
 
@@ -393,6 +389,9 @@ type Player struct {
 	GUID string `json:"guid"`
 	PlayerState
 	Illnesses []string `json:"illnesses"`
+	// Role is 1 for a Mod and 2 for an Admin (the Players page), else 0;
+	// filled in by the players API (staffRoles).
+	Role int `json:"role,omitempty"`
 }
 
 // Position is a spot in the world (y is the height).
