@@ -1787,7 +1787,8 @@ function legendHTML() {
 	const row = (icon, text, wide) => '<div class="lgrow' + (wide ? ' wide' : '') + '"><span class="lgi">' + icon + '</span><span class="lgt">' + text + '</span></div>';
 	const sec = (title, rows) => '<div class="lgsec"><h5>' + title + '</h5>' + rows.join('') + '</div>';
 	const pristine = CONDITION[0][1], worst = CONDITION[3][1];
-	const EVENT_NAMES = { heli: 'Heli crash', convoy: 'Convoy', police: 'Police', medical: 'Medical', other: 'Other' };
+	const EVENT_NAMES = { heli: 'Heli crash', convoy: 'Convoy', police: 'Police', medical: 'Medical', wrecks: 'Wreck', boats: 'Boat',
+		containers: 'Locked container', camps: 'Camp or body', seasonal: 'Seasonal', other: 'Other' };
 	const col = html => '<div class="lgcol">' + html + '</div>';
 	return col(sec('Players', [
 			row(arrowSVG('#c58af9'), 'Player'),
@@ -1798,17 +1799,17 @@ function legendHTML() {
 			row(vehShape('#81c995'), 'Parked; Engine running'),
 			row(vehShape('#c58af9'), 'Occupied by driver'),
 			row(vehShape('#8ab4f8'), 'Occupied by passenger')]) +
-		sec('Predators', Object.values(PRED).map(([name, c]) => row(predShape(c, 0), name === 'Dog' ? 'Guard dog' : name)))) +
+		sec('Predators', Object.values(PRED).map(([name, c]) => row(predShape(c, 0), name === 'Dog' ? 'Guard dog' : name))) +
+		sec('Placed objects', [
+			row(placedSVG(pristine), 'Placed object'),
+			row(groupSVG(worst) + '<span class="lgname" style="color:#fff">×5</span>', 'Several in one 50 m square', true)]) +
+		sec('Condition', CONDITION.map(([n, c]) => row(placedSVG(c), n)))) +
 		col(sec('Events', EVENT_CATS.filter(([k]) => k !== 'gas').map(([k, , c]) => row(spotSVG(c, true), EVENT_NAMES[k] || k)).concat([
 			row(spotSVG('#7a7a7a', false), 'Inactive')])) +
 		sec('Gas zones', [
 			row(bioSVG(GAS_STATIC), 'Static'),
 			row(bioSVG(eventCat('gas')[2]), 'Dynamic, active'),
-			row(bioSVG(GAS_OFF), 'Dynamic, inactive')]) +
-		sec('Placed objects', [
-			row(placedSVG(pristine), 'Placed object'),
-			row(groupSVG(worst) + '<span class="lgname" style="color:#fff">×5</span>', 'Several in one 50 m square', true)]) +
-		sec('Condition', CONDITION.map(([n, c]) => row(placedSVG(c), n))));
+			row(bioSVG(GAS_OFF), 'Dynamic, inactive')]));
 }
 
 // ---- Layers -----------------------------------------------------------------
