@@ -9,7 +9,9 @@ import (
 	"strings"
 )
 
-const maxXMLBytes = 16 << 20
+// maxXMLBytes matches the largest file recon-mod will write
+// (livemap.maxMissionWriteBytes), so oversized files fail on import, not publish.
+const maxXMLBytes = 2 << 20
 
 // XMLDocument retains the XML token stream so unknown CE elements, attributes,
 // comments and ordering survive round-trips.
@@ -18,6 +20,9 @@ type XMLDocument struct {
 }
 
 func ParseXML(source string) (*XMLDocument, error) {
+	// Many map makers' files start with a UTF-8 byte order mark (Deer Isle's
+	// types.xml does). DayZ accepts it; the stored text keeps it.
+	source = strings.TrimPrefix(source, "\ufeff")
 	if strings.TrimSpace(source) == "" {
 		return nil, errors.New("XML document is empty")
 	}
@@ -30,16 +35,24 @@ func ParseXML(source string) (*XMLDocument, error) {
 	depth, roots := 0, 0
 	for {
 		tok, err := dec.Token()
-		if err == io.EOF { break }
-		if err != nil { return nil, fmt.Errorf("invalid XML: %w", err) }
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("invalid XML: %w", err)
+		}
 		switch t := tok.(type) {
 		case xml.StartElement:
-			if depth == 0 { roots++ }
+			if depth == 0 {
+				roots++
+			}
 			depth++
 			doc.Tokens = append(doc.Tokens, xml.CopyToken(t))
 		case xml.EndElement:
 			depth--
-			if depth < 0 { return nil, errors.New("invalid XML: unexpected closing element") }
+			if depth < 0 {
+				return nil, errors.New("invalid XML: unexpected closing element")
+			}
 			doc.Tokens = append(doc.Tokens, xml.CopyToken(t))
 		case xml.CharData:
 			if depth == 0 && strings.TrimSpace(string(t)) != "" {
@@ -50,19 +63,29 @@ func ParseXML(source string) (*XMLDocument, error) {
 			doc.Tokens = append(doc.Tokens, xml.CopyToken(tok))
 		}
 	}
-	if depth != 0 { return nil, errors.New("invalid XML: unclosed element") }
-	if roots != 1 { return nil, fmt.Errorf("invalid XML: expected one root element, found %d", roots) }
+	if depth != 0 {
+		return nil, errors.New("invalid XML: unclosed element")
+	}
+	if roots != 1 {
+		return nil, fmt.Errorf("invalid XML: expected one root element, found %d", roots)
+	}
 	return doc, nil
 }
 
 func (d *XMLDocument) Bytes() ([]byte, error) {
-	if d == nil || len(d.Tokens) == 0 { return nil, errors.New("XML document has no content") }
+	if d == nil || len(d.Tokens) == 0 {
+		return nil, errors.New("XML document has no content")
+	}
 	var out bytes.Buffer
 	enc := xml.NewEncoder(&out)
 	for _, tok := range d.Tokens {
-		if err := enc.EncodeToken(tok); err != nil { return nil, err }
+		if err := enc.EncodeToken(tok); err != nil {
+			return nil, err
+		}
 	}
-	if err := enc.Flush(); err != nil { return nil, err }
+	if err := enc.Flush(); err != nil {
+		return nil, err
+	}
 	return out.Bytes(), nil
 }
 
