@@ -1897,8 +1897,15 @@ let tierGrid = null, tierImage = null, tiersExpanded = layerPref('tiers.open', '
 const tierOn = i => layerPref('tiers.' + i, '0') === '1';
 function tiersWanted() { return !!tierGrid && tierGrid.names.some((_, i) => tierOn(i)); }
 function toggleTiersOpen() { tiersExpanded = !tiersExpanded; setLayerPref('tiers.open', tiersExpanded ? '1' : '0'); drawTiers(); loadTiers(); }
-function toggleTier(i) { setLayerPref('tiers.' + i, tierOn(i) ? '0' : '1'); paintTiers(); drawTiers(); }
-function setAllTiers(on) { if (tierGrid) tierGrid.names.forEach((_, i) => setLayerPref('tiers.' + i, on ? '1' : '0')); paintTiers(); drawTiers(); }
+// tierPick is which of Select All / Select None was clicked last ('all',
+// 'none'); a single tier clicked after it clears it ('').
+let tierPick = layerPref('tiers.pick', '');
+function toggleTier(i) { setLayerPref('tiers.' + i, tierOn(i) ? '0' : '1'); tierPick = ''; setLayerPref('tiers.pick', ''); paintTiers(); drawTiers(); }
+function setAllTiers(on) {
+	if (tierGrid) tierGrid.names.forEach((_, i) => setLayerPref('tiers.' + i, on ? '1' : '0'));
+	tierPick = on ? 'all' : 'none'; setLayerPref('tiers.pick', tierPick);
+	paintTiers(); drawTiers();
+}
 async function loadTiers() {
 	if (!tiersExpanded && !tiersWanted() && tierGrid) return;
 	try {
@@ -1938,8 +1945,8 @@ function drawTiers() {
 	const sub = document.getElementById('tierKinds');
 	sub.hidden = !tiersExpanded;
 	if (!tierGrid) { sub.innerHTML = '<div class="ovnote">No tier data for this map yet</div>'; return; }
-	sub.innerHTML = '<div class="ovpair"><button type="button" onclick="setAllTiers(true)">Select All</button>' +
-		'<button type="button" onclick="setAllTiers(false)">Select None</button></div><div class="ovsep"></div>' + tierGrid.names.map((name, i) => '<button type="button" class="' + (tierOn(i) ? 'on' : '') + '" onclick="toggleTier(' + i + ')">' +
+	sub.innerHTML = '<button type="button" class="' + (tierPick === 'all' ? 'on' : '') + '" aria-pressed="' + (tierPick === 'all') + '" onclick="setAllTiers(true)">Select All</button>' +
+		'<button type="button" class="' + (tierPick === 'none' ? 'on' : '') + '" aria-pressed="' + (tierPick === 'none') + '" onclick="setAllTiers(false)">Select None</button><div class="ovsep"></div>' + tierGrid.names.map((name, i) => '<button type="button" class="' + (tierOn(i) ? 'on' : '') + '" onclick="toggleTier(' + i + ')">' +
 		'<span class="tsw" style="background:' + TIER_COLORS[i % TIER_COLORS.length] + '"></span>' + esc(String(name).replace(/^Tier(\d+)$/, 'Tier $1')) + '</button>').join('') +
 		'<div class="ovnote">' + esc(TIER_FROM[tierGrid.source] || '') + '</div>';
 }
