@@ -43,7 +43,10 @@
 .eco-more { font-size: 13px; color: #aaa; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .eco-detail h2 { margin: 0; font-size: 18px; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
 .eco-detail .sub { font-size: 13px; color: #aaa; }
-.eco-detail .summary { margin: 0; padding: 10px 12px; background: var(--color-bg, #111); border-radius: 6px; font-size: 13px; line-height: 1.5; color: #ccc; }
+.eco-detail .summary { margin: 0; padding: 10px 12px; background: var(--color-bg, #111); border-radius: 6px; font-size: 13px; line-height: 20px;
+	display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; }
+.eco-detail .summary dt { color: #aaa; }
+.eco-detail .summary dd { margin: 0; color: var(--color-text, #eee); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eco-detail .warnline { margin: 0; font-size: 13px; color: #fdd663; }
 .eco-detail .warnline:empty { display: none; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -397,10 +400,13 @@ function selectItem(i) {
 	patchRow(i);
 	renderDetail();
 }
+// itemSummary is the item in five fixed lines (long ones are cut, full on hover).
 function itemSummary(it) {
-	const where = names(it.el, 'usage'), tiers = names(it.el, 'value');
-	return 'Keeps up to ' + num(it.el, 'nominal', 0) + ' on the map and spawns more when fewer than ' + num(it.el, 'min', 0) + ' are left. Each one despawns after ' +
-		hours(num(it.el, 'lifetime', 0)) + '. Spawns in ' + (where.length ? where.join(', ') : 'any') + ' areas, ' + (tiers.length ? tiers.join(', ') : 'any tier') + '.';
+	const where = names(it.el, 'usage'), tiers = names(it.el, 'value').map(v => v.replace(/^Tier(\d+)$/, '$1'));
+	const rows = [['On the map', 'up to ' + num(it.el, 'nominal', 0)], ['Respawns below', String(num(it.el, 'min', 0))],
+		['Despawns after', hours(num(it.el, 'lifetime', 0))], ['Spawns in', where.length ? where.join(', ') : 'Any area'],
+		['Tiers', tiers.length ? tiers.join(', ') : 'Any']];
+	return rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd title="' + esc(v) + '">' + esc(v) + '</dd>').join('');
 }
 function itemWarn(it) {
 	const n = num(it.el, 'nominal', 0), m = num(it.el, 'min', 0);
@@ -427,7 +433,7 @@ function renderDetail() {
 	det.innerHTML =
 		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
 		'<h2>' + esc(it.name) + '</h2><span class="sub">' + esc(catLabel(itemCat(it))) + ' · ' + esc(it.file) + '</span></div><span id="detBadge">' + itemBadge(it) + '</span></div>' +
-		'<p class="summary" id="detSummary">' + esc(itemSummary(it)) + '</p><p class="warnline" id="detWarn">' + esc(itemWarn(it)) + '</p>' +
+		'<dl class="summary" id="detSummary">' + itemSummary(it) + '</dl><p class="warnline" id="detWarn">' + esc(itemWarn(it)) + '</p>' +
 		'<div class="fields">' + ITEM_FIELDS.map(([tag, label, scale, note]) =>
 			'<label>' + esc(label) + '<input type="number" data-f="' + tag + '" data-scale="' + scale + '" value="' + (Math.round(num(el, tag, tag.startsWith('quant') ? -1 : 0) / scale * 100) / 100) + '">' +
 			'<small data-was="' + tag + '">' + esc(was(tag, scale) || note) + '</small></label>').join('') +
@@ -486,7 +492,7 @@ function itemChanged(it) {
 	touched(it.file);
 	patchRow(S.sel);
 	$('detBadge').innerHTML = itemBadge(it);
-	$('detSummary').textContent = itemSummary(it);
+	$('detSummary').innerHTML = itemSummary(it);
 	$('detWarn').textContent = itemWarn(it);
 	const r = $('revertItem'); if (r) r.disabled = !itemEdited(it);
 }
