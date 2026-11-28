@@ -10,7 +10,8 @@
 .eco-info { display: flex; flex-direction: column; gap: 2px; margin-bottom: 16px; font-size: 13px; color: #aaa; }
 .eco-info b { color: var(--color-text, #eee); font-weight: 600; }
 .eco-info .warn { color: #fdd663; } .eco-info .bad { color: #f28b82; } .eco-info .good { color: #81c995; }
-#modeBtn { min-width: 5.5em; font-weight: 600; }
+#modeBtn { min-width: 5.5em; }
+.eco-side button, .eco-side button span { text-transform: none !important; }
 .eco-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .eco-side { flex: 1 1 200px; max-width: 260px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .eco-side .label { font-size: 13px; color: #aaa; padding: 0 12px 6px; }
@@ -300,7 +301,7 @@ const SECTIONS = [
 ];
 const has = p => S.files.some(f => f.path === p);
 // resetCaches drops what the Easy sections read, to read the files again.
-function resetCaches() { S.itemsCache = null; S.sec = {}; }
+function resetCaches() { S.itemsCache = null; S.sec = {}; S.proKinds = null; }
 const anyDirty = () => Object.values(S.docs).some(d => d.dirty);
 
 // ---- XML documents, edited in place ----------------------------------------
@@ -359,12 +360,52 @@ function docTree(path) {
 	if (!d.dom) d.dom = parseDoc(d.text);
 	return d.dom;
 }
+// docText is the file's text with the edits made in Easy mode. Only the
+// entries edited are rewritten, in the file's own style (" />" or "/>"), so
+// the rest of the file stays as it was, byte for byte.
 function docText(path) {
 	const d = S.docs[path];
-	if (d.stale) { d.text = serializeDoc(d.dom); d.stale = false; }
+	if (d.stale) {
+		let t = d.edited && d.edited.size ? spliceEdits(d.text, d.edited) : null;
+		d.text = t != null ? t : serializeDoc(d.dom);
+		d.stale = false; d.edited = null;
+	}
 	return d.text;
 }
-function touched(path) { const d = S.docs[path]; d.dirty = true; d.stale = true; d.ver = (d.ver || 0) + 1; renderTop(); autosave(); }
+const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// entryRange is where the ord-th <tag name="name"> sits in text: [start, end].
+function entryRange(t, tag, name, ord) {
+	const re = new RegExp('<' + tag + '\\s+name="' + reEsc(name.replace(/&/g, '&amp;').replace(/"/g, '&quot;')) + '"', 'g');
+	let m, k = 0;
+	while ((m = re.exec(t))) {
+		if (k++ !== ord) continue;
+		const gt = t.indexOf('>', m.index);
+		if (gt < 0) return null;
+		if (t[gt - 1] === '/') return [m.index, gt + 1];
+		const close = t.indexOf('</' + tag + '>', gt);
+		return close < 0 ? null : [m.index, close + tag.length + 3];
+	}
+	return null;
+}
+function spliceEdits(t, edited) {
+	if (edited.has('\u0000whole')) return null;
+	const spaced = (t.match(/" \/>/g) || []).length > (t.match(/"\/>/g) || []).length;
+	for (const it of edited.values()) {
+		const r = entryRange(t, it.tag, it.name, it.ord);
+		if (!r) return null;
+		let x = outer(it.el);
+		if (spaced) x = x.replace(/"\/>/g, '" />');
+		t = t.slice(0, r[0]) + x + t.slice(r[1]);
+	}
+	return t;
+}
+function touched(path, it) {
+	const d = S.docs[path];
+	d.dirty = true; d.stale = true; d.ver = (d.ver || 0) + 1;
+	if (it && it.tag) (d.edited || (d.edited = new Map())).set(it.tag + '\u0000' + it.name + '\u0000' + it.ord, it);
+	else if (d.edited) d.edited.set('\u0000whole', null);
+	renderTop(); autosave();
+}
 // autosave saves edits a moment after the last one (there's no Save button).
 let saveTimer = null;
 function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveAll(true), 1500); }
@@ -407,6 +448,7 @@ function render() {
 	}
 	$('detail').hidden = true;
 	document.body.classList.remove('sheet-open');
+	S.proAt = null;
 	if (!S.files.length) { $('main').innerHTML = '<div class="eco-empty">Import your mission\'s economy files to start: the XML files from <b>db/</b> and the mission folder, or a ZIP of the whole mission folder. XML files over 100 MiB are skipped.</div>'; return; }
 	if (S.mode === 'pro') return renderPro();
 	if (S.section === 'events') return renderEvents();
@@ -499,7 +541,8 @@ async function loadItems() {
 			d.orig = new Map();
 			try { for (const el of kids(parseDoc(d.source).dom.documentElement, 'type')) d.orig.set(el.getAttribute('name'), outer(el)); } catch (e) { }
 		}
-		for (const el of kids(tree.dom.documentElement, 'type')) items.push({ el, file: p, name: el.getAttribute('name') || '' });
+		const seen = {};
+		for (const el of kids(tree.dom.documentElement, 'type')) { const name = el.getAttribute('name') || ''; seen[name] = (seen[name] || 0) + 1; items.push({ el, file: p, name, tag: 'type', ord: seen[name] - 1 }); }
 	}
 	const L = await limits();
 	const seen = { usage: new Set(L.usage), value: new Set(L.value), category: new Set(L.category) };
@@ -579,8 +622,9 @@ function selectItem(i) {
 	renderDetail();
 }
 // itemSummary is the item in five fixed lines (long ones are cut, full on hover).
-function itemSummary(it) {
-	const L = S.itemsCache.L, grp = (list, n) => L[list].find(x => x.name === n) || { name: n, members: [] };
+function itemSummary(it, L) {
+	L = L || S.itemsCache.L;
+	const grp = (list, n) => L[list].find(x => x.name === n) || { name: n, members: [] };
 	const where = names(it.el, 'usage').concat(userNames(it.el, 'usage').map(n => groupLabel(grp('usageUser', n), false)));
 	const tiers = names(it.el, 'value').map(v => v.replace(/^Tier(\d+)$/, '$1')).concat(userNames(it.el, 'value').map(n => groupLabel(grp('valueUser', n), true).replace(/^Tiers /, '')));
 	const rows = [['On the map', 'up to ' + num(it.el, 'nominal', 0)], ['Respawns below', String(num(it.el, 'min', 0))],
@@ -605,8 +649,8 @@ function origEl(it) {
 	if (!x) return null;
 	try { return new DOMParser().parseFromString(x, 'application/xml').documentElement; } catch (e) { return null; }
 }
-function renderDetail() {
-	const it = S.itemsCache.items[S.sel], el = it.el, L = S.itemsCache.L, o = origEl(it), det = $('detail');
+function renderDetail(it0, L0, after) {
+	const it = it0 || S.itemsCache.items[S.sel], el = it.el, L = L0 || S.itemsCache.L, o = origEl(it), det = $('detail');
 	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
 	const usage = names(el, 'usage'), value = names(el, 'value'), flags = kid(el, 'flags');
 	const usageU = userNames(el, 'usage'), valueU = userNames(el, 'value');
@@ -617,7 +661,7 @@ function renderDetail() {
 	det.innerHTML =
 		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
 		'<h2>' + esc(it.name) + '</h2><span class="sub">' + esc(catLabel(itemCat(it))) + ' · ' + esc(it.file) + '</span></div><span id="detBadge">' + itemBadge(it) + '</span></div>' +
-		'<dl class="summary" id="detSummary">' + itemSummary(it) + '</dl><p class="warnline" id="detWarn">' + esc(itemWarn(it)) + '</p>' +
+		'<dl class="summary" id="detSummary">' + itemSummary(it, L) + '</dl><p class="warnline" id="detWarn">' + esc(itemWarn(it)) + '</p>' +
 		'<div class="fields">' + ITEM_FIELDS.map(([tag, label, scale, note]) =>
 			'<label>' + esc(label) + '<input type="number" data-f="' + tag + '" data-scale="' + scale + '" value="' + (Math.round(num(el, tag, tag.startsWith('quant') ? -1 : 0) / scale * 100) / 100) + '">' +
 			'<small data-was="' + tag + '">' + esc(was(tag, scale) || note) + '</small></label>').join('') +
@@ -640,7 +684,7 @@ function renderDetail() {
 			setKidText(el, t.dataset.f, Math.round(v * +t.dataset.scale));
 			const w = det.querySelector('[data-was="' + t.dataset.f + '"]');
 			if (w) w.textContent = was(t.dataset.f, +t.dataset.scale) || ITEM_FIELDS.find(f => f[0] === t.dataset.f)[3];
-			itemChanged(it);
+			itemChanged(it, L, after);
 		}
 	};
 	det.onchange = e => {
@@ -648,12 +692,12 @@ function renderDetail() {
 		if (t.dataset.cat) {
 			const c = kid(el, 'category');
 			if (!t.value) { if (c) removeKid(c); } else if (c) c.setAttribute('name', t.value); else addKid(el, 'category', { name: t.value });
-			itemChanged(it);
+			itemChanged(it, L, after);
 		}
 		if (t.dataset.flag) {
 			const f = kid(el, 'flags') || addKid(el, 'flags', Object.fromEntries(FLAGS.map(([k]) => [k, '0'])));
 			f.setAttribute(t.dataset.flag, t.checked ? '1' : '0');
-			itemChanged(it);
+			itemChanged(it, L, after);
 		}
 	};
 	det.onclick = e => {
@@ -663,7 +707,7 @@ function renderDetail() {
 			const ex = kids(el, tag).find(c => c.getAttribute(attr) === val);
 			if (ex) removeKid(ex); else addKid(el, tag, { [attr]: val });
 			const on = !ex; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-			itemChanged(it);
+			itemChanged(it, L, after);
 		};
 		if (b.dataset.usage) toggle('usage', b.dataset.usage);
 		if (b.dataset.value) toggle('value', b.dataset.value);
@@ -673,16 +717,16 @@ function renderDetail() {
 		if (b.id === 'revertItem' && o) {
 			const fresh = el.ownerDocument.importNode(o, true);
 			el.replaceWith(fresh); it.el = fresh;
-			itemChanged(it); renderDetail();
+			itemChanged(it, L, after); renderDetail(it, L, after);
 		}
 	};
 }
 // itemChanged patches the row, badge, summary and warning in place.
-function itemChanged(it) {
-	touched(it.file);
-	patchRow(S.sel);
+function itemChanged(it, L, after) {
+	touched(it.file, it);
+	if (after) after(); else patchRow(S.sel);
 	$('detBadge').innerHTML = itemBadge(it);
-	$('detSummary').innerHTML = itemSummary(it);
+	$('detSummary').innerHTML = itemSummary(it, L);
 	$('detWarn').textContent = itemWarn(it);
 	const r = $('revertItem'); if (r) r.disabled = !itemEdited(it);
 }
@@ -717,7 +761,8 @@ async function loadEntries(files, tag) {
 			d.orig = new Map();
 			try { for (const el of kids(parseDoc(d.source).dom.documentElement, tag)) d.orig.set(el.getAttribute('name'), outer(el)); } catch (e) { }
 		}
-		for (const el of kids(tree.dom.documentElement, tag)) out.push({ el, file: p, name: el.getAttribute('name') || '' });
+		const seen = {};
+		for (const el of kids(tree.dom.documentElement, tag)) { const name = el.getAttribute('name') || ''; seen[name] = (seen[name] || 0) + 1; out.push({ el, file: p, name, tag, ord: seen[name] - 1 }); }
 	}
 	return out;
 }
@@ -732,7 +777,7 @@ function revertEntry(it) {
 	if (!o) return;
 	const fresh = it.el.ownerDocument.importNode(o, true);
 	it.el.replaceWith(fresh); it.el = fresh;
-	touched(it.file);
+	touched(it.file, it);
 }
 const emptyBox = html => '<div class="eco-empty">' + html + '</div>';
 const searchBox = (id, label, ph, q) => '<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#aaa">' + esc(label) + '</span>' +
@@ -816,8 +861,8 @@ function evSummary(el) {
 		['Lasts', mins(num(el, 'lifetime', 0))], ['Spawns', EV_POSITION[pos] || pos || '—'], ['Objects', ch.length ? ch.join(', ') : 'None']]
 		.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd title="' + esc(v) + '">' + esc(v) + '</dd>').join('');
 }
-function evDetail() {
-	const it = S.sec.events.list[S.ev.sel], el = it.el, o = entryOrig(it);
+function evDetail(it0, after) {
+	const it = it0 || S.sec.events.list[S.ev.sel], el = it.el, o = entryOrig(it);
 	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
 	const sel = (tag, map) => { const cur = (kid(el, tag) || { textContent: '' }).textContent.trim(); const opts = Object.keys(map); if (cur && !opts.includes(cur)) opts.push(cur);
 		return '<select data-sel="' + tag + '" style="margin:0">' + opts.map(k => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(map[k] || k) + '</option>').join('') + '</select>'; };
@@ -837,7 +882,7 @@ function evDetail() {
 		'<button type="button" data-addc="1" style="align-self:flex-start">Add object</button></fieldset>' +
 		'<fieldset><legend>Options</legend>' + EV_FLAGS.map(([k, label]) => '<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
 		sheetActs('evRevert', entryEdited(it), 'Revert event'));
-	const changed = () => { touched(it.file); evPatch(S.ev.sel); $('evSum').innerHTML = evSummary(el); $('evRevert').disabled = !entryEdited(it); };
+	const changed = () => { touched(it.file, it); if (after) after(); else evPatch(S.ev.sel); $('evSum').innerHTML = evSummary(el); $('evRevert').disabled = !entryEdited(it); };
 	det.oninput = e => {
 		const t = e.target;
 		if (t.dataset.f) {
@@ -857,9 +902,9 @@ function evDetail() {
 	det.onclick = e => {
 		const b = e.target.closest('button'); if (!b) return;
 		if (b.dataset.close) return closeSheet();
-		if (b.dataset.rmc) { removeKid(ch[+b.dataset.rmc]); changed(); return evDetail(); }
-		if (b.dataset.addc) { const box = kid(el, 'children') || addKid(el, 'children'); addKid(box, 'child', { lootmax: '0', lootmin: '0', max: '1', min: '1', type: '' }); changed(); return evDetail(); }
-		if (b.id === 'evRevert') { revertEntry(it); evPatch(S.ev.sel); return evDetail(); }
+		if (b.dataset.rmc) { removeKid(ch[+b.dataset.rmc]); changed(); return evDetail(it, after); }
+		if (b.dataset.addc) { const box = kid(el, 'children') || addKid(el, 'children'); addKid(box, 'child', { lootmax: '0', lootmin: '0', max: '1', min: '1', type: '' }); changed(); return evDetail(it, after); }
+		if (b.id === 'evRevert') { revertEntry(it); if (after) after(); else evPatch(S.ev.sel); return evDetail(it, after); }
 	};
 }
 
@@ -904,8 +949,8 @@ function sgRows() {
 }
 function sgPatch(i) { const tr = document.querySelector('#sgRows tr[data-i="' + i + '"]'); if (tr) tr.outerHTML = sgRowHTML(i); }
 const pct = v => Math.round(parseFloat(v == null || v === '' ? 1 : v) * 100);
-function sgDetail() {
-	const it = S.sec.spawn.list[S.sg.sel], el = it.el, groups = sgGroups(el), dmg = kid(el, 'damage');
+function sgDetail(it0, after) {
+	const it = it0 || S.sec.spawn.list[S.sg.sel], el = it.el, groups = sgGroups(el), dmg = kid(el, 'damage');
 	let na = 0, nc = 0;
 	const det = openSheet(
 		'<div style="display:flex;flex-direction:column;gap:4px"><h2>' + esc(it.name) + '</h2><span class="sub">What it spawns with · ' + esc(it.file) + '</span></div>' +
@@ -926,7 +971,7 @@ function sgDetail() {
 		'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-addg="attachments">Add attachment group</button><button type="button" data-addg="cargo">Add cargo group</button></div>' +
 		'<p class="sub" style="margin:0">One item is picked from each group that spawns, by its chance.</p>' +
 		sheetActs('sgRevert', entryEdited(it), 'Revert item'));
-	const changed = () => { touched(it.file); sgPatch(S.sg.sel); $('sgRevert').disabled = !entryEdited(it); };
+	const changed = () => { touched(it.file, it); if (after) after(); else sgPatch(S.sg.sel); $('sgRevert').disabled = !entryEdited(it); };
 	const frac = v => (Math.max(0, Math.min(100, v)) / 100).toFixed(2);
 	det.oninput = e => {
 		const t = e.target, v = parseFloat(t.value);
@@ -950,11 +995,11 @@ function sgDetail() {
 	det.onclick = e => {
 		const b = e.target.closest('button'); if (!b) return;
 		if (b.dataset.close) return closeSheet();
-		if (b.dataset.rmi) { const [gi, ii] = b.dataset.rmi.split(':').map(Number); removeKid(kids(groups[gi], 'item')[ii]); changed(); return sgDetail(); }
-		if (b.dataset.addi) { addKid(groups[+b.dataset.addi], 'item', { name: '', chance: '1.00' }); changed(); return sgDetail(); }
-		if (b.dataset.rmg) { removeKid(groups[+b.dataset.rmg]); changed(); return sgDetail(); }
-		if (b.dataset.addg) { addKid(el, b.dataset.addg, { chance: '1.00' }); changed(); return sgDetail(); }
-		if (b.id === 'sgRevert') { revertEntry(it); sgPatch(S.sg.sel); return sgDetail(); }
+		if (b.dataset.rmi) { const [gi, ii] = b.dataset.rmi.split(':').map(Number); removeKid(kids(groups[gi], 'item')[ii]); changed(); return sgDetail(it, after); }
+		if (b.dataset.addi) { addKid(groups[+b.dataset.addi], 'item', { name: '', chance: '1.00' }); changed(); return sgDetail(it, after); }
+		if (b.dataset.rmg) { removeKid(groups[+b.dataset.rmg]); changed(); return sgDetail(it, after); }
+		if (b.dataset.addg) { addKid(el, b.dataset.addg, { chance: '1.00' }); changed(); return sgDetail(it, after); }
+		if (b.id === 'sgRevert') { revertEntry(it); if (after) after(); else sgPatch(S.sg.sel); return sgDetail(it, after); }
 	};
 }
 
@@ -1020,7 +1065,7 @@ async function renderGlobals() {
 		const t = e.target; if (!t.dataset.gv) return;
 		const it = c.list[+t.dataset.gv], v = parseFloat(t.value); if (isNaN(v)) return;
 		it.el.setAttribute('value', it.el.getAttribute('type') === '0' ? String(Math.round(v)) : t.value.trim());
-		touched(it.file);
+		touched(it.file, it);
 		$('main').querySelector('[data-glw="' + t.dataset.gv + '"]').textContent = glWas(it);
 	};
 }
@@ -1080,7 +1125,7 @@ function maMain() {
 			'<td><button type="button" class="x" data-rmp="' + i + '" aria-label="Remove spot">×</button></td></tr>').join('') +
 		'</tbody></table></div>' +
 		'<div><button type="button" id="maRevert"' + (entryEdited(it) ? '' : ' disabled') + '>Revert event</button></div>';
-	const changed = () => { touched(it.file); $('maRevert').disabled = !entryEdited(it); };
+	const changed = () => { touched(it.file, it); $('maRevert').disabled = !entryEdited(it); };
 	$('maMap').onclick = e => {
 		const d = e.target.closest('.ma-dot');
 		if (d) { S.ma.pt = +d.dataset.pt; return maMain(); }
@@ -1144,6 +1189,10 @@ async function renderPro() {
 		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = ta.value; dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; resetCaches(); renderTop(); autosave(); clearTimeout(t); t = setTimeout(lines, 200); });
 		ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
 		ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
+		let ct = null;
+		const follow = () => { clearTimeout(ct); ct = setTimeout(() => proFollow(path), 150); };
+		for (const ev of ['click', 'keyup', 'focus']) ta.addEventListener(ev, follow);
+		proFollow(path);
 	} else if (S.proTab === 'diff') {
 		body.innerHTML = '<div class="diff">' + diffHTML(d.source, text) + '</div>';
 		$('proLeft').textContent = path + ' · server copy → your draft';
@@ -1152,6 +1201,102 @@ async function renderPro() {
 		renderProblems();
 		validatePro(false);
 	}
+}
+// ---- Pro: the Easy panel for the entry the cursor is in ------------------------
+// proKind is what a file holds, for the panel: items, events, spawn gear or
+// world settings (null: no panel).
+async function proKind(path) {
+	if (!S.proKinds) {
+		const k = {};
+		for (const p of await ceFilesOfType('types', ['db/types.xml'])) k[p] = 'items';
+		for (const p of await ceFilesOfType('events', ['db/events.xml'])) k[p] = 'events';
+		for (const p of await ceFilesOfType('spawnabletypes', ['cfgspawnabletypes.xml'])) k[p] = 'spawn';
+		if (has('db/globals.xml')) k['db/globals.xml'] = 'globals';
+		S.proKinds = k;
+	}
+	return S.proKinds[path] || null;
+}
+const PRO_TAG = { items: 'type', events: 'event', spawn: 'type', globals: 'var' };
+// proEntryAt is the entry around offset pos: { name, ord } or null.
+function proEntryAt(t, tag, pos) {
+	const re = new RegExp('<' + tag + '\\s+name="([^"]*)"', 'g'), count = {};
+	let m, hit = null;
+	while ((m = re.exec(t)) && m.index <= pos) {
+		const name = m[1];
+		count[name] = (count[name] || 0) + 1;
+		hit = { name, ord: count[name] - 1, start: m.index };
+	}
+	if (!hit) return null;
+	const r = entryRange(t, tag, hit.name, hit.ord);
+	return r && pos <= r[1] ? { name: hit.name.replace(/&quot;/g, '"').replace(/&amp;/g, '&'), ord: hit.ord } : null;
+}
+async function proFollow(path) {
+	const ta = $('code');
+	if (S.mode !== 'pro' || S.proFile !== path || !ta) return;
+	// Only for the files ReCON knows the values of, and not on a phone (the
+	// panel would cover the editor there).
+	const kind = await proKind(path);
+	if (!kind || S.proFile !== path || window.matchMedia('(max-width: 900px)').matches) { closeSheet(); S.proAt = null; return; }
+	const tag = PRO_TAG[kind], at = proEntryAt(ta.value, tag, ta.selectionStart);
+	if (!at) {
+		if (S.proAt !== 'hint') {
+			const what = { items: 'an item', events: 'an event', spawn: 'an item', globals: 'a setting' }[kind];
+			openSheet('<p class="sub" style="margin:0">Put the cursor inside ' + what + ' to edit its values here.</p>');
+			$('detail').onclick = $('detail').oninput = $('detail').onchange = null;
+			S.proAt = 'hint';
+		}
+		return;
+	}
+	const key = path + '\u0000' + at.name + '\u0000' + at.ord;
+	if (S.proAt === key && !$('detail').hidden) return;
+	syncProText();
+	const d = S.docs[path];
+	let tree;
+	try { tree = docTree(path); } catch (e) { closeSheet(); return; }
+	const el = kids(tree.dom.documentElement, tag).filter(x => (x.getAttribute('name') || '') === at.name)[at.ord];
+	if (!el) { closeSheet(); return; }
+	if (!d.orig) {
+		d.orig = new Map();
+		try { for (const x of kids(parseDoc(d.source).dom.documentElement, tag)) d.orig.set(x.getAttribute('name'), outer(x)); } catch (e) { }
+	}
+	const it = { el, file: path, name: at.name, tag, ord: at.ord };
+	S.proAt = key;
+	const after = () => proApply(path);
+	if (kind === 'items') renderDetail(it, await limits(), after);
+	else if (kind === 'events') evDetail(it, after);
+	else if (kind === 'spawn') sgDetail(it, after);
+	else glDetail(it, after);
+}
+// proApply writes an edit made in the panel into the text, keeping the
+// cursor and scroll where they were.
+function proApply(path) {
+	const ta = $('code');
+	if (!ta || S.proFile !== path) return;
+	const pos = ta.selectionStart, top = ta.scrollTop, text = docText(path);
+	if (ta.value === text) return;
+	ta.value = text;
+	ta.setSelectionRange(Math.min(pos, text.length), Math.min(pos, text.length));
+	ta.scrollTop = top;
+}
+// glDetail is one world setting, for the panel in Pro mode.
+function glDetail(it, after) {
+	const g = GLOBALS[it.name] || ['other', it.name, 'A setting ReCON doesn\'t describe yet.', ''];
+	const det = openSheet('<div style="display:flex;flex-direction:column;gap:4px"><h2 style="font-family:inherit">' + esc(g[1]) + '</h2><span class="sub cls">' + esc(it.name) + ' · ' + esc(it.file) + '</span></div>' +
+		'<p class="sub" style="margin:0">' + esc(g[2]) + '</p>' +
+		'<div class="fields"><label>Value' + (g[3] ? ' (' + esc(g[3]) + ')' : '') + '<input type="number" step="any" data-gv="1" value="' + esc(it.el.getAttribute('value') || '') + '"><small id="glWasOne">' + esc(glWas(it)) + '</small></label></div>' +
+		sheetActs('glRevert', entryEdited(it), 'Revert setting'));
+	det.oninput = e => {
+		const t = e.target, v = parseFloat(t.value); if (!t.dataset.gv || isNaN(v)) return;
+		it.el.setAttribute('value', it.el.getAttribute('type') === '0' ? String(Math.round(v)) : t.value.trim());
+		touched(it.file, it); after();
+		$('glWasOne').textContent = glWas(it); $('glRevert').disabled = !entryEdited(it);
+	};
+	det.onchange = null;
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		if (b.dataset.close) return closeSheet();
+		if (b.id === 'glRevert') { revertEntry(it); after(); glDetail(it, after); }
+	};
 }
 function lineOffset(text, line) { let i = 0; for (let n = 1; n < line && i >= 0; n++) i = text.indexOf('\n', i) + 1; return Math.max(0, i); }
 function goLine(line) {
