@@ -445,7 +445,7 @@ function renderDetail() {
 		'</div>' +
 		'<fieldset><legend>Where it spawns</legend><div class="chips grid4">' + L.usage.map(u =>
 			'<button type="button" class="chip' + (usage.includes(u) ? ' on' : '') + '" aria-pressed="' + usage.includes(u) + '" data-usage="' + esc(u) + '" title="' + esc(u) + '">' + esc(u) + '</button>').join('') + '</div>' +
-		'<span class="sublabel">Loot tiers</span><div class="chips grid4">' + L.value.map(v =>
+		'<span class="sublabel">Loot Tiers</span><div class="chips grid4">' + L.value.map(v =>
 			'<button type="button" class="chip' + (value.includes(v) ? ' on' : '') + '" aria-pressed="' + value.includes(v) + '" data-value="' + esc(v) + '">' + esc(v.replace(/^Tier(\d+)$/, 'Tier $1')) + '</button>').join('') + '</div></fieldset>' +
 		'<fieldset><legend>What counts toward the map amount</legend>' + FLAGS.map(([k, label]) =>
 			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
