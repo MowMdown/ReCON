@@ -164,6 +164,7 @@
 		<button type="button" id="importBtn">Import</button>
 		<input id="importFiles" type="file" accept=".xml,.zip,application/xml,application/zip" multiple hidden>
 		<button type="button" id="downloadBtn" title="A ZIP of the changed files to copy into the server's mission folder">Export</button>
+		<button type="button" id="unloadBtn" title="Remove the imported files from ReCON">Unload</button>
 		<button type="button" id="helpBtn" aria-haspopup="dialog">Help</button>
 	</div>
 </div>
@@ -191,7 +192,7 @@
 		<div role="tabpanel" id="hpan-start" aria-labelledby="htab-start">
 			<p>DayZ's Central Economy (CE) keeps the world stocked: it counts every item and spawns more when there are too few. These files tell it what, how many and where.</p>
 			<ol>
-				<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder.</li>
+				<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder. A whole mission replaces the files loaded before; single files replace just those. <b>Unload</b> removes them all.</li>
 				<li><b>Edit</b> in Easy (forms) or Pro (the raw XML). Both change the same files.</li>
 				<li>Your edits are saved in ReCON as you go. Nothing on the server changes.</li>
 				<li><b>Export</b> gives you a ZIP of the changed files, in their mission folders.</li>
@@ -427,6 +428,7 @@ function renderTop() {
 	$('modeBtn').title = S.mode === 'pro' ? 'Pro mode: raw XML. Click for Easy mode' : 'Easy mode. Click for Pro mode (raw XML)';
 	const n = changedCount(), dirty = anyDirty();
 	$('downloadBtn').disabled = !n;
+	$('unloadBtn').disabled = !S.files.length;
 	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · saving…' : '') +
 		' · edits are saved in ReCON as you go; Export to get the files' : 'No mission files yet. <b>Import</b> or drop your mission\'s XML files, a ZIP or the mission folder here.';
 	if (S.downloaded) line += '<br><span class="warn">Copy the exported files into the mission folder, then restart the server</span> · DayZ reads them only when it starts';
@@ -637,10 +639,7 @@ async function loadItems() {
 		const d = await getDoc(p);
 		let tree;
 		try { tree = docTree(p); } catch (e) { msg(p + ' isn\'t valid XML: ' + e.message + '. Fix it in Pro mode.', 'bad'); continue; }
-		if (!d.orig) {
-			d.orig = new Map();
-			try { for (const el of kids(parseDoc(d.source).dom.documentElement, 'type')) d.orig.set(el.getAttribute('name'), outer(el)); } catch (e) { }
-		}
+		origOf(d, 'type');
 		const seen = {};
 		for (const el of kids(tree.dom.documentElement, 'type')) { const name = el.getAttribute('name') || ''; seen[name] = (seen[name] || 0) + 1; items.push({ el, file: p, name, tag: 'type', ord: seen[name] - 1 }); }
 	}
@@ -658,7 +657,7 @@ async function loadItems() {
 	return S.itemsCache;
 }
 const itemCat = it => { const c = kid(it.el, 'category'); return c ? c.getAttribute('name') || '' : ''; };
-const itemEdited = it => { const o = S.docs[it.file].orig; return !o || o.get(it.name) !== outer(it.el); };
+const itemEdited = it => { const x = origText(it); return x == null || x !== outer(it.el); };
 function itemBadge(it) {
 	if (num(it.el, 'min', 0) > num(it.el, 'nominal', 0)) return '<span class="badge chk">Check</span>';
 	return itemEdited(it) ? '<span class="badge ed">Edited</span>' : '';
@@ -771,7 +770,7 @@ const ITEM_FIELDS = [
 	['quantmax', 'Quantity max (%)', 1, 'quantmax · -1 default'],
 ];
 function origEl(it) {
-	const o = S.docs[it.file].orig, x = o && o.get(it.name);
+	const x = origText(it);
 	if (!x) return null;
 	try { return new DOMParser().parseFromString(x, 'application/xml').documentElement; } catch (e) { return null; }
 }
@@ -872,6 +871,22 @@ async function ceFilesOfType(type, defaults) {
 	}
 	return out;
 }
+// origOf records a file's <tag> entries as last imported or exported, by
+// name and place among same-named ones (a file can name one twice), to tell
+// what changed. Each tag is kept apart.
+function origOf(d, tag) {
+	const m = d.orig || (d.orig = {});
+	if (m[tag]) return m[tag];
+	const o = m[tag] = new Map(), seen = {};
+	try {
+		for (const el of kids(parseDoc(d.source).dom.documentElement, tag)) {
+			const n = el.getAttribute('name') || ''; seen[n] = (seen[n] || 0) + 1;
+			o.set(n + '\u0000' + (seen[n] - 1), outer(el));
+		}
+	} catch (e) { }
+	return o;
+}
+const origText = it => { const d = S.docs[it.file]; return d ? origOf(d, it.tag).get(it.name + '\u0000' + it.ord) : null; };
 // loadEntries is every <tag name="..."> under the files' roots, with each
 // file's entries as last imported or exported (to tell what changed).
 async function loadEntries(files, tag) {
@@ -880,18 +895,15 @@ async function loadEntries(files, tag) {
 		const d = await getDoc(p);
 		let tree;
 		try { tree = docTree(p); } catch (e) { msg(p + ' isn\'t valid XML: ' + e.message + '. Fix it in Pro mode.', 'bad'); continue; }
-		if (!d.orig) {
-			d.orig = new Map();
-			try { for (const el of kids(parseDoc(d.source).dom.documentElement, tag)) d.orig.set(el.getAttribute('name'), outer(el)); } catch (e) { }
-		}
+		origOf(d, tag);
 		const seen = {};
 		for (const el of kids(tree.dom.documentElement, tag)) { const name = el.getAttribute('name') || ''; seen[name] = (seen[name] || 0) + 1; out.push({ el, file: p, name, tag, ord: seen[name] - 1 }); }
 	}
 	return out;
 }
-const entryEdited = it => { const o = S.docs[it.file].orig; return !o || o.get(it.name) !== outer(it.el); };
+const entryEdited = it => { const x = origText(it); return x == null || x !== outer(it.el); };
 function entryOrig(it) {
-	const o = S.docs[it.file].orig, x = o && o.get(it.name);
+	const x = origText(it);
 	if (!x) return null;
 	try { return new DOMParser().parseFromString(x, 'application/xml').documentElement; } catch (e) { return null; }
 }
@@ -1436,6 +1448,11 @@ async function saveAll(quiet, why) {
 async function importFiles(items) {
 	items = items.filter(it => /\.(xml|zip)$/i.test(it.file.name));
 	if (!items.length) { msg('Nothing to import: drop XML files, a ZIP or the mission folder.', 'warn'); return; }
+	// A whole mission replaces every file loaded, so ask before dropping
+	// changes that weren't exported.
+	const mission = items.some(it => /\.zip$/i.test(it.file.name) || /(^|[\/])cfgeconomycore\.xml$/i.test(it.path || it.file.name));
+	const n = changedCount();
+	if (mission && n && !confirm('This mission replaces the files loaded now, and ' + n + (n === 1 ? ' file has' : ' files have') + ' changes not exported yet. Import anyway?')) return;
 	if (!(await saveAll(false, 'Import stopped'))) return;
 	const body = new FormData();
 	for (const it of items) { body.append('files', it.file, it.file.name); body.append('paths', it.path || it.file.name); }
@@ -1451,6 +1468,20 @@ async function importFiles(items) {
 	} catch (err) { msg(err.message, 'bad'); }
 }
 $('importBtn').onclick = () => $('importFiles').click();
+// Unload removes every imported file from ReCON (changes not exported go too).
+$('unloadBtn').onclick = () => {
+	const btn = $('unloadBtn'), n = changedCount();
+	if (n) msg(n + (n === 1 ? ' file has' : ' files have') + ' changes not exported yet. Export first to keep them.', 'warn');
+	inlineConfirm(btn, n ? 'Unload, drop changes' : 'Unload all', async () => {
+		clearTimeout(saveTimer);
+		try {
+			await api('POST', '/api/economy/clear', {});
+			S.docs = {}; resetCaches(); S.sel = null; S.downloaded = false; closeSheet();
+			await loadStatus(); render();
+			msg('Unloaded. Import a mission to start again.', 'good');
+		} catch (e) { msg(e.message, 'bad'); }
+	});
+};
 $('importFiles').addEventListener('change', async e => {
 	const items = Array.from(e.target.files).map(file => ({ file }));
 	e.target.value = '';

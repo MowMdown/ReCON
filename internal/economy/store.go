@@ -67,25 +67,62 @@ func (s *Store) GetFile(path string) (string, string, error) {
 	return source, working, err
 }
 
-// ImportSource records an imported baseline. Existing uncommitted editor work
-// is retained instead of being silently replaced by a re-import.
-func (s *Store) ImportSource(path, content string) error {
-	if path == "" {
-		return errors.New("mission file path is required")
+// Imported is one mission file read from an import.
+type Imported struct{ Path, Content string }
+
+// Replace stores imported files as they are, edits to them dropped, so they
+// don't show as edited. With all, the workspace becomes exactly these files
+// (a whole mission): the old files and their history go. It's one
+// transaction, so a failed import leaves the workspace as it was.
+func (s *Store) Replace(files []Imported, all bool) error {
+	for _, f := range files {
+		if f.Path == "" {
+			return errors.New("mission file path is required")
+		}
+		if _, err := ParseXML(f.Content); err != nil {
+			return fmt.Errorf("invalid XML in %s: %w", f.Path, err)
+		}
 	}
-	if _, err := ParseXML(content); err != nil {
-		return fmt.Errorf("invalid XML in %s: %w", path, err)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
 	}
-	hash := contentHash(content)
-	_, err := s.db.Exec(
-		"INSERT INTO economy_files(path, source_content, working_content, source_hash, working_hash) VALUES(?, ?, ?, ?, ?) "+
-			"ON CONFLICT(path) DO UPDATE SET "+
-			"source_content=excluded.source_content, "+
-			"working_content=CASE WHEN economy_files.working_hash=economy_files.source_hash THEN excluded.working_content ELSE economy_files.working_content END, "+
-			"source_hash=excluded.source_hash, "+
-			"working_hash=CASE WHEN economy_files.working_hash=economy_files.source_hash THEN excluded.working_hash ELSE economy_files.working_hash END, "+
-			"updated_at=CURRENT_TIMESTAMP",
-		path, content, content, hash, hash)
+	defer tx.Rollback()
+	if all {
+		if err := clearTx(tx); err != nil {
+			return err
+		}
+	}
+	for _, f := range files {
+		hash := contentHash(f.Content)
+		if _, err := tx.Exec("INSERT INTO economy_files(path, source_content, working_content, source_hash, working_hash) VALUES(?, ?, ?, ?, ?) "+
+			"ON CONFLICT(path) DO UPDATE SET source_content=excluded.source_content, working_content=excluded.working_content, "+
+			"source_hash=excluded.source_hash, working_hash=excluded.working_hash, updated_at=CURRENT_TIMESTAMP",
+			f.Path, f.Content, f.Content, hash, hash); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Clear unloads every file from the workspace, with its history.
+func (s *Store) Clear() error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := clearTx(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func clearTx(tx *sql.Tx) error {
+	if _, err := tx.Exec("DELETE FROM economy_files"); err != nil {
+		return err
+	}
+	_, err := tx.Exec("DELETE FROM economy_revisions")
 	return err
 }
 

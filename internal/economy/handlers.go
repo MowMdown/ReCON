@@ -48,6 +48,7 @@ func Start(h Host) error {
 	h.AddRoute("POST /api/economy/validate", validateHandler())
 	h.AddRoute("POST /api/economy/revert", revertHandler(store))
 	h.AddRoute("POST /api/economy/import", importHandler(store))
+	h.AddRoute("POST /api/economy/clear", clearHandler(store))
 	h.AddRoute("POST /api/economy/export", exportHandler(store))
 	if h.AddNavLink != nil {
 		h.AddNavLink("economy", "Economy", "/economy")
@@ -151,6 +152,17 @@ func revertHandler(s *Store) http.HandlerFunc {
 	}
 }
 
+// clearHandler answers POST /api/economy/clear: unload every file.
+func clearHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := s.Clear(); err != nil {
+			economyError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeEconomyJSON(w, http.StatusOK, map[string]any{"ok": true})
+	}
+}
+
 func validateHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -180,7 +192,7 @@ func importHandler(s *Store) http.HandlerFunc {
 			economyError(w, http.StatusBadRequest, errors.New("select XML files or one ZIP archive"))
 			return
 		}
-		imported := 0
+		var got []Imported
 		var skipped []string
 		extra := ceFiles(s, files)
 		// A dropped folder: the page sends each file's path in it (paths, in
@@ -206,12 +218,12 @@ func importHandler(s *Store) http.HandlerFunc {
 				return
 			}
 			if strings.EqualFold(path.Ext(header.Filename), ".zip") {
-				n, sk, err := importZip(s, data)
+				zf, sk, err := importZip(data)
 				if err != nil {
 					economyError(w, http.StatusBadRequest, err)
 					return
 				}
-				imported += n
+				got = append(got, zf...)
 				skipped = append(skipped, sk...)
 				continue
 			}
@@ -229,17 +241,25 @@ func importHandler(s *Store) http.HandlerFunc {
 				skipped = append(skipped, name+fmt.Sprintf(" (over %d MiB)", maxXMLBytes>>20))
 				continue
 			}
-			if err := s.ImportSource(name, string(data)); err != nil {
-				economyError(w, http.StatusBadRequest, err)
-				return
-			}
-			imported++
+			got = append(got, Imported{name, string(data)})
 		}
-		if imported == 0 && len(skipped) > 0 {
+		if len(got) == 0 && len(skipped) > 0 {
 			economyError(w, http.StatusBadRequest, fmt.Errorf("nothing imported; skipped %s", strings.Join(skipped, ", ")))
 			return
 		}
-		writeEconomyJSON(w, http.StatusOK, map[string]any{"ok": true, "imported": imported, "skipped": skipped})
+		// A whole mission (it has cfgeconomycore.xml) replaces the old files,
+		// so another mission's don't mix in; single files replace just those.
+		mission := false
+		for _, f := range got {
+			if strings.EqualFold(f.Path, "cfgeconomycore.xml") {
+				mission = true
+			}
+		}
+		if err := s.Replace(got, mission); err != nil {
+			economyError(w, http.StatusBadRequest, err)
+			return
+		}
+		writeEconomyJSON(w, http.StatusOK, map[string]any{"ok": true, "imported": len(got), "skipped": skipped})
 	}
 }
 
@@ -333,13 +353,13 @@ func missionRoot(entries []*zip.File) string {
 // importZip imports the XML files in a ZIP of a mission folder. Files over
 // the size limit (Deer Isle's mapgroupcluster*.xml are 3-5 MiB) are skipped
 // and named, not fatal, so a whole mission ZIP still imports.
-func importZip(s *Store, data []byte) (int, []string, error) {
+func importZip(data []byte) ([]Imported, []string, error) {
 	reader, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return 0, nil, fmt.Errorf("invalid ZIP: %w", err)
+		return nil, nil, fmt.Errorf("invalid ZIP: %w", err)
 	}
 	root := missionRoot(reader.File)
-	imported := 0
+	var imported []Imported
 	var skipped []string
 	for _, entry := range reader.File {
 		if entry.FileInfo().IsDir() || !strings.EqualFold(path.Ext(entry.Name), ".xml") {
@@ -373,13 +393,10 @@ func importZip(s *Store, data []byte) (int, []string, error) {
 			skipped = append(skipped, name+fmt.Sprintf(" (over %d MiB)", maxXMLBytes>>20))
 			continue
 		}
-		if err := s.ImportSource(name, string(content)); err != nil {
-			return imported, skipped, err
-		}
-		imported++
+		imported = append(imported, Imported{name, string(content)})
 	}
-	if imported == 0 && len(skipped) == 0 {
-		return 0, nil, errors.New("ZIP contains no XML files")
+	if len(imported) == 0 && len(skipped) == 0 {
+		return nil, nil, errors.New("ZIP contains no XML files")
 	}
 	return imported, skipped, nil
 }
