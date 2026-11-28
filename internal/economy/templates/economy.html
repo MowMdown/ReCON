@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DayZ Economy</title>
 {{template "icons" .}}
-<link rel="stylesheet" href="assets/leaflet/leaflet.css">
-<script src="assets/leaflet/leaflet.js"></script>
 {{template "style" .}}
 <style>
 .eco-info { display: flex; flex-direction: column; gap: 2px; margin-bottom: 16px; font-size: 13px; color: #aaa; }
@@ -15,7 +13,13 @@
 #modeBtn { min-width: 5.5em; }
 .eco-side button, .eco-side button span { text-transform: none !important; }
 .eco-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-.eco-side { flex: 1 1 200px; max-width: 260px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eco-side { flex: 1 1 200px; max-width: 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+	position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.eco-side .tkids { display: flex; flex-direction: column; gap: 2px; padding-left: 14px; margin-bottom: 4px; }
+.eco-side .tkids button { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+.eco-side .tnode .tw { width: 12px; flex: none; color: #888; font-size: 11px; }
+.eco-side .tnode span:nth-child(2) { flex: 1; text-align: left; }
+.eco-side .none { font-size: 12px; color: #777; padding: 2px 10px 6px; }
 .eco-side .label { font-size: 13px; color: #aaa; padding: 0 12px 6px; }
 .eco-side button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; margin: 0; min-height: 40px; padding: 8px 12px;
 	text-align: left; background: transparent; color: #ccc; border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14px; }
@@ -25,8 +29,10 @@
 .eco-side button .ed { color: #8ab4f8; font-size: 12px; font-weight: 400; }
 .eco-side .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: normal; }
 .eco-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.eco-detail { flex: 1 1 340px; max-width: 420px; min-width: 0; box-sizing: border-box; background: var(--color-surface, #222); border-radius: 8px; padding: 20px;
-	display: flex; flex-direction: column; gap: 16px; }
+.eco-detail { box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.entry-dlg { width: min(760px, 96vw); max-height: 90vh; box-sizing: border-box; padding: 0; overflow-y: auto; border: 1px solid #555; border-radius: 8px;
+	background: var(--color-surface, #222); color: var(--color-text, #eee); }
+.entry-dlg::backdrop { background: #0009; }
 .eco-empty { padding: 24px; border: 1px dashed #555; border-radius: 8px; color: #aaa; line-height: 1.5; }
 .eco-main input[type=search], .eco-detail input[type=number] { margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -64,15 +70,14 @@
 .eco-detail .check input { width: 18px; height: 18px; margin: 0; accent-color: #8ab4f8; }
 .eco-detail .acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .eco-detail .acts button { margin: 0; }
-.eco-detail .closeBtn { display: none; }
-/* Narrow screens (phones): the item opens over the list as a full-screen
-   sheet, Revert item and Close pinned to the bottom. */
-@media (max-width: 900px) {
-	.eco-detail { position: fixed; inset: 0; z-index: 1000; max-width: none; border-radius: 0; overflow-y: auto; padding-bottom: 0; }
-	.eco-detail .acts { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px; background: var(--color-surface, #222); border-top: 1px solid #333; }
-	.eco-detail .closeBtn { display: inline-block; }
-	body.sheet-open { overflow: hidden; }
+.eco-detail .acts { position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 12px 20px; background: var(--color-surface, #222); border-top: 1px solid #333; }
+@media (max-width: 600px) {
+	.entry-dlg { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border: 0; border-radius: 0; }
 }
+.eco-detail .spots { display: flex; flex-direction: column; gap: 6px; }
+.eco-detail .spot { display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 32px; gap: 8px; align-items: center; font-size: 13px; }
+.eco-detail .spot input { margin: 0; padding: 6px 8px; text-align: right; }
+.eco-detail .spot.head { color: #aaa; }
 .eco-detail .sg-group { border: 1px solid #333; border-radius: 6px; padding: 12px; gap: 8px; }
 .eco-detail .sg-group legend { padding: 0 6px; margin: 0; }
 .eco-detail .sg-items { display: flex; flex-direction: column; gap: 6px; }
@@ -95,29 +100,6 @@
 .gl-in span { font-size: 13px; color: #aaa; min-width: 28px; }
 .gl-was { grid-column: 2; color: #8ab4f8 !important; font-size: 12px !important; }
 .gl-was:empty { display: none; }
-.ma-wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-.ma-list { flex: 1 1 200px; max-width: 260px; display: flex; flex-direction: column; gap: 2px; max-height: 70vh; overflow-y: auto; }
-.ma-list .label { font-size: 13px; color: #aaa; padding: 0 12px 6px; }
-.ma-list button { display: flex; justify-content: space-between; gap: 8px; margin: 0; min-height: 40px; padding: 8px 12px; text-align: left; border: 0; border-radius: 6px;
-	background: transparent; color: #ccc; cursor: pointer; font: inherit; font-size: 14px; }
-.ma-list button:hover { background: #1b1b1b; } .ma-list button.on { background: var(--color-surface, #222); color: var(--color-text, #eee); font-weight: 600; }
-.ma-list small { color: #aaa; font-weight: 400; white-space: nowrap; }
-.ma-main { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.ma-map { position: relative; width: 100%; height: 70vh; min-height: 360px; border: 1px solid #333; border-radius: 6px; overflow: hidden; background: #1f2a1f; }
-.ma-map.full { position: fixed; inset: 0; z-index: 1500; height: auto; border: 0; border-radius: 0; }
-.ma-map.boxing, .ma-map.boxing .leaflet-interactive { cursor: crosshair; }
-.ma-map .leaflet-container, .ma-map.leaflet-container { background: #1f2a1f; font: inherit; }
-.ma-map .zoombox a { display: flex; align-items: center; justify-content: center; color: #333; }
-.ma-map .zoombox a.on { background: #8ab4f8; color: #111; }
-.ma-map .zoomrect { position: absolute; z-index: 800; box-sizing: border-box; border: 1.5px dashed #8ab4f8; background: rgba(138, 180, 248, .15); pointer-events: none; }
-.ma-map a.ma-full { display: block; padding: 4px 10px; background: #fff; color: #111; border-radius: 4px; border: 2px solid rgba(0,0,0,.2); text-decoration: none; font-size: 13px; }
-.ma-mark { background: none; border: 0; }
-.ma-dot { display: block; width: 12px; height: 12px; margin: 3px; box-sizing: border-box; border-radius: 50%; border: 2px solid #111; background: #f2a65a; cursor: grab; }
-.ma-dot.on { width: 18px; height: 18px; margin: 0; border-color: #fff; }
-.ma-pop { display: flex; flex-direction: column; gap: 6px; min-width: 170px; font-size: 13px; }
-.ma-pop label { display: flex; flex-direction: column; gap: 4px; }
-.ma-pop input { margin: 0; padding: 6px 8px; }
-.ma-pop button { margin: 0; align-self: flex-start; }
 .pro { border: 1px solid #333; border-radius: 6px; background: #161616; display: flex; flex-direction: column; min-width: 0; }
 .pro-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 12px; border-bottom: 1px solid #333; }
 .tabs { display: flex; }
@@ -191,8 +173,8 @@
 <div class="eco-layout">
 	<aside class="eco-side" id="side"></aside>
 	<main class="eco-main" id="main"></main>
-	<section class="eco-detail" id="detail" aria-label="Item details" hidden></section>
 </div>
+<dialog id="entryDlg" class="entry-dlg" aria-label="Details"><div class="eco-detail" id="detail"></div></dialog>
 <dialog id="helpDlg" aria-labelledby="helpTitle">
 	<div class="hd"><h2 id="helpTitle">How the economy works</h2><button type="button" id="helpClose">Close</button></div>
 	<div class="tabs htabs" role="tablist" aria-label="Help topics">
@@ -273,7 +255,7 @@
 			<p>Where on the map each event can spawn, from <code>cfgeventspawns.xml</code>.</p>
 			<dl>
 				<dt>Spots <code>pos</code></dt><dd>Each spot is a place on the map: meters east and north, and which way it faces.</dd>
-				<dt>Editing</dt><dd>Click the map to add a spot, drag a spot to move it, and click one to change its facing or remove it. Zoom with the wheel, + and −, or [+] to drag a box.</dd>
+				<dt>Editing</dt><dd>Click an event to list its spots: change east, north and facing, add a spot or remove one.</dd>
 			</dl>
 			<p>An event spawns only at its spots when it's set to fixed spots in Events.</p>
 		</div>
@@ -304,7 +286,8 @@ const S = {
 	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
 	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
 	sel: null, cat: 'all', q: '', shown: 200, problems: [], downloaded: false,
-	sec: {}, ev: { sel: null, kind: 'All', q: '' }, sg: { sel: null, q: '', shown: 200 }, gl: { tab: 'all' }, ma: { sel: null, pt: 0 },
+	sec: {}, ev: { sel: null, kind: 'All', q: '' }, sg: { sel: null, q: '', shown: 200 }, gl: { tab: 'all' }, ma: { sel: null, q: '' },
+	fileFilter: null, focus: null, jumpTo: null, closedDirs: new Set((store('closedDirs') || '').split('|').filter(Boolean)),
 };
 const SECTIONS = [
 	['items', 'Items', 'types.xml'], ['events', 'Events', 'events.xml'], ['spawn', 'Spawn gear', 'cfgspawnabletypes'],
@@ -312,7 +295,7 @@ const SECTIONS = [
 ];
 const has = p => S.files.some(f => f.path === p);
 // resetCaches drops what the Easy sections read, to read the files again.
-function resetCaches() { S.itemsCache = null; S.sec = {}; S.proKinds = null; }
+function resetCaches() { S.itemsCache = null; S.sec = {}; S.secFiles = null; }
 const anyDirty = () => Object.values(S.docs).some(d => d.dirty);
 
 // ---- XML documents, edited in place ----------------------------------------
@@ -451,20 +434,8 @@ function renderTop() {
 // ---- Layout: side list and main area ----------------------------------------
 function render() {
 	renderTop();
-	const side = $('side');
-	if (S.mode === 'easy') {
-		side.innerHTML = '<span class="label">Sections</span>' + SECTIONS.map(([k, label, file]) =>
-			'<button type="button" data-sec="' + k + '" class="' + (S.section === k ? 'on' : '') + '">' + esc(label) + ' <small>' + esc(file) + '</small></button>').join('');
-	} else {
-		side.innerHTML = '<span class="label">Mission files</span>' + (S.files.length ? S.files.map(f => {
-			const ed = f.hasChanges || (S.docs[f.path] && S.docs[f.path].dirty);
-			return '<button type="button" data-file="' + esc(f.path) + '" class="mono ' + (S.proFile === f.path ? 'on' : '') + '"><span>' + esc(f.path) + '</span>' +
-				(ed ? '<span class="ed">Edited</span>' : '') + '</button>';
-		}).join('') : '<span class="label">None yet</span>');
-	}
-	$('detail').hidden = true;
-	document.body.classList.remove('sheet-open');
-	S.proAt = null;
+	renderSide();
+	closeSheet();
 	if (!S.files.length) { $('main').innerHTML = '<div class="eco-empty">Import your mission\'s economy files to start: the XML files from <b>db/</b> and the mission folder, or a ZIP of the whole mission folder. XML files over 100 MiB are skipped.</div>'; return; }
 	if (S.mode === 'pro') return renderPro();
 	if (S.section === 'events') return renderEvents();
@@ -473,10 +444,46 @@ function render() {
 	if (S.section === 'areas') return renderAreas();
 	return renderItems();
 }
+// renderSide draws the tree on the left: in Easy the sections with their
+// files (a file shows only its entries), in Pro the mission's folders.
+function renderSide() {
+	const side = $('side'), edited = p => S.files.some(f => f.path === p && f.hasChanges) || (S.docs[p] && S.docs[p].dirty);
+	const file = (p, label, attrs, on) => '<button type="button" class="mono' + (on ? ' on' : '') + '" ' + attrs + ' title="' + esc(p) + '"><span>' + esc(label) + '</span>' +
+		(edited(p) ? '<span class="ed">Edited</span>' : '') + '</button>';
+	if (S.mode === 'easy') {
+		const sf = S.secFiles || {};
+		side.innerHTML = '<span class="label">Sections</span>' + SECTIONS.map(([k, label]) => {
+			const files = sf[k] || [], on = S.section === k;
+			return '<button type="button" class="tnode' + (on && !S.fileFilter ? ' on' : '') + '" data-sec="' + k + '"><span class="tw">▾</span><span>' + esc(label) + '</span></button>' +
+				'<div class="tkids">' + (files.length ? files.map(p => file(p, p, 'data-sec="' + k + '" data-ff="' + esc(p) + '"', on && S.fileFilter === p)).join('') :
+					'<span class="none">' + (S.secFiles ? 'Not imported' : '…') + '</span>') + '</div>';
+		}).join('');
+		if (!S.secFiles) sectionFiles().then(() => { if (S.mode === 'easy') renderSide(); });
+		return;
+	}
+	if (!S.files.length) { side.innerHTML = '<span class="label">Mission files</span><span class="none">None yet</span>'; return; }
+	const dirs = {};
+	for (const f of S.files) { const i = f.path.lastIndexOf('/'), d = i < 0 ? '' : f.path.slice(0, i); (dirs[d] = dirs[d] || []).push(f.path); }
+	const closed = S.closedDirs;
+	side.innerHTML = '<span class="label">Mission files</span>' + Object.keys(dirs).filter(Boolean).sort().map(d =>
+		'<button type="button" class="tnode" data-dir="' + esc(d) + '" aria-expanded="' + !closed.has(d) + '"><span class="tw">' + (closed.has(d) ? '▸' : '▾') + '</span><span>' + esc(d) + '/</span></button>' +
+		(closed.has(d) ? '' : '<div class="tkids">' + dirs[d].map(p => file(p, p.slice(d.length + 1), 'data-file="' + esc(p) + '"', S.proFile === p)).join('') + '</div>')).join('') +
+		(dirs[''] || []).map(p => file(p, p, 'data-file="' + esc(p) + '"', S.proFile === p)).join('');
+}
+async function sectionFiles() {
+	if (S.secFiles) return S.secFiles;
+	const sf = {
+		items: await typeFiles(), events: await ceFilesOfType('events', ['db/events.xml']), spawn: await ceFilesOfType('spawnabletypes', ['cfgspawnabletypes.xml']),
+		globals: ['db/globals.xml'].filter(has), areas: ['cfgeventspawns.xml'].filter(has),
+	};
+	S.secFiles = sf;
+	return sf;
+}
 $('side').addEventListener('click', e => {
 	const b = e.target.closest('button');
 	if (!b) return;
-	if (b.dataset.sec) { S.section = b.dataset.sec; store('section', S.section); render(); }
+	if (b.dataset.dir) { const d = b.dataset.dir; if (S.closedDirs.has(d)) S.closedDirs.delete(d); else S.closedDirs.add(d); store('closedDirs', [...S.closedDirs].join('|')); renderSide(); return; }
+	if (b.dataset.sec) { S.section = b.dataset.sec; S.fileFilter = b.dataset.ff || null; store('section', S.section); render(); }
 	if (b.dataset.file) { syncProText(); S.proFile = b.dataset.file; store('proFile', S.proFile); S.problems = []; render(); }
 });
 
@@ -494,6 +501,7 @@ async function setMode(m) {
 		resetCaches();
 	} else {
 		for (const p in S.docs) docText(p);
+		if (S.focus && has(S.focus.file)) { S.proFile = S.focus.file; store('proFile', S.proFile); S.proTab = 'editor'; S.jumpTo = S.focus; }
 	}
 	S.mode = m; store('mode', m); msg('');
 	render();
@@ -539,6 +547,25 @@ async function limits() {
 	return L;
 }
 const userNames = (el, tag) => kids(el, tag).map(c => c.getAttribute('user') || '').filter(Boolean);
+// expanded is an item's places or tiers, with the groups it names
+// (user="Tier12") opened into their members (Tier1, Tier2).
+function expanded(el, tag, groups) {
+	const out = names(el, tag);
+	for (const n of userNames(el, tag)) {
+		const g = groups.find(x => x.name === n);
+		for (const m of g ? g.members : []) if (!out.includes(m)) out.push(m);
+	}
+	return out;
+}
+// ungroup writes an item's groups out as single entries, so one of them
+// can be turned off on its own.
+function ungroup(el, tag, groups) {
+	for (const c of kids(el, tag).filter(x => x.getAttribute('user'))) {
+		const g = groups.find(x => x.name === c.getAttribute('user'));
+		removeKid(c);
+		for (const m of g ? g.members : []) if (!kids(el, tag).some(x => x.getAttribute('name') === m)) addKid(el, tag, { name: m });
+	}
+}
 // groupLabel says what a group covers: Tiers 1+2, Town + Village.
 function groupLabel(g, tiers) {
 	if (!g.members.length) return g.name;
@@ -611,7 +638,7 @@ async function renderItems() {
 function filteredItems() {
 	const { items } = S.itemsCache, q = S.q.trim().toLowerCase();
 	const out = [];
-	items.forEach((it, i) => { if ((S.cat === 'all' || itemCat(it) === S.cat) && (!q || it.name.toLowerCase().includes(q))) out.push(i); });
+	items.forEach((it, i) => { if ((!S.fileFilter || it.file === S.fileFilter) && (S.cat === 'all' || itemCat(it) === S.cat) && (!q || it.name.toLowerCase().includes(q))) out.push(i); });
 	return out;
 }
 function rowHTML(i) {
@@ -641,8 +668,7 @@ function selectItem(i) {
 function itemSummary(it, L) {
 	L = L || S.itemsCache.L;
 	const grp = (list, n) => L[list].find(x => x.name === n) || { name: n, members: [] };
-	const where = names(it.el, 'usage').concat(userNames(it.el, 'usage').map(n => groupLabel(grp('usageUser', n), false)));
-	const tiers = names(it.el, 'value').map(v => v.replace(/^Tier(\d+)$/, '$1')).concat(userNames(it.el, 'value').map(n => groupLabel(grp('valueUser', n), true).replace(/^Tiers /, '')));
+	const where = expanded(it.el, 'usage', L.usageUser), tiers = expanded(it.el, 'value', L.valueUser).map(v => v.replace(/^Tier(\d+)$/, '$1'));
 	const rows = [['On the map', 'up to ' + num(it.el, 'nominal', 0)], ['Respawns below', String(num(it.el, 'min', 0))],
 		['Despawns after', hours(num(it.el, 'lifetime', 0))], ['Spawns in', where.length ? where.join(', ') : 'Any area'],
 		['Tiers', tiers.length ? tiers.join(', ') : 'Any']];
@@ -668,13 +694,10 @@ function origEl(it) {
 function renderDetail(it0, L0, after) {
 	const it = it0 || S.itemsCache.items[S.sel], el = it.el, L = L0 || S.itemsCache.L, o = origEl(it), det = $('detail');
 	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
-	const usage = names(el, 'usage'), value = names(el, 'value'), flags = kid(el, 'flags');
-	const usageU = userNames(el, 'usage'), valueU = userNames(el, 'value');
+	const usage = expanded(el, 'usage', L.usageUser), value = expanded(el, 'value', L.valueUser), flags = kid(el, 'flags');
 	const chip = (on, data, val, label) => '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" ' + data + '="' + esc(val) + '" title="' + esc(label) + '">' + esc(label) + '</button>';
-	const groupRow = (title, list, cur, data, tiers) => list.length ? '<span class="sublabel">' + title + '</span><div class="chips grid4">' +
-		list.map(g => chip(cur.includes(g.name), data, g.name, groupLabel(g, tiers))).join('') + '</div>' : '';
-	det.hidden = false;
-	det.innerHTML =
+	focusOn(it);
+	openSheet(
 		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
 		'<h2>' + esc(it.name) + '</h2><span class="sub">' + esc(catLabel(itemCat(it))) + ' · ' + esc(it.file) + '</span></div><span id="detBadge">' + itemBadge(it) + '</span></div>' +
 		'<dl class="summary" id="detSummary">' + itemSummary(it, L) + '</dl><p class="warnline" id="detWarn">' + esc(itemWarn(it)) + '</p>' +
@@ -684,14 +707,12 @@ function renderDetail(it0, L0, after) {
 		'<label>Category<select data-cat="1" style="margin:0">' + ['', ...L.category].map(c => '<option value="' + esc(c) + '"' + (c === itemCat(it) ? ' selected' : '') + '>' + esc(c ? catLabel(c) : 'None') + '</option>').join('') + '</select><small>category</small></label>' +
 		'</div>' +
 		'<fieldset><legend>Where it spawns</legend><div class="chips grid4">' + L.usage.map(u => chip(usage.includes(u), 'data-usage', u, u)).join('') + '</div>' +
-		groupRow('Place groups', L.usageUser, usageU, 'data-usageuser', false) +
 		'<span class="sublabel">Loot Tiers</span><div class="chips grid4">' + L.value.map(v => chip(value.includes(v), 'data-value', v, v.replace(/^Tier(\d+)$/, 'Tier $1'))).join('') + '</div>' +
-		groupRow('Tier groups', L.valueUser, valueU, 'data-valueuser', true) + '</fieldset>' +
+		'</fieldset>' +
 		'<fieldset><legend>What counts toward the map amount</legend>' + FLAGS.map(([k, label]) =>
 			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
 		'<div class="acts"><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button>' +
-		'<button type="button" id="closeItem" class="closeBtn">Close</button></div>';
-	document.body.classList.add('sheet-open');
+		'<button type="button" id="closeItem" class="closeBtn">Close</button></div>');
 	det.oninput = e => {
 		const t = e.target;
 		if (t.dataset.f) {
@@ -718,18 +739,16 @@ function renderDetail(it0, L0, after) {
 	};
 	det.onclick = e => {
 		const b = e.target.closest('button'); if (!b) return;
-		const toggle = (tag, val, attr) => {
-			attr = attr || 'name';
-			const ex = kids(el, tag).find(c => c.getAttribute(attr) === val);
-			if (ex) removeKid(ex); else addKid(el, tag, { [attr]: val });
+		const toggle = (tag, val) => {
+			ungroup(el, tag, tag === 'usage' ? L.usageUser : L.valueUser);
+			const ex = kids(el, tag).find(c => c.getAttribute('name') === val);
+			if (ex) removeKid(ex); else addKid(el, tag, { name: val });
 			const on = !ex; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
 			itemChanged(it, L, after);
 		};
 		if (b.dataset.usage) toggle('usage', b.dataset.usage);
 		if (b.dataset.value) toggle('value', b.dataset.value);
-		if (b.dataset.usageuser) toggle('usage', b.dataset.usageuser, 'user');
-		if (b.dataset.valueuser) toggle('value', b.dataset.valueuser, 'user');
-		if (b.id === 'closeItem') { det.hidden = true; document.body.classList.remove('sheet-open'); return; }
+		if (b.id === 'closeItem') { closeSheet(); return; }
 		if (b.id === 'revertItem' && o) {
 			const fresh = el.ownerDocument.importNode(o, true);
 			el.replaceWith(fresh); it.el = fresh;
@@ -810,14 +829,19 @@ function wireChips(id, pick) {
 const editedBadge = it => entryEdited(it) ? '<span class="badge ed">Edited</span>' : '';
 const mins = s => s >= 3600 ? (Math.round(s / 360) / 10) + ' h' : Math.round(s / 60) + ' min';
 const numField = (key, label, value, note, attrs) => '<label>' + esc(label) + '<input type="number" data-f="' + key + '" value="' + esc(value) + '"' + (attrs || '') + '><small data-was="' + key + '">' + esc(note) + '</small></label>';
+// openSheet shows an entry in the popup (it scrolls inside). Shown again
+// after a change to its rows, it keeps its scroll place.
 function openSheet(html) {
-	const det = $('detail');
-	det.hidden = false;
+	const dlg = $('entryDlg'), det = $('detail'), top = dlg.open ? dlg.scrollTop : 0;
 	det.innerHTML = html;
-	document.body.classList.add('sheet-open');
+	if (!dlg.open) dlg.showModal();
+	dlg.scrollTop = top;
 	return det;
 }
-function closeSheet() { $('detail').hidden = true; document.body.classList.remove('sheet-open'); }
+function closeSheet() { const dlg = $('entryDlg'); if (dlg.open) dlg.close(); }
+$('entryDlg').addEventListener('click', e => { if (e.target === $('entryDlg')) closeSheet(); });
+// focusOn remembers the entry last opened, for Pro mode to open at it.
+function focusOn(it) { S.focus = { file: it.file, tag: it.tag, name: it.name, ord: it.ord }; }
 const sheetActs = (revertId, edited, label) => '<div class="acts"><button type="button" id="' + revertId + '"' + (edited ? '' : ' disabled') + '>' + esc(label) + '</button>' +
 	'<button type="button" class="closeBtn" data-close="1">Close</button></div>';
 
@@ -865,7 +889,7 @@ function evRowHTML(i) {
 }
 function evRows() {
 	const q = S.ev.q.trim().toLowerCase(), list = [];
-	S.sec.events.list.forEach((it, i) => { if ((S.ev.kind === 'All' || evKind(it.name) === S.ev.kind) && (!q || (it.name + ' ' + evLabel(it.name)).toLowerCase().includes(q))) list.push(i); });
+	S.sec.events.list.forEach((it, i) => { if ((!S.fileFilter || it.file === S.fileFilter) && (S.ev.kind === 'All' || evKind(it.name) === S.ev.kind) && (!q || (it.name + ' ' + evLabel(it.name)).toLowerCase().includes(q))) list.push(i); });
 	$('evRows').innerHTML = list.map(evRowHTML).join('') || '<tr><td colspan="6" style="color:#aaa">No events match.</td></tr>';
 	$('evMore').textContent = 'Showing ' + list.length + ' of ' + S.sec.events.list.length + ' events · click a row to edit it';
 }
@@ -883,6 +907,7 @@ function evDetail(it0, after) {
 	const sel = (tag, map) => { const cur = (kid(el, tag) || { textContent: '' }).textContent.trim(); const opts = Object.keys(map); if (cur && !opts.includes(cur)) opts.push(cur);
 		return '<select data-sel="' + tag + '" style="margin:0">' + opts.map(k => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(map[k] || k) + '</option>').join('') + '</select>'; };
 	const ch = kids(kid(el, 'children') || el, 'child'), flags = kid(el, 'flags'), on = evOn(el);
+	focusOn(it);
 	const det = openSheet(
 		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
 		'<h2 style="font-family:inherit">' + esc(evLabel(it.name)) + '</h2><span class="sub cls">' + esc(it.name) + ' · ' + esc(it.file) + '</span></div>' +
@@ -957,7 +982,7 @@ function sgRowHTML(i) {
 }
 function sgRows() {
 	const q = S.sg.q.trim().toLowerCase(), list = [];
-	S.sec.spawn.list.forEach((it, i) => { if (!q || it.name.toLowerCase().includes(q)) list.push(i); });
+	S.sec.spawn.list.forEach((it, i) => { if ((!S.fileFilter || it.file === S.fileFilter) && (!q || it.name.toLowerCase().includes(q))) list.push(i); });
 	const shown = list.slice(0, S.sg.shown);
 	$('sgRows').innerHTML = shown.map(sgRowHTML).join('') || '<tr><td colspan="5" style="color:#aaa">No items match.</td></tr>';
 	$('sgMore').innerHTML = 'Showing ' + shown.length + ' of ' + list.length + ' items' + (list.length > shown.length ? ' <button type="button" id="sgMoreBtn">Show more</button>' : '') + ' · click a row to edit it';
@@ -968,6 +993,7 @@ const pct = v => Math.round(parseFloat(v == null || v === '' ? 1 : v) * 100);
 function sgDetail(it0, after) {
 	const it = it0 || S.sec.spawn.list[S.sg.sel], el = it.el, groups = sgGroups(el), dmg = kid(el, 'damage');
 	let na = 0, nc = 0;
+	focusOn(it);
 	const det = openSheet(
 		'<div style="display:flex;flex-direction:column;gap:4px"><h2>' + esc(it.name) + '</h2><span class="sub">What it spawns with · ' + esc(it.file) + '</span></div>' +
 		'<div class="fields"><label>Wear from (%)<input type="number" min="0" max="100" data-dmg="min" value="' + (dmg ? pct(dmg.getAttribute('min') || 0) : '') + '" placeholder="Any"><small>damage min · 0 is pristine</small></label>' +
@@ -1077,6 +1103,7 @@ async function renderGlobals() {
 			}).join('') + '</section>').join('');
 	}
 	body();
+	$('glBody').addEventListener('focusin', e => { const t = e.target; if (t.dataset.gv) focusOn(c.list[+t.dataset.gv]); });
 	$('glBody').oninput = e => {
 		const t = e.target; if (!t.dataset.gv) return;
 		const it = c.list[+t.dataset.gv], v = parseFloat(t.value); if (isNaN(v)) return;
@@ -1088,204 +1115,7 @@ async function renderGlobals() {
 function glWas(it) { const o = entryOrig(it); const a = o && o.getAttribute('value'); return a != null && a !== it.el.getAttribute('value') ? 'was ' + a : ''; }
 
 // ---- Easy: Map areas (cfgeventspawns.xml) ----------------------------------------
-// The map works like the Live Map's: the map's picture (tiles, calibrated),
-// the wheel or + and − to zoom, [+] to zoom to a box, Full to fill the window.
-// Click the map to add a spot, drag a spot to move it, click one to open its
-// popup (facing, Remove).
-const CAL_MIN = 1000; // meters two calibration points must be apart to set the picture's size
-const MA = { map: null, pic: null, cal: [], size: 15360, world: '', src: new Map(), layer: null, box: false, boxEnded: 0 };
-async function mapPicture() {
-	if (S.mapInfo !== undefined) return S.mapInfo;
-	S.mapInfo = null;
-	try {
-		const t = await api('GET', '/api/mod/tiers');
-		if (t.found) S.mapInfo = { world: t.grid.world, size: t.grid.sizeX };
-	} catch (e) { }
-	return S.mapInfo;
-}
-function maSrc(url, again) {
-	let im = MA.src.get(url);
-	if (im) MA.src.delete(url);
-	else { im = new Image(); im.decoding = 'async'; im.src = url; }
-	MA.src.set(url, im);
-	while (MA.src.size > 160) MA.src.delete(MA.src.keys().next().value);
-	if (im.complete && im.naturalWidth) return im;
-	if (again) im.addEventListener('load', again, { once: true });
-	return null;
-}
-function maLoaded(url) { const im = MA.src.get(url); return im && im.complete && im.naturalWidth ? im : null; }
-// maPlace is where the picture lies: its north-west corner (W, N) and side L.
-function maPlace() {
-	const Sz = MA.size, p = MA.cal, px = MA.pic && (MA.pic.px || (MA.pic.img && MA.pic.img.naturalWidth));
-	const L0 = px && Math.abs(px - Sz) <= Sz * 0.02 ? px : Sz;
-	if (!p.length) return { W: 0, N: Sz, L: L0 };
-	let Ls = L0, use = [p[p.length - 1]];
-	if (p.length >= 2) {
-		const a = p[p.length - 2], b = p[p.length - 1];
-		const dw = Math.hypot(b.x - a.x, b.z - a.z), dp = Math.hypot(b.u - a.u, b.v - a.v);
-		if (dw >= CAL_MIN && dp > 0) { Ls = dw / dp; use = [a, b]; }
-	}
-	let W = 0, N = 0;
-	for (const q of use) { W += q.x - q.u * Ls; N += q.z + q.v * Ls; }
-	return { W: W / use.length, N: N / use.length, L: Ls };
-}
-// maDraw draws the square of map from (x0, z0), span meters across, onto cv.
-function maDraw(cv, x0, z0, span, again) {
-	const ctx = cv.getContext('2d'), pic = MA.pic;
-	ctx.clearRect(0, 0, cv.width, cv.height);
-	if (!pic || !span) return;
-	const P = maPlace(), f = cv.width / span;
-	ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-	const put = (im, ix, iTop, w, h, cx0 = -Infinity, cx1 = Infinity, cb = -Infinity, ct = Infinity) => {
-		const vx0 = Math.max(x0, ix, cx0), vx1 = Math.min(x0 + span, ix + w, cx1);
-		const vt = Math.min(z0 + span, iTop, ct), vb = Math.max(z0, iTop - h, cb);
-		if (vx1 <= vx0 || vt <= vb) return;
-		const kx = im.naturalWidth / w, ky = im.naturalHeight / h;
-		ctx.drawImage(im, (vx0 - ix) * kx, (iTop - vt) * ky, (vx1 - vx0) * kx, (vt - vb) * ky,
-			(vx0 - x0) * f, (z0 + span - vt) * f, (vx1 - vx0) * f + 0.5, (vt - vb) * f + 0.5);
-	};
-	if (pic.img) { put(pic.img, P.W, P.N, P.L, P.L); return; }
-	const top = pic.levels - 1, m = k => Math.pow(2, top - k) * P.L / pic.px;
-	let k = 0;
-	while (k < top && m(k) > 1 / f) k++;
-	const drawTile = (k, c, r, load, box = []) => {
-		const url = pic.url(k, c, r), im = load ? maSrc(url, again) : maLoaded(url);
-		if (!im) return false;
-		const T = pic.tile * m(k);
-		put(im, P.W + c * T, P.N - r * T, im.naturalWidth * m(k), im.naturalHeight * m(k), ...box);
-		return true;
-	};
-	const T = pic.tile * m(k), n = Math.ceil(pic.px / Math.pow(2, top - k) / pic.tile);
-	const c0 = Math.max(0, Math.floor((x0 - P.W) / T)), c1 = Math.min(n - 1, Math.floor((x0 + span - P.W) / T));
-	const r0 = Math.max(0, Math.floor((P.N - z0 - span) / T)), r1 = Math.min(n - 1, Math.floor((P.N - z0) / T));
-	for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-		if (drawTile(k, c, r, true)) continue;
-		const box = [P.W + c * T, P.W + (c + 1) * T, P.N - (r + 1) * T, P.N - r * T];
-		for (let j = k - 1; j >= 0; j--) { const d = Math.pow(2, k - j); if (drawTile(j, Math.floor(c / d), Math.floor(r / d), j === 0, box)) break; }
-	}
-}
-function maRedrawPicture() { if (MA.layer) MA.layer.redraw(); }
-function maLoadPicture(world) {
-	MA.pic = null; MA.cal = []; MA.src.clear();
-	if (!world) return;
-	const base = '/api/mod/map/' + encodeURIComponent(world);
-	api('GET', base + '/calibration').then(d => { MA.cal = d.points || []; maRedrawPicture(); }).catch(() => { });
-	api('GET', base + '/tiles').then(t => {
-		const url = (k, c, r) => base + '/tile/' + k + '/' + c + '_' + r + '.' + t.ext + '?v=' + t.version;
-		MA.pic = { levels: t.levels, tile: t.tile, px: t.px, url };
-		maRedrawPicture();
-	}).catch(() => {
-		const img = new Image();
-		img.onload = () => { MA.pic = { img }; maRedrawPicture(); };
-		img.src = base;
-	});
-}
-// maInit makes the map in el (once a visit to the section).
-function maInit(el) {
-	if (MA.map && MA.map.getContainer() === el) return;
-	if (MA.map) MA.map.remove();
-	const map = L.map(el, { crs: L.CRS.Simple, minZoom: -6, maxZoom: 3, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 120,
-		attributionControl: false, zoomControl: false, doubleClickZoom: false });
-	MA.map = map;
-	const Pic = L.GridLayer.extend({
-		options: { tileSize: 256, noWrap: true, updateWhenZooming: false, minZoom: -6, maxZoom: 3 },
-		createTile(c) {
-			const t = document.createElement('canvas'), ts = this.getTileSize().x, dpr = Math.min(window.devicePixelRatio || 1, 2);
-			t.width = t.height = Math.round(ts * dpr);
-			const m = ts / Math.pow(2, c.z), x0 = c.x * m, z0 = -(c.y + 1) * m;
-			const again = () => { if (t.isConnected) maDraw(t, x0, z0, m, again); };
-			maDraw(t, x0, z0, m, again);
-			return t;
-		},
-	});
-	MA.layer = new Pic().addTo(map);
-	L.rectangle([[0, 0], [MA.size, MA.size]], { color: '#8ab4f8', weight: 1, fill: false, interactive: false }).addTo(map);
-	const Full = L.Control.extend({
-		options: { position: 'topright' },
-		onAdd() {
-			const a = L.DomUtil.create('a', 'ma-full'); a.href = '#'; a.id = 'maFull'; a.textContent = 'Full'; a.title = 'Make the map fill the window (Esc to go back)';
-			L.DomEvent.disableClickPropagation(a);
-			L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); maFull(); });
-			return a;
-		},
-	});
-	new Full().addTo(map);
-	L.control.zoom({ position: 'bottomright' }).addTo(map);
-	const Box = L.Control.extend({
-		options: { position: 'bottomright' },
-		onAdd() {
-			const bar = L.DomUtil.create('div', 'leaflet-bar zoombox'), a = L.DomUtil.create('a', '', bar);
-			a.href = '#'; a.id = 'maBox'; a.setAttribute('role', 'button'); a.title = 'Zoom to an area: drag a box around it';
-			a.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
-				'<rect x="2" y="2" width="12" height="12" rx="1" stroke-dasharray="2.5 2"/><path d="M8 5.5v5M5.5 8h5"/></svg>';
-			L.DomEvent.disableClickPropagation(bar);
-			L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); maBoxMode(!MA.box); });
-			return bar;
-		},
-	});
-	new Box().addTo(map);
-	// Drag a box while [+] is on: zoom to it.
-	let start = null, rect = null;
-	const at = e => { const r = el.getBoundingClientRect(); return L.point(e.clientX - r.left, e.clientY - r.top); };
-	const stop = () => { if (rect) { rect.remove(); rect = null; } start = null; };
-	el.addEventListener('pointerdown', e => {
-		if (!MA.box || e.button !== 0 || e.target.closest('.leaflet-control, .leaflet-popup')) return;
-		if (start) { stop(); return; }
-		start = { from: at(e), to: null, id: e.pointerId };
-	});
-	el.addEventListener('pointermove', e => {
-		if (!start || e.pointerId !== start.id) return;
-		const p = at(e);
-		if (!rect && p.distanceTo(start.from) < 6) return;
-		if (!rect) { rect = L.DomUtil.create('div', 'zoomrect', el); el.setPointerCapture(e.pointerId); }
-		start.to = p;
-		Object.assign(rect.style, { left: Math.min(p.x, start.from.x) + 'px', top: Math.min(p.y, start.from.y) + 'px', width: Math.abs(p.x - start.from.x) + 'px', height: Math.abs(p.y - start.from.y) + 'px' });
-	});
-	const end = e => {
-		if (!start || e.pointerId !== start.id) return;
-		const s = start, drew = !!rect;
-		stop();
-		if (!drew) return;
-		MA.boxEnded = Date.now();
-		if (e.type === 'pointerup') { map.fitBounds(L.latLngBounds(map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to))); maBoxMode(false); }
-	};
-	el.addEventListener('pointerup', end);
-	el.addEventListener('pointercancel', end);
-	map.fitBounds([[0, 0], [MA.size, MA.size]]);
-	map.on('click', e => {
-		if (MA.box || Date.now() - MA.boxEnded < 400) return;
-		const it = S.sec.areas && S.sec.areas.list[S.ma.sel];
-		const x = e.latlng.lng, z = e.latlng.lat;
-		if (!it || x < 0 || z < 0 || x > MA.size || z > MA.size) return;
-		addKid(it.el, 'pos', { x: x.toFixed(2), z: z.toFixed(2), a: '0' });
-		S.ma.pt = kids(it.el, 'pos').length - 1;
-		maChanged(it); maMarkers();
-	});
-}
-function maBoxMode(on) {
-	MA.box = on;
-	const b = $('maBox');
-	if (b) { b.classList.toggle('on', on); b.title = on ? 'Drag a box to zoom to it (Esc)' : 'Zoom to an area: drag a box around it'; }
-	MA.map.getContainer().classList.toggle('boxing', on);
-	if (on) MA.map.dragging.disable(); else MA.map.dragging.enable();
-}
-function maFull(on) {
-	const box = $('maMapBox');
-	if (!box || !MA.map) return;
-	on = on === undefined ? !box.classList.contains('full') : on;
-	const c = MA.map.getCenter(), z = MA.map.getZoom();
-	box.classList.toggle('full', on);
-	document.body.style.overflow = on ? 'hidden' : '';
-	const a = $('maFull'); if (a) { a.textContent = on ? 'Exit' : 'Full'; a.title = on ? 'Put the map back in the page (Esc)' : 'Make the map fill the window (Esc to go back)'; }
-	MA.map.invalidateSize({ pan: false });
-	MA.map.setView(c, z, { animate: false });
-}
-document.addEventListener('keydown', e => {
-	if (e.key !== 'Escape' || !MA.map) return;
-	if (MA.box) maBoxMode(false);
-	else if ($('maMapBox') && $('maMapBox').classList.contains('full')) maFull(false);
-});
-
+// Each event's spots (meters east and north, facing), edited in its popup.
 async function renderAreas() {
 	const main = $('main');
 	let c = S.sec.areas;
@@ -1294,63 +1124,57 @@ async function renderAreas() {
 		try { c = { list: await loadEntries(['cfgeventspawns.xml'].filter(has), 'event') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
 		S.sec.areas = c;
 	}
-	const info = await mapPicture();
 	if (S.mode !== 'easy' || S.section !== 'areas') return;
 	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>cfgeventspawns.xml</b> to edit where events spawn.'); return; }
-	let max = 0;
-	for (const it of c.list) for (const p of kids(it.el, 'pos')) max = Math.max(max, parseFloat(p.getAttribute('x')) || 0, parseFloat(p.getAttribute('z')) || 0);
-	MA.size = info && info.size ? info.size : Math.ceil(max / 1024) * 1024 || 15360;
-	if (S.ma.sel == null || !c.list[S.ma.sel]) S.ma.sel = Math.max(0, c.list.findIndex(it => kids(it.el, 'pos').length));
-	main.innerHTML = '<div class="ma-wrap"><div class="ma-list" id="maList"></div><div class="ma-main"><div id="maHead"></div>' +
-		'<div class="ma-map" id="maMapBox"></div></div></div>';
-	$('maList').onclick = e => { const b = e.target.closest('button'); if (b) { S.ma.sel = +b.dataset.i; S.ma.pt = -1; MA.map.closePopup(); maList(); maHead(); maMarkers(); } };
-	maInit($('maMapBox'));
-	const world = info && info.world;
-	if (world !== MA.world || !MA.pic) { MA.world = world; maLoadPicture(world); }
-	maList(); maHead(); maMarkers();
+	main.innerHTML = searchBox('maQ', 'Find an event', 'Search, e.g. heli or boat', S.ma.q) +
+		'<div class="eco-table"><table><thead><tr><th>Event</th><th>Kind</th><th class="num">Spots</th><th>Status</th></tr></thead><tbody id="maRows"></tbody></table></div>' +
+		'<div class="eco-more" id="maMore"></div>';
+	$('maQ').addEventListener('input', e => { S.ma.q = e.target.value; maRows(); });
+	$('maRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.ma.sel; S.ma.sel = +tr.dataset.i; if (p != null) maPatch(p); maPatch(S.ma.sel); maDetail(); } });
+	maRows();
 }
-function maList() {
-	const c = S.sec.areas;
-	$('maList').innerHTML = '<span class="label">Events with spots</span>' + c.list.map((it, i) =>
-		'<button type="button" data-i="' + i + '" class="' + (S.ma.sel === i ? 'on' : '') + '"><span>' + esc(evLabel(it.name)) + '</span><small>' + kids(it.el, 'pos').length + (entryEdited(it) ? ' · edited' : '') + '</small></button>').join('');
+function maRowHTML(i) {
+	const it = S.sec.areas.list[i];
+	return '<tr data-i="' + i + '" class="' + (S.ma.sel === i ? 'sel' : '') + '"><td><div>' + esc(evLabel(it.name)) + '</div><div class="cls" style="font-size:12px;color:#aaa">' + esc(it.name) + '</div></td>' +
+		'<td>' + esc(evKind(it.name)) + '</td><td class="num">' + kids(it.el, 'pos').length + '</td><td>' + editedBadge(it) + '</td></tr>';
 }
-function maHead() {
-	const it = S.sec.areas.list[S.ma.sel], n = kids(it.el, 'pos').length;
-	$('maHead').innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-		'<h2 style="margin:0;font-size:18px">' + esc(evLabel(it.name)) + ' <span class="cls" style="color:#aaa;font-weight:400">' + esc(it.name) + '</span></h2>' +
-		'<span style="display:flex;gap:8px;align-items:center"><span class="sub">' + n + (n === 1 ? ' spot' : ' spots') + '</span>' +
-		'<button type="button" id="maRevert"' + (entryEdited(it) ? '' : ' disabled') + '>Revert event</button></span></div>' +
-		'<p class="sub" style="margin:4px 0 0">Click the map to add a spot, drag one to move it, click one to change its facing or remove it.</p>';
-	$('maRevert').onclick = () => { revertEntry(it); MA.map.closePopup(); maList(); maHead(); maMarkers(); };
+function maRows() {
+	const q = S.ma.q.trim().toLowerCase(), list = [];
+	S.sec.areas.list.forEach((it, i) => { if (!q || (it.name + ' ' + evLabel(it.name)).toLowerCase().includes(q)) list.push(i); });
+	$('maRows').innerHTML = list.map(maRowHTML).join('') || '<tr><td colspan="4" style="color:#aaa">No events match.</td></tr>';
+	$('maMore').textContent = 'Showing ' + list.length + ' of ' + S.sec.areas.list.length + ' events · click a row to edit its spots';
 }
-function maChanged(it) { touched(it.file, it); maList(); maHead(); }
-// maMarkers draws the chosen event's spots: draggable, each with a popup.
-function maMarkers() {
-	const map = MA.map, it = S.sec.areas.list[S.ma.sel];
-	if (MA.marks) MA.marks.remove();
-	MA.marks = L.layerGroup().addTo(map);
-	kids(it.el, 'pos').forEach((p, i) => {
-		const icon = L.divIcon({ className: 'ma-mark', html: '<span class="ma-dot' + (i === S.ma.pt ? ' on' : '') + '"></span>', iconSize: [18, 18] });
-		const m = L.marker([parseFloat(p.getAttribute('z')) || 0, parseFloat(p.getAttribute('x')) || 0], { icon, draggable: true, keyboard: false, autoPan: true }).addTo(MA.marks);
-		m.bindPopup(() => maPopup(p, i), { offset: [0, -6] });
-		m.on('dragend', () => {
-			const ll = m.getLatLng();
-			p.setAttribute('x', ll.lng.toFixed(2)); p.setAttribute('z', ll.lat.toFixed(2));
-			S.ma.pt = i; maChanged(it);
-		});
-		m.on('popupopen', e => {
-			S.ma.pt = i;
-			const el = e.popup.getElement();
-			el.querySelector('[data-face]').onchange = ev => { const v = parseFloat(ev.target.value); if (isNaN(v)) return; p.setAttribute('a', String(v)); maChanged(it); };
-			el.querySelector('[data-rm]').onclick = () => { map.closePopup(); removeKid(p); S.ma.pt = -1; maChanged(it); maMarkers(); };
-		});
-	});
-}
-function maPopup(p, i) {
-	const x = Math.round(parseFloat(p.getAttribute('x')) || 0), z = Math.round(parseFloat(p.getAttribute('z')) || 0);
-	return '<div class="ma-pop"><b>Spot ' + (i + 1) + '</b><span class="sub">' + x + ' m east · ' + z + ' m north</span>' +
-		'<label>Facing (°)<input type="number" step="any" data-face="1" value="' + esc(p.getAttribute('a') || '0') + '"></label>' +
-		'<button type="button" data-rm="1">Remove</button></div>';
+function maPatch(i) { const tr = document.querySelector('#maRows tr[data-i="' + i + '"]'); if (tr) tr.outerHTML = maRowHTML(i); }
+function maDetail() {
+	const it = S.sec.areas.list[S.ma.sel], pos = kids(it.el, 'pos');
+	focusOn(it);
+	const det = openSheet(
+		'<div style="display:flex;flex-direction:column;gap:4px"><h2 style="font-family:inherit">' + esc(evLabel(it.name)) + '</h2><span class="sub cls">' + esc(it.name) + ' · ' + esc(it.file) + '</span></div>' +
+		'<div class="spots"><div class="spot head"><span>#</span><span>East (m)</span><span>North (m)</span><span>Facing (°)</span><span></span></div>' +
+		(pos.length ? pos.map((p, i) => '<div class="spot"><span>' + (i + 1) + '</span>' +
+			['x', 'z', 'a'].map(k => '<input type="number" step="any" data-pi="' + i + '" data-pa="' + k + '" value="' + esc(p.getAttribute(k) || '0') + '" aria-label="Spot ' + (i + 1) + ' ' + k + '">').join('') +
+			'<button type="button" class="x" data-rmp="' + i + '" aria-label="Remove spot ' + (i + 1) + '">×</button></div>').join('') : '<span class="sub">No spots yet.</span>') +
+		'</div><button type="button" data-addp="1" style="align-self:flex-start">Add spot</button>' +
+		sheetActs('maRevert', entryEdited(it), 'Revert event'));
+	const changed = () => { touched(it.file, it); maPatch(S.ma.sel); $('maRevert').disabled = !entryEdited(it); };
+	det.oninput = e => {
+		const t = e.target; if (!t.dataset.pa) return;
+		if (isNaN(parseFloat(t.value))) return;
+		pos[+t.dataset.pi].setAttribute(t.dataset.pa, t.value.trim());
+		changed();
+	};
+	det.onchange = null;
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		if (b.dataset.close) return closeSheet();
+		if (b.dataset.rmp) { removeKid(pos[+b.dataset.rmp]); changed(); return maDetail(); }
+		if (b.dataset.addp) {
+			addKid(it.el, 'pos', { x: '0', z: '0', a: '0' }); changed(); maDetail();
+			const ins = $('detail').querySelectorAll('[data-pa="x"]'); if (ins.length) { ins[ins.length - 1].focus(); ins[ins.length - 1].select(); }
+			return;
+		}
+		if (b.id === 'maRevert') { revertEntry(it); maPatch(S.ma.sel); return maDetail(); }
+	};
 }
 
 // ---- Pro: raw XML for any file ----------------------------------------------
@@ -1393,10 +1217,17 @@ async function renderPro() {
 		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = withEol(ta.value, dd); dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; resetCaches(); renderTop(); autosave(); clearTimeout(t); t = setTimeout(lines, 200); });
 		ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
 		ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
-		let ct = null;
-		const follow = () => { clearTimeout(ct); ct = setTimeout(() => proFollow(path), 150); };
-		for (const ev of ['click', 'keyup', 'focus']) ta.addEventListener(ev, follow);
-		proFollow(path);
+		// Opened from Easy mode: select the entry that was open there.
+		const j = S.jumpTo;
+		if (j && j.file === path) {
+			S.jumpTo = null;
+			const r = entryRange(ta.value, j.tag, j.name, j.ord);
+			if (r) {
+				ta.focus();
+				ta.setSelectionRange(r[0], r[1]);
+				ta.scrollTop = Math.max(0, (ta.value.slice(0, r[0]).split('\n').length - 4) * 20);
+			}
+		}
 	} else if (S.proTab === 'diff') {
 		body.innerHTML = '<div class="diff">' + diffHTML(d.source, text) + '</div>';
 		$('proLeft').textContent = path + ' · server copy → your draft';
@@ -1405,102 +1236,6 @@ async function renderPro() {
 		renderProblems();
 		validatePro(false);
 	}
-}
-// ---- Pro: the Easy panel for the entry the cursor is in ------------------------
-// proKind is what a file holds, for the panel: items, events, spawn gear or
-// world settings (null: no panel).
-async function proKind(path) {
-	if (!S.proKinds) {
-		const k = {};
-		for (const p of await ceFilesOfType('types', ['db/types.xml'])) k[p] = 'items';
-		for (const p of await ceFilesOfType('events', ['db/events.xml'])) k[p] = 'events';
-		for (const p of await ceFilesOfType('spawnabletypes', ['cfgspawnabletypes.xml'])) k[p] = 'spawn';
-		if (has('db/globals.xml')) k['db/globals.xml'] = 'globals';
-		S.proKinds = k;
-	}
-	return S.proKinds[path] || null;
-}
-const PRO_TAG = { items: 'type', events: 'event', spawn: 'type', globals: 'var' };
-// proEntryAt is the entry around offset pos: { name, ord } or null.
-function proEntryAt(t, tag, pos) {
-	const re = new RegExp('<' + tag + '\\s+name="([^"]*)"', 'g'), count = {};
-	let m, hit = null;
-	while ((m = re.exec(t)) && m.index <= pos) {
-		const name = m[1];
-		count[name] = (count[name] || 0) + 1;
-		hit = { name, ord: count[name] - 1, start: m.index };
-	}
-	if (!hit) return null;
-	const r = entryRange(t, tag, hit.name, hit.ord);
-	return r && pos <= r[1] ? { name: hit.name.replace(/&quot;/g, '"').replace(/&amp;/g, '&'), ord: hit.ord } : null;
-}
-async function proFollow(path) {
-	const ta = $('code');
-	if (S.mode !== 'pro' || S.proFile !== path || !ta) return;
-	// Only for the files ReCON knows the values of, and not on a phone (the
-	// panel would cover the editor there).
-	const kind = await proKind(path);
-	if (!kind || S.proFile !== path || window.matchMedia('(max-width: 900px)').matches) { closeSheet(); S.proAt = null; return; }
-	const tag = PRO_TAG[kind], at = proEntryAt(ta.value, tag, ta.selectionStart);
-	if (!at) {
-		if (S.proAt !== 'hint') {
-			const what = { items: 'an item', events: 'an event', spawn: 'an item', globals: 'a setting' }[kind];
-			openSheet('<p class="sub" style="margin:0">Put the cursor inside ' + what + ' to edit its values here.</p>');
-			$('detail').onclick = $('detail').oninput = $('detail').onchange = null;
-			S.proAt = 'hint';
-		}
-		return;
-	}
-	const key = path + '\u0000' + at.name + '\u0000' + at.ord;
-	if (S.proAt === key && !$('detail').hidden) return;
-	syncProText();
-	const d = S.docs[path];
-	let tree;
-	try { tree = docTree(path); } catch (e) { closeSheet(); return; }
-	const el = kids(tree.dom.documentElement, tag).filter(x => (x.getAttribute('name') || '') === at.name)[at.ord];
-	if (!el) { closeSheet(); return; }
-	if (!d.orig) {
-		d.orig = new Map();
-		try { for (const x of kids(parseDoc(d.source).dom.documentElement, tag)) d.orig.set(x.getAttribute('name'), outer(x)); } catch (e) { }
-	}
-	const it = { el, file: path, name: at.name, tag, ord: at.ord };
-	S.proAt = key;
-	const after = () => proApply(path);
-	if (kind === 'items') renderDetail(it, await limits(), after);
-	else if (kind === 'events') evDetail(it, after);
-	else if (kind === 'spawn') sgDetail(it, after);
-	else glDetail(it, after);
-}
-// proApply writes an edit made in the panel into the text, keeping the
-// cursor and scroll where they were.
-function proApply(path) {
-	const ta = $('code');
-	if (!ta || S.proFile !== path) return;
-	const pos = ta.selectionStart, top = ta.scrollTop, text = docText(path);
-	if (ta.value === text) return;
-	ta.value = text;
-	ta.setSelectionRange(Math.min(pos, text.length), Math.min(pos, text.length));
-	ta.scrollTop = top;
-}
-// glDetail is one world setting, for the panel in Pro mode.
-function glDetail(it, after) {
-	const g = GLOBALS[it.name] || ['other', it.name, 'A setting ReCON doesn\'t describe yet.', ''];
-	const det = openSheet('<div style="display:flex;flex-direction:column;gap:4px"><h2 style="font-family:inherit">' + esc(g[1]) + '</h2><span class="sub cls">' + esc(it.name) + ' · ' + esc(it.file) + '</span></div>' +
-		'<p class="sub" style="margin:0">' + esc(g[2]) + '</p>' +
-		'<div class="fields"><label>Value' + (g[3] ? ' (' + esc(g[3]) + ')' : '') + '<input type="number" step="any" data-gv="1" value="' + esc(it.el.getAttribute('value') || '') + '"><small id="glWasOne">' + esc(glWas(it)) + '</small></label></div>' +
-		sheetActs('glRevert', entryEdited(it), 'Revert setting'));
-	det.oninput = e => {
-		const t = e.target, v = parseFloat(t.value); if (!t.dataset.gv || isNaN(v)) return;
-		it.el.setAttribute('value', it.el.getAttribute('type') === '0' ? String(Math.round(v)) : t.value.trim());
-		touched(it.file, it); after();
-		$('glWasOne').textContent = glWas(it); $('glRevert').disabled = !entryEdited(it);
-	};
-	det.onchange = null;
-	det.onclick = e => {
-		const b = e.target.closest('button'); if (!b) return;
-		if (b.dataset.close) return closeSheet();
-		if (b.id === 'glRevert') { revertEntry(it); after(); glDetail(it, after); }
-	};
 }
 function lineOffset(text, line) { let i = 0; for (let n = 1; n < line && i >= 0; n++) i = text.indexOf('\n', i) + 1; return Math.max(0, i); }
 function goLine(line) {
