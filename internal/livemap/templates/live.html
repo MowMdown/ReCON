@@ -549,16 +549,16 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 					<button type="button" id="plyBtn" onclick="togglePlayers()" title="Show the players on the map">Players</button>
 					<button type="button" id="vehBtn" onclick="toggleVehicles()" title="Show every car, motorbike and boat on the server">Vehicles</button>
 					<button type="button" id="predBtn" onclick="togglePredators()" title="Show the bears, wolves and guard dogs">Predators</button>
+					<button type="button" id="townBtn" onclick="toggleTowns()" title="Show the map's town and place names">Towns</button>
+					<button type="button" id="gridBtn" onclick="toggleGrid()" title="Show the 1 km grid and its numbers">Grid</button>
+					<div class="ovrow"><button type="button" id="deathBtn" onclick="toggleDeaths()" title="Show where players died">Deaths</button>
+					<select id="deathHours" aria-label="Deaths in the last" hidden><option value="1">last hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option></select></div>
 					<button type="button" id="placedBtn" class="ovhead" onclick="togglePlacedOpen()" aria-expanded="false" aria-controls="placedKinds" title="What players placed: bases, tents, storage, traps">Placed objects</button>
 					<div class="ovsub" id="placedKinds" hidden></div>
-					<button type="button" id="townBtn" onclick="toggleTowns()" title="Show the map's town and place names">Towns</button>
 					<button type="button" id="tierBtn" class="ovhead" onclick="toggleTiersOpen()" aria-expanded="false" aria-controls="tierKinds" title="Where each loot tier spawns">Loot tiers</button>
 					<div class="ovsub" id="tierKinds" hidden></div>
 					<button type="button" id="eventBtn" class="ovhead" onclick="toggleEventsOpen()" aria-expanded="false" aria-controls="eventKinds" title="Where events spawn: crashes, convoys, police, gas zones…">Events</button>
 					<div class="ovsub" id="eventKinds" hidden></div>
-					<button type="button" id="gridBtn" onclick="toggleGrid()" title="Show the 1 km grid and its numbers">Grid</button>
-					<div class="ovrow"><button type="button" id="deathBtn" onclick="toggleDeaths()" title="Show where players died">Deaths</button>
-					<select id="deathHours" aria-label="Deaths in the last" hidden><option value="1">last hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option></select></div>
 				</div>
 			</div>
 			<div class="ovwrap" id="lgWrap">
