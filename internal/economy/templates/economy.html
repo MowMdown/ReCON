@@ -63,7 +63,7 @@
 .eco-detail .acts button { margin: 0; }
 .eco-detail .closeBtn { display: none; }
 /* Narrow screens (phones): the item opens over the list as a full-screen
-   sheet, its buttons pinned to the bottom, so there's no scrolling to reach it. */
+   sheet, Revert item and Close pinned to the bottom. */
 @media (max-width: 900px) {
 	.eco-detail { position: fixed; inset: 0; z-index: 1000; max-width: none; border-radius: 0; overflow-y: auto; padding-bottom: 0; }
 	.eco-detail .acts { position: sticky; bottom: 0; margin: 0 -20px; padding: 12px 20px; background: var(--color-surface, #222); border-top: 1px solid #333; }
@@ -574,7 +574,7 @@ function renderDetail() {
 		'<fieldset><legend>What counts toward the map amount</legend>' + FLAGS.map(([k, label]) =>
 			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
 		'<div class="acts"><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button>' +
-		'<button type="button" id="saveItem"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="closeItem" class="closeBtn">Close</button></div>';
+		'<button type="button" id="closeItem" class="closeBtn">Close</button></div>';
 	document.body.classList.add('sheet-open');
 	det.oninput = e => {
 		const t = e.target;
@@ -611,7 +611,6 @@ function renderDetail() {
 		if (b.dataset.usage) toggle('usage', b.dataset.usage);
 		if (b.dataset.value) toggle('value', b.dataset.value);
 		if (b.id === 'closeItem') { det.hidden = true; document.body.classList.remove('sheet-open'); return; }
-		if (b.id === 'saveItem') { saveAll().then(() => { const sv = $('saveItem'); if (sv) sv.disabled = anyDirty(); }); return; }
 		if (b.id === 'revertItem' && o) {
 			const fresh = el.ownerDocument.importNode(o, true);
 			el.replaceWith(fresh); it.el = fresh;
@@ -627,7 +626,6 @@ function itemChanged(it) {
 	$('detSummary').innerHTML = itemSummary(it);
 	$('detWarn').textContent = itemWarn(it);
 	const r = $('revertItem'); if (r) r.disabled = !itemEdited(it);
-	const sv = $('saveItem'); if (sv) sv.disabled = !anyDirty();
 }
 
 // ---- Pro: raw XML for any file ----------------------------------------------
