@@ -136,10 +136,10 @@ func (s *Store) Revert(path string) error {
 	return nil
 }
 
-// MarkPublished records content the mod wrote to the mission as the file's
-// new baseline. The working copy is left alone, so edits made since the
-// publish still show as changes.
-func (s *Store) MarkPublished(path, content string) error {
+// MarkExported records content downloaded for the mission as the file's new
+// baseline. The working copy is left alone, so edits made since still show
+// as changes.
+func (s *Store) MarkExported(path, content string) error {
 	hash := contentHash(content)
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -153,7 +153,7 @@ func (s *Store) MarkPublished(path, content string) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotInWorkspace
 	}
-	if _, err := tx.Exec("INSERT INTO economy_revisions(path, content, content_hash, reason) VALUES(?, ?, ?, 'publish')", path, content, hash); err != nil {
+	if _, err := tx.Exec("INSERT INTO economy_revisions(path, content, content_hash, reason) VALUES(?, ?, ?, 'export')", path, content, hash); err != nil {
 		return err
 	}
 	return tx.Commit()

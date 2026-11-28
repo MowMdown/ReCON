@@ -15,7 +15,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"path"
-	"strconv"
 	"strings"
 )
 
@@ -23,16 +22,11 @@ import (
 var templateFiles embed.FS
 
 type Host struct {
-	DB                   *sql.DB
-	AddRoute             func(string, http.HandlerFunc)
-	AddNavLink           func(key, label, href string)
-	AddQuiet             func(func(*http.Request) bool)
-	Page                 func(fs.FS, string) http.HandlerFunc
-	QueueMissionWrites   func([]MissionWrite) ([]int, error)
-	MissionWriteStatuses func([]int) []MissionWriteResult
-	// OnMissionWritten registers the function told about each write the mod
-	// answered, so published files stop counting as changed.
-	OnMissionWritten func(func(MissionWrite, MissionWriteResult))
+	DB         *sql.DB
+	AddRoute   func(string, http.HandlerFunc)
+	AddNavLink func(key, label, href string)
+	AddQuiet   func(func(*http.Request) bool)
+	Page       func(fs.FS, string) http.HandlerFunc
 }
 
 func Start(h Host) error {
@@ -54,21 +48,7 @@ func Start(h Host) error {
 	h.AddRoute("POST /api/economy/validate", validateHandler())
 	h.AddRoute("POST /api/economy/revert", revertHandler(store))
 	h.AddRoute("POST /api/economy/import", importHandler(store))
-	h.AddRoute("GET /api/economy/export", exportHandler(store))
-	if h.QueueMissionWrites != nil && h.MissionWriteStatuses != nil {
-		h.AddRoute("POST /api/economy/publish", publishHandler(store, h.QueueMissionWrites))
-		h.AddRoute("GET /api/economy/publish/status", publishStatusHandler(h.MissionWriteStatuses))
-	}
-	if h.OnMissionWritten != nil {
-		h.OnMissionWritten(func(w MissionWrite, r MissionWriteResult) {
-			if !r.OK {
-				return
-			}
-			if err := store.MarkPublished(w.Name, w.Text); err != nil {
-				log.Printf("economy: marking %s published: %v", w.Name, err)
-			}
-		})
-	}
+	h.AddRoute("POST /api/economy/export", exportHandler(store))
 	if h.AddNavLink != nil {
 		h.AddNavLink("economy", "Economy", "/economy")
 	}
@@ -141,7 +121,7 @@ func saveHandler(s *Store) http.HandlerFunc {
 			economyError(w, status, err)
 			return
 		}
-		writeEconomyJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Working copy saved in ReCON. Publish to the mission separately."})
+		writeEconomyJSON(w, http.StatusOK, map[string]any{"ok": true, "message": "Draft saved in ReCON."})
 	}
 }
 
@@ -393,6 +373,10 @@ func importZip(s *Store, data []byte) (int, []string, error) {
 	return imported, skipped, nil
 }
 
+// exportHandler answers POST /api/economy/export: a ZIP of the changed
+// files in mission-folder layout, to copy into the server's mission folder.
+// What it sends becomes each file's baseline, so the files stop counting as
+// changed (importing from the server again puts ReCON back in step).
 func exportHandler(s *Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		files, err := s.ChangedFiles()
@@ -421,8 +405,13 @@ func exportHandler(s *Store) http.HandlerFunc {
 			economyError(w, http.StatusInternalServerError, err)
 			return
 		}
+		for _, item := range files {
+			if err := s.MarkExported(item.Path, item.Content); err != nil {
+				log.Printf("economy: marking %s downloaded: %v", item.Path, err)
+			}
+		}
 		w.Header().Set("Content-Type", "application/zip")
-		w.Header().Set("Content-Disposition", `attachment; filename="recon-economy-export.zip"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="recon-economy-changes.zip"`)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(buf.Bytes())
 	}
@@ -443,65 +432,4 @@ func writeEconomyJSON(w http.ResponseWriter, status int, value any) {
 }
 func economyError(w http.ResponseWriter, status int, err error) {
 	writeEconomyJSON(w, status, map[string]any{"ok": false, "error": err.Error()})
-}
-
-type MissionWrite struct {
-	Name string
-	Text string
-}
-type MissionWriteResult struct {
-	ID    int    `json:"id"`
-	OK    bool   `json:"ok"`
-	Error string `json:"error"`
-}
-
-func publishHandler(s *Store, queue func([]MissionWrite) ([]int, error)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		files, err := s.ChangedFiles()
-		if err != nil {
-			economyError(w, http.StatusInternalServerError, err)
-			return
-		}
-		if len(files) == 0 {
-			economyError(w, http.StatusConflict, errors.New("there are no changes to publish"))
-			return
-		}
-		writes := make([]MissionWrite, 0, len(files))
-		for _, f := range files {
-			writes = append(writes, MissionWrite{Name: f.Path, Text: f.Content})
-		}
-		ids, err := queue(writes)
-		if err != nil {
-			economyError(w, http.StatusBadRequest, err)
-			return
-		}
-		queued := make([]map[string]any, len(ids))
-		for i, id := range ids {
-			queued[i] = map[string]any{"id": id, "path": writes[i].Name}
-		}
-		writeEconomyJSON(w, http.StatusAccepted, map[string]any{"ok": true, "message": "Publish queued; waiting for ReCON-Mod to confirm each file write.", "ids": ids, "files": queued})
-	}
-}
-
-func publishStatusHandler(statuses func([]int) []MissionWriteResult) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var ids []int
-		for _, raw := range strings.Split(r.URL.Query().Get("ids"), ",") {
-			if raw == "" {
-				continue
-			}
-			id, err := strconv.Atoi(raw)
-			if err != nil || id <= 0 {
-				economyError(w, http.StatusBadRequest, errors.New("invalid publish request ID"))
-				return
-			}
-			ids = append(ids, id)
-		}
-		if len(ids) == 0 || len(ids) > 100 {
-			economyError(w, http.StatusBadRequest, errors.New("provide 1 to 100 publish request IDs"))
-			return
-		}
-		results := statuses(ids)
-		writeEconomyJSON(w, http.StatusOK, map[string]any{"ok": true, "results": results, "complete": len(results) == len(ids)})
-	}
 }

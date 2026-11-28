@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// maxXMLBytes matches the largest file recon-mod will write
-// (livemap.maxMissionWriteBytes), so oversized files fail on import, not publish.
+// maxXMLBytes is the largest XML file the editor takes (the mapgroupcluster
+// files, 3-5 MiB of building loot positions, are skipped on import).
 const maxXMLBytes = 2 << 20
 
 // XMLDocument retains the XML token stream so unknown CE elements, attributes,

@@ -127,9 +127,8 @@
 		<button type="button" id="modeBtn" title="Switch between Easy and Pro (raw XML)">Easy</button>
 		<button type="button" id="importBtn">Import</button>
 		<input id="importFiles" type="file" accept=".xml,.zip,application/xml,application/zip" multiple hidden>
-		<button type="button" id="exportBtn">Export</button>
 		<button type="button" id="saveBtn">Save draft</button>
-		<button type="button" id="publishBtn">Publish</button>
+		<button type="button" id="downloadBtn" title="A ZIP of the changed files to copy into the server's mission folder">Download changes</button>
 		<button type="button" id="helpBtn" aria-haspopup="dialog">Help</button>
 	</div>
 </div>
@@ -159,7 +158,8 @@
 				<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder.</li>
 				<li><b>Edit</b> in Easy (forms) or Pro (the raw XML). Both change the same files.</li>
 				<li><b>Save draft</b> keeps your edits in ReCON. Nothing on the server changes yet.</li>
-				<li><b>Publish</b> has recon-mod write the files on the server, keeping a <code>.recon-bak</code> copy of each.</li>
+				<li><b>Download changes</b> gives you a ZIP of the changed files, in their mission folders.</li>
+				<li><b>Copy them into the server's mission folder</b>, replacing the old ones. Keep a copy of the old files if you might want them back.</li>
 				<li><b>Restart the server.</b> DayZ reads these files only when it starts.</li>
 			</ol>
 		</div>
@@ -246,11 +246,11 @@ function msg(text, kind) { const el = $('msgLine'); el.textContent = text || '';
 
 // ---- State ----------------------------------------------------------------
 // docs: path -> { source, text, sourceHash, dirty (unsaved edits here), dom,
-// stale (dom changed since text), orig (item name -> its XML as published) }.
+// stale (dom changed since text), orig (item name -> its XML as last imported or downloaded) }.
 const S = {
 	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
 	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
-	sel: null, cat: 'all', q: '', shown: 200, problems: [], publishing: null, published: false,
+	sel: null, cat: 'all', q: '', shown: 200, problems: [], downloaded: false,
 };
 const SECTIONS = [
 	['items', 'Items', 'types.xml'], ['events', 'Events', 'events.xml'], ['spawn', 'Spawn gear', 'cfgspawnabletypes'],
@@ -339,12 +339,11 @@ function renderTop() {
 	$('modeBtn').title = S.mode === 'pro' ? 'Pro mode: raw XML. Click for Easy mode' : 'Easy mode. Click for Pro mode (raw XML)';
 	const n = changedCount(), dirty = anyDirty();
 	$('saveBtn').disabled = !dirty;
-	$('exportBtn').disabled = !S.files.some(f => f.hasChanges);
-	$('publishBtn').disabled = !n || !!S.publishing;
-	$('publishBtn').textContent = n ? 'Publish ' + n + (n === 1 ? ' file' : ' files') : 'Publish';
+	$('downloadBtn').disabled = !n;
+	$('downloadBtn').textContent = n ? 'Download ' + n + (n === 1 ? ' file' : ' files') : 'Download changes';
 	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · unsaved edits' : '') +
-		' · drafts stay in ReCON until you publish' : 'No mission files yet. <b>Import</b> your mission\'s XML files, or a ZIP of the mission folder.';
-	if (S.published) line += '<br><span class="warn">Restart the server</span> · DayZ reads economy files only when it starts';
+		' · drafts stay in ReCON until you download them' : 'No mission files yet. <b>Import</b> your mission\'s XML files, or a ZIP of the mission folder.';
+	if (S.downloaded) line += '<br><span class="warn">Copy the downloaded files into the mission folder, then restart the server</span> · DayZ reads them only when it starts';
 	$('wsLine').innerHTML = line;
 }
 
@@ -757,7 +756,7 @@ function renderProblems() {
 	$('proLeft').textContent = S.proFile + ' · ' + (S.problems.length ? S.problems.length + ' problems' : 'valid XML');
 }
 
-// ---- Save, import, export, publish ------------------------------------------
+// ---- Save, import, download ----------------------------------------------------
 async function saveAll() {
 	syncProText();
 	const dirty = Object.keys(S.docs).filter(p => S.docs[p].dirty);
@@ -769,12 +768,11 @@ async function saveAll() {
 		} catch (e) { msg(p + ': ' + e.message, 'bad'); renderTop(); return false; }
 	}
 	await loadStatus();
-	if (dirty.length) msg('Draft saved in ReCON (' + dirty.length + (dirty.length === 1 ? ' file' : ' files') + '). Publish to write it to the server.', 'good');
+	if (dirty.length) msg('Draft saved in ReCON (' + dirty.length + (dirty.length === 1 ? ' file' : ' files') + '). Download the changes when you\'re ready.', 'good');
 	if (S.mode === 'pro') render();
 	return true;
 }
 $('saveBtn').onclick = () => saveAll();
-$('exportBtn').onclick = () => { window.location.href = '/api/economy/export'; };
 $('importBtn').onclick = () => {
 	if (anyDirty()) { msg('Save or revert your edits before importing.', 'warn'); return; }
 	$('importFiles').click();
@@ -796,39 +794,19 @@ $('importFiles').addEventListener('change', async e => {
 	} catch (err) { msg(err.message, 'bad'); }
 	finally { e.target.value = ''; }
 });
-$('publishBtn').onclick = () => {
-	const n = changedCount();
-	inlineConfirm($('publishBtn'), 'Write ' + n + (n === 1 ? ' file' : ' files') + ' to the server', publish);
-};
-async function publish() {
+// Download changes: saves, then the browser downloads the ZIP (a form post,
+// so it saves as a file); what it holds becomes the new baseline.
+$('downloadBtn').onclick = async () => {
 	if (!(await saveAll())) return;
-	let d;
-	try { d = await api('POST', '/api/economy/publish'); } catch (e) { msg(e.message, 'bad'); return; }
-	S.publishing = { files: d.files || d.ids.map(id => ({ id, path: '#' + id })), started: Date.now(), results: {} };
-	renderTop(); pollPublish();
-}
-async function pollPublish() {
-	const P = S.publishing; if (!P) return;
-	try {
-		const d = await api('GET', '/api/economy/publish/status?ids=' + P.files.map(f => f.id).join(','));
-		for (const r of d.results || []) P.results[r.id] = r;
-	} catch (e) { }
-	const done = P.files.filter(f => P.results[f.id]), bad = done.filter(f => !P.results[f.id].ok);
-	if (done.length < P.files.length) {
-		if (Date.now() - P.started > 5 * 60 * 1000) {
-			S.publishing = null; renderTop();
-			msg('No answer from the server yet. recon-mod writes the files when it next connects.', 'warn'); return;
-		}
-		msg('Writing ' + P.files.length + (P.files.length === 1 ? ' file' : ' files') + ' to the server… ' + done.length + ' done');
-		setTimeout(pollPublish, 2000); return;
-	}
-	S.publishing = null;
-	S.docs = {}; S.itemsCache = null;
-	await loadStatus();
-	if (bad.length) msg(bad.map(f => f.path + ': ' + P.results[f.id].error).join(' · '), 'bad');
-	else { S.published = true; msg('Published ' + P.files.length + (P.files.length === 1 ? ' file.' : ' files.'), 'good'); }
-	render();
-}
+	const n = S.files.filter(f => f.hasChanges).length;
+	if (!n) return;
+	const f = document.createElement('form');
+	f.method = 'POST'; f.action = '/api/economy/export'; f.hidden = true;
+	document.body.append(f); f.submit(); f.remove();
+	S.downloaded = true;
+	msg('Downloaded ' + n + (n === 1 ? ' file' : ' files') + '. Unzip into the mission folder, keeping the folders (db/…), and restart the server.', 'good');
+	setTimeout(async () => { S.docs = {}; S.itemsCache = null; await loadStatus(); render(); }, 1500);
+};
 $('helpBtn').onclick = () => $('helpDlg').showModal();
 document.querySelector('#helpDlg .htabs').addEventListener('click', e => {
 	const b = e.target.closest('button'); if (!b) return;
