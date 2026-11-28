@@ -760,7 +760,7 @@ function renderProblems() {
 // ---- Save, import, export -----------------------------------------------------
 // saveAll saves every edited file. quiet (autosave) changes nothing on
 // screen but the status line, so typing isn't interrupted.
-async function saveAll(quiet) {
+async function saveAll(quiet, why) {
 	clearTimeout(saveTimer);
 	syncProText();
 	const dirty = Object.keys(S.docs).filter(p => S.docs[p].dirty);
@@ -770,7 +770,8 @@ async function saveAll(quiet) {
 			await api('POST', '/api/economy/save', { path: p, xml: text, sourceHash: d.sourceHash });
 			if (d.ver === ver) d.dirty = false;
 		} catch (e) {
-			msg(/invalid XML/i.test(e.message) ? 'Not saved yet: ' + p + ' isn\'t valid XML. ' + e.message : p + ': ' + e.message, quiet ? 'warn' : 'bad');
+			const bad = /invalid XML/i.test(e.message) ? p + ' isn\'t valid XML. ' + e.message : p + ': ' + e.message;
+			msg((why ? why + ': ' : quiet ? 'Not saved yet: ' : '') + bad, quiet ? 'warn' : 'bad');
 			renderTop(); return false;
 		}
 	}
@@ -801,18 +802,30 @@ $('importFiles').addEventListener('change', async e => {
 	} catch (err) { msg(err.message, 'bad'); }
 	finally { e.target.value = ''; }
 });
-// Export: saves, then the browser downloads the ZIP (a form post,
-// so it saves as a file); what it holds becomes the new baseline.
+// Export saves every edit; if anything is broken (a file isn't valid XML)
+// it stops and says what, else it downloads the ZIP of the changed files,
+// which then becomes the new baseline.
 $('downloadBtn').onclick = async () => {
-	if (!(await saveAll())) return;
-	const n = S.files.filter(f => f.hasChanges).length;
-	if (!n) return;
-	const f = document.createElement('form');
-	f.method = 'POST'; f.action = '/api/economy/export'; f.hidden = true;
-	document.body.append(f); f.submit(); f.remove();
-	S.downloaded = true;
-	msg('Exported ' + n + (n === 1 ? ' file' : ' files') + '. Unzip into the mission folder, keeping the folders (db/…), and restart the server.', 'good');
-	setTimeout(async () => { S.docs = {}; S.itemsCache = null; await loadStatus(); render(); }, 1500);
+	const btn = $('downloadBtn');
+	btn.disabled = true;
+	try {
+		if (!(await saveAll(false, 'Export stopped'))) return;
+		const r = await fetch('/api/economy/export', { method: 'POST' });
+		if (!r.ok) {
+			let err = 'HTTP ' + r.status;
+			try { err = (await r.json()).error || err; } catch (e) { }
+			msg('Export stopped: ' + err, 'bad');
+			return;
+		}
+		const blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+		a.href = url; a.download = 'recon-economy-changes.zip'; document.body.append(a); a.click(); a.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 10000);
+		const n = S.files.filter(f => f.hasChanges).length;
+		S.downloaded = true; S.docs = {}; S.itemsCache = null;
+		await loadStatus(); render();
+		msg('Exported ' + n + (n === 1 ? ' file' : ' files') + '. Unzip into the mission folder, keeping the folders (db/…), and restart the server.', 'good');
+	} catch (e) { msg('Export stopped: ' + e.message, 'bad'); }
+	finally { renderTop(); }
 };
 $('helpBtn').onclick = () => $('helpDlg').showModal();
 document.querySelector('#helpDlg .htabs').addEventListener('click', e => {

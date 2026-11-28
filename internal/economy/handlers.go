@@ -388,6 +388,17 @@ func exportHandler(s *Store) http.HandlerFunc {
 			economyError(w, http.StatusNotFound, errors.New("there are no changed files to export"))
 			return
 		}
+		// Nothing broken goes out: every file must be valid XML.
+		var broken []string
+		for _, item := range files {
+			if _, err := ParseXML(item.Content); err != nil {
+				broken = append(broken, item.Path+": "+err.Error())
+			}
+		}
+		if len(broken) > 0 {
+			economyError(w, http.StatusConflict, fmt.Errorf("fix these first: %s", strings.Join(broken, "; ")))
+			return
+		}
 		var buf bytes.Buffer
 		zw := zip.NewWriter(&buf)
 		for _, item := range files {
