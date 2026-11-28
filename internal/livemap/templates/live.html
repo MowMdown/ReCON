@@ -1893,7 +1893,6 @@ setInterval(loadPlaces, 10000);
 // <data>/maps/<world>/areaflags.map, or ReCON's built-in copy), each tier on
 // its own toggle, a cell drawn in the highest tier shown there.
 const TIER_COLORS = ['#81c995', '#fdd663', '#f2a65a', '#f28b82', '#c58af9', '#8ab4f8', '#4ecde6', '#e0e0e0', '#f48fb1', '#a1887f'];
-const TIER_FROM = { mod: 'Read from the server', file: 'From areaflags.map in data/maps', default: 'Built into ReCON' };
 let tierGrid = null, tierImage = null, tiersExpanded = layerPref('tiers.open', '0') === '1';
 const tierOn = i => layerPref('tiers.' + i, '0') === '1';
 function tiersWanted() { return !!tierGrid && tierGrid.names.some((_, i) => tierOn(i)); }
@@ -1948,8 +1947,7 @@ function drawTiers() {
 	if (!tierGrid) { sub.innerHTML = '<div class="ovnote">No tier data for this map yet</div>'; return; }
 	sub.innerHTML = '<button type="button" class="' + (tierPick === 'all' ? 'on' : '') + '" aria-pressed="' + (tierPick === 'all') + '" onclick="setAllTiers(true)">Select All</button>' +
 		'<button type="button" class="' + (tierPick === 'none' ? 'on' : '') + '" aria-pressed="' + (tierPick === 'none') + '" onclick="setAllTiers(false)">Select None</button><div class="ovsep"></div>' + tierGrid.names.map((name, i) => '<button type="button" class="' + (tierOn(i) ? 'on' : '') + '" onclick="toggleTier(' + i + ')">' +
-		'<span class="tsw" style="background:' + TIER_COLORS[i % TIER_COLORS.length] + '"></span>' + esc(String(name).replace(/^Tier(\d+)$/, 'Tier $1')) + '</button>').join('') +
-		'<div class="ovnote">' + esc(TIER_FROM[tierGrid.source] || '') + '</div>';
+		'<span class="tsw" style="background:' + TIER_COLORS[i % TIER_COLORS.length] + '"></span>' + esc(String(name).replace(/^Tier(\d+)$/, 'Tier $1')) + '</button>').join('');
 }
 setInterval(loadTiers, 30000);
 
