@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"sort"
 	"sync"
 )
 
@@ -75,10 +76,22 @@ func AddonPage(files fs.FS, name string) http.HandlerFunc {
 	return servePageHandler(page)
 }
 
+// navOrder puts the add-ons' pages in a fixed order (they start in file-name
+// order); any other comes after them, as added.
+var navOrder = map[string]int{"live": 0, "economy": 1}
+
 func navExtra() []NavLink {
 	addons.Lock()
 	defer addons.Unlock()
-	return append([]NavLink(nil), addons.nav...)
+	out := append([]NavLink(nil), addons.nav...)
+	rank := func(k string) int {
+		if r, ok := navOrder[k]; ok {
+			return r
+		}
+		return len(navOrder)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return rank(out[i].Key) < rank(out[j].Key) })
+	return out
 }
 
 func addonQuiet(r *http.Request) bool {

@@ -39,8 +39,8 @@ func TestAddonPageRouteAndNav(t *testing.T) {
 	if !strings.Contains(page, "live page") || !strings.Contains(page, `<a class="active" href="/live">Live Map</a>`) {
 		t.Errorf("the add-on page: %s", page)
 	}
-	if server := get("/server"); !strings.Contains(server, `<a class="active" href="/server">Server Info</a><a href="/live">Live Map</a><a href="/players">`) {
-		t.Error("Server Info's nav lacks Live Map after Server Info")
+	if server := get("/server"); !strings.Contains(server, `<a href="/flows">Flows</a><a href="/live">Live Map</a>`) {
+		t.Error("Server Info's nav lacks Live Map after Flows")
 	}
 	if get("/api/addon") != "addon api" {
 		t.Error("the add-on route")
