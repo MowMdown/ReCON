@@ -561,8 +561,10 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		}
 	}
 	takeTiers(req)
+	var gotPlaces []Place // written to locations.json after the lock, if the map has none
 	if req.PlacesSent {
-		state.places, state.placesFor = latinPlaces(req.Places), strings.ToLower(req.World)
+		state.places, state.placesFor = tidyPlaces(latinPlaces(req.Places)), strings.ToLower(req.World)
+		gotPlaces = state.places
 		if state.places == nil {
 			state.places = []Place{}
 		}
@@ -721,6 +723,9 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	keepChatCars(chatCars, now)
 	for _, g := range forgetCars {
 		forgetChatCar(g)
+	}
+	if gotPlaces != nil {
+		maybeWriteLocations(req.World, gotPlaces)
 	}
 	if saveWorld != "" {
 		saveLastWorld(saveWorld)
@@ -974,13 +979,23 @@ func WorldEvents(now time.Time) (es []WorldEvent, sent bool) {
 
 // Places is the map's place names, and the world they are of (sent false:
 // none yet, or the mod isn't connected).
+// The map's locations.json, when it has one, is shown in place of the
+// game's names, even while the mod is away (for the last map it ran).
 func Places(now time.Time) (ps []Place, world string, sent bool) {
 	state.Lock()
-	defer state.Unlock()
-	if !connected(now) || state.places == nil {
+	on := connected(now) && state.places != nil
+	ps, world = state.places, state.placesFor
+	if !on {
+		world = state.lastWorld
+	}
+	state.Unlock()
+	if file, ok := loadLocations(world); ok {
+		return file, world, true
+	}
+	if !on {
 		return []Place{}, "", false
 	}
-	return state.places, state.placesFor, true
+	return ps, world, true
 }
 
 // logRefusal logs why a sync was refused, once until the reason (key)
