@@ -93,6 +93,11 @@
 .problems .where { color: #aaa; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
 .problems p { margin: 0; padding: 16px 12px; color: #aaa; }
 .pro-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid #333; font-size: 12px; color: #aaa; }
+.dropzone { position: fixed; inset: 12px; z-index: 2000; display: flex; align-items: center; justify-content: center; pointer-events: none;
+	border: 3px dashed #8ab4f8; border-radius: 12px; background: #111d; }
+.dropzone[hidden] { display: none; }
+.dropzone div { display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 22px; font-weight: 600; color: var(--color-text, #eee); }
+.dropzone small { font-size: 14px; font-weight: 400; color: #aaa; }
 #helpDlg { width: min(680px, 94vw); max-height: 86vh; box-sizing: border-box; padding: 0; border: 1px solid #555; border-radius: 8px;
 	background: var(--color-surface, #222); color: var(--color-text, #eee); }
 #helpDlg::backdrop { background: #0009; }
@@ -135,6 +140,7 @@
 	<span id="wsLine">Loading the economy workspace…</span>
 	<span id="msgLine" aria-live="polite"></span>
 </div>
+<div id="dropZone" class="dropzone" hidden><div>Drop to import<small>XML files, a ZIP, or the mission folder</small></div></div>
 <div class="eco-layout">
 	<aside class="eco-side" id="side"></aside>
 	<main class="eco-main" id="main"></main>
@@ -343,7 +349,7 @@ function renderTop() {
 	const n = changedCount(), dirty = anyDirty();
 	$('downloadBtn').disabled = !n;
 	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · saving…' : '') +
-		' · edits are saved in ReCON as you go; Export to get the files' : 'No mission files yet. <b>Import</b> your mission\'s XML files, or a ZIP of the mission folder.';
+		' · edits are saved in ReCON as you go; Export to get the files' : 'No mission files yet. <b>Import</b> or drop your mission\'s XML files, a ZIP or the mission folder here.';
 	if (S.downloaded) line += '<br><span class="warn">Copy the exported files into the mission folder, then restart the server</span> · DayZ reads them only when it starts';
 	$('wsLine').innerHTML = line;
 }
@@ -781,16 +787,15 @@ async function saveAll(quiet, why) {
 	if (S.mode === 'pro' && !quiet) render();
 	return true;
 }
-$('importBtn').onclick = () => {
-	if (anyDirty()) { msg('Save or revert your edits before importing.', 'warn'); return; }
-	$('importFiles').click();
-};
-$('importFiles').addEventListener('change', async e => {
-	const sel = e.target.files;
-	if (!sel.length) return;
+// importFiles uploads XML files and ZIPs (from the Import button or a drop);
+// items carry a path inside a dropped folder. Edits are saved first.
+async function importFiles(items) {
+	items = items.filter(it => /\.(xml|zip)$/i.test(it.file.name));
+	if (!items.length) { msg('Nothing to import: drop XML files, a ZIP or the mission folder.', 'warn'); return; }
+	if (!(await saveAll(false, 'Import stopped'))) return;
 	const body = new FormData();
-	for (const f of sel) body.append('files', f);
-	msg('Importing…');
+	for (const it of items) { body.append('files', it.file, it.file.name); body.append('paths', it.path || it.file.name); }
+	msg('Importing ' + items.length + (items.length === 1 ? ' file…' : ' files…'));
 	try {
 		const r = await fetch('/api/economy/import', { method: 'POST', body });
 		const d = await r.json();
@@ -800,7 +805,39 @@ $('importFiles').addEventListener('change', async e => {
 		msg('Imported ' + d.imported + (d.imported === 1 ? ' file' : ' files') + '.' + (d.skipped && d.skipped.length ? ' Skipped: ' + d.skipped.join(', ') : ''), d.skipped && d.skipped.length ? 'warn' : 'good');
 		render();
 	} catch (err) { msg(err.message, 'bad'); }
-	finally { e.target.value = ''; }
+}
+$('importBtn').onclick = () => $('importFiles').click();
+$('importFiles').addEventListener('change', async e => {
+	const items = Array.from(e.target.files).map(file => ({ file }));
+	e.target.value = '';
+	if (items.length) await importFiles(items);
+});
+
+// Dragging files, a ZIP or the mission folder anywhere on the page imports them.
+// A dropped folder is read through (paths kept, without the folder's own name).
+function readEntry(entry, path, out) {
+	return new Promise(done => {
+		if (entry.isFile) { entry.file(file => { out.push({ file, path }); done(); }, () => done()); return; }
+		const reader = entry.createReader(), all = [];
+		const next = () => reader.readEntries(async batch => {
+			if (!batch.length) { for (const e of all) await readEntry(e, path ? path + '/' + e.name : e.name, out); done(); return; }
+			all.push(...batch); next();
+		}, () => done());
+		next();
+	});
+}
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('dropZone').hidden = false; });
+window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('dropZone').hidden = true; } });
+window.addEventListener('drop', async e => {
+	if (!hasFiles(e)) return;
+	e.preventDefault(); dragDepth = 0; $('dropZone').hidden = true;
+	const out = [], entries = Array.from(e.dataTransfer.items || []).map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+	if (entries.length) for (const en of entries) await readEntry(en, en.isFile ? en.name : '', out);
+	else for (const file of e.dataTransfer.files) out.push({ file, path: file.name });
+	await importFiles(out);
 });
 // Export saves every edit; if anything is broken (a file isn't valid XML)
 // it stops and says what, else it downloads the ZIP of the changed files,

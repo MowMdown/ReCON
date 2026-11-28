@@ -183,7 +183,13 @@ func importHandler(s *Store) http.HandlerFunc {
 		imported := 0
 		var skipped []string
 		extra := ceFiles(s, files)
-		for _, header := range files {
+		// A dropped folder: the page sends each file's path in it (paths, in
+		// the same order), as browsers send only the file's name.
+		paths := r.MultipartForm.Value["paths"]
+		if len(paths) != len(files) {
+			paths = nil
+		}
+		for i, header := range files {
 			f, err := header.Open()
 			if err != nil {
 				economyError(w, http.StatusBadRequest, err)
@@ -210,6 +216,11 @@ func importHandler(s *Store) http.HandlerFunc {
 				continue
 			}
 			name := looseMissionPath(header.Filename, extra)
+			if paths != nil {
+				if p := cleanMissionPath(paths[i]); p != "" && strings.Contains(p, "/") {
+					name = p
+				}
+			}
 			if name == "" || !strings.EqualFold(path.Ext(name), ".xml") {
 				economyError(w, http.StatusBadRequest, fmt.Errorf("unsupported filename %q", header.Filename))
 				return
