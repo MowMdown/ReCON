@@ -29,7 +29,10 @@
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { margin: 0; min-height: 32px; padding: 4px 12px; border-radius: 16px; border: 1px solid #555; background: transparent; color: #ccc; cursor: pointer; font: inherit; font-size: 13px; }
 .chip:hover { border-color: #8ab4f8; }
-.chip.on { background: #8ab4f8; border-color: #8ab4f8; color: #111; font-weight: 600; }
+.chip.on { background: #8ab4f8; border-color: #8ab4f8; color: #111; }
+/* The item's spawn places and tiers: 4 to a row, fixed in place when clicked. */
+.chips.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips.grid4 .chip { padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .eco-table { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
 .eco-table table { min-width: 620px; table-layout: auto; }
 .eco-table tbody tr { cursor: pointer; }
@@ -53,7 +56,8 @@
 .fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #ccc; }
 .fields label small { font-size: 12px; color: #aaa; }
 .eco-detail fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.eco-detail legend { font-size: 13px; color: #ccc; padding: 0; margin-bottom: 8px; }
+.eco-detail legend, .eco-detail .sublabel { font-size: 13px; color: #ccc; padding: 0; margin-bottom: 8px; }
+.eco-detail .sublabel { margin: 8px 0 0; }
 .eco-detail .check { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; font-size: 14px; }
 .eco-detail .check input { width: 18px; height: 18px; margin: 0; accent-color: #8ab4f8; }
 .eco-detail .acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
@@ -439,9 +443,9 @@ function renderDetail() {
 			'<small data-was="' + tag + '">' + esc(was(tag, scale) || note) + '</small></label>').join('') +
 		'<label>Category<select data-cat="1" style="margin:0">' + ['', ...L.category].map(c => '<option value="' + esc(c) + '"' + (c === itemCat(it) ? ' selected' : '') + '>' + esc(c ? catLabel(c) : 'None') + '</option>').join('') + '</select><small>category</small></label>' +
 		'</div>' +
-		'<fieldset><legend>Where it spawns</legend><div class="chips">' + L.usage.map(u =>
-			'<button type="button" class="chip' + (usage.includes(u) ? ' on' : '') + '" aria-pressed="' + usage.includes(u) + '" data-usage="' + esc(u) + '">' + esc(u) + '</button>').join('') + '</div>' +
-		'<div class="chips">' + L.value.map(v =>
+		'<fieldset><legend>Where it spawns</legend><div class="chips grid4">' + L.usage.map(u =>
+			'<button type="button" class="chip' + (usage.includes(u) ? ' on' : '') + '" aria-pressed="' + usage.includes(u) + '" data-usage="' + esc(u) + '" title="' + esc(u) + '">' + esc(u) + '</button>').join('') + '</div>' +
+		'<span class="sublabel">Loot tiers</span><div class="chips grid4">' + L.value.map(v =>
 			'<button type="button" class="chip' + (value.includes(v) ? ' on' : '') + '" aria-pressed="' + value.includes(v) + '" data-value="' + esc(v) + '">' + esc(v.replace(/^Tier(\d+)$/, 'Tier $1')) + '</button>').join('') + '</div></fieldset>' +
 		'<fieldset><legend>What counts toward the map amount</legend>' + FLAGS.map(([k, label]) =>
 			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
