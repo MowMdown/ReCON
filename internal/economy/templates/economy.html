@@ -352,7 +352,7 @@ const outer = el => new XMLSerializer().serializeToString(el).replace(/ xmlns="[
 async function getDoc(path) {
 	if (S.docs[path]) return S.docs[path];
 	const d = await api('GET', '/api/economy/file?path=' + encodeURIComponent(path));
-	S.docs[path] = { source: d.source, text: d.xml, sourceHash: d.sourceHash, dirty: false, dom: null, stale: false, orig: null };
+	S.docs[path] = { source: d.source, text: d.xml, sourceHash: d.sourceHash, dirty: false, dom: null, stale: false, orig: null, crlf: /\r\n/.test(d.xml) };
 	return S.docs[path];
 }
 function docTree(path) {
@@ -367,11 +367,14 @@ function docText(path) {
 	const d = S.docs[path];
 	if (d.stale) {
 		let t = d.edited && d.edited.size ? spliceEdits(d.text, d.edited) : null;
-		d.text = t != null ? t : serializeDoc(d.dom);
+		d.text = t != null ? t : withEol(serializeDoc(d.dom), d);
 		d.stale = false; d.edited = null;
 	}
 	return d.text;
 }
+// withEol gives text the file's line endings (the browser's XML reader and
+// text box both turn Windows CRLF into plain newlines).
+const withEol = (x, d) => d && d.crlf ? x.replace(/\r?\n/g, '\r\n') : x;
 const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // entryRange is where the ord-th <tag name="name"> sits in text: [start, end].
 function entryRange(t, tag, name, ord) {
@@ -389,12 +392,14 @@ function entryRange(t, tag, name, ord) {
 }
 function spliceEdits(t, edited) {
 	if (edited.has('\u0000whole')) return null;
+	const crlf = t.includes('\r\n');
 	const spaced = (t.match(/" \/>/g) || []).length > (t.match(/"\/>/g) || []).length;
 	for (const it of edited.values()) {
 		const r = entryRange(t, it.tag, it.name, it.ord);
 		if (!r) return null;
 		let x = outer(it.el);
 		if (spaced) x = x.replace(/"\/>/g, '" />');
+		if (crlf) x = x.replace(/\r?\n/g, '\r\n');
 		t = t.slice(0, r[0]) + x + t.slice(r[1]);
 	}
 	return t;
@@ -1149,12 +1154,11 @@ function maMain() {
 }
 
 // ---- Pro: raw XML for any file ----------------------------------------------
-function syncProText() {
-	const ta = $('code');
-	if (S.mode !== 'pro' || !ta || !S.docs[S.proFile]) return;
-	const d = S.docs[S.proFile];
-	if (ta.value !== docText(S.proFile)) { d.text = ta.value; d.dirty = true; d.dom = null; resetCaches(); }
-}
+// syncProText: the editor keeps the file's text up to date as you type
+// (its input handler), so there's nothing to copy. Comparing the editor
+// with the file isn't a test for edits: a text box shows Windows line
+// endings (CRLF) as plain newlines, so a file just opened would look changed.
+function syncProText() { }
 async function renderPro() {
 	if (!has(S.proFile)) S.proFile = S.files[0].path;
 	const path = S.proFile, main = $('main');
@@ -1186,7 +1190,7 @@ async function renderPro() {
 		const lines = () => { const n = ta.value.split('\n').length; let s = ''; for (let i = 1; i <= n; i++) s += i + '\n'; gut.textContent = s; $('proLeft').textContent = path + ' · ' + n + ' lines'; };
 		lines();
 		let t = null;
-		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = ta.value; dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; resetCaches(); renderTop(); autosave(); clearTimeout(t); t = setTimeout(lines, 200); });
+		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = withEol(ta.value, dd); dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; resetCaches(); renderTop(); autosave(); clearTimeout(t); t = setTimeout(lines, 200); });
 		ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
 		ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
 		let ct = null;
