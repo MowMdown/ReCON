@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DayZ Economy</title>
 {{template "icons" .}}
+<link rel="stylesheet" href="assets/leaflet/leaflet.css">
+<script src="assets/leaflet/leaflet.js"></script>
 {{template "style" .}}
 <style>
 .eco-info { display: flex; flex-direction: column; gap: 2px; margin-bottom: 16px; font-size: 13px; color: #aaa; }
@@ -101,12 +103,21 @@
 .ma-list button:hover { background: #1b1b1b; } .ma-list button.on { background: var(--color-surface, #222); color: var(--color-text, #eee); font-weight: 600; }
 .ma-list small { color: #aaa; font-weight: 400; white-space: nowrap; }
 .ma-main { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.ma-map { position: relative; width: 100%; max-width: 560px; aspect-ratio: 1 / 1; border: 1px solid #333; border-radius: 6px; overflow: hidden; cursor: crosshair;
-	background-color: #1f2a1f; background-image: linear-gradient(#2c382c 1px, transparent 1px), linear-gradient(90deg, #2c382c 1px, transparent 1px); background-size: 10% 10%; }
-.ma-map[style*="background-image"] { background-size: 100% 100%; }
-.ma-dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; padding: 0; border-radius: 50%; border: 2px solid #111; background: #f2a65a; cursor: pointer; }
-.ma-dot.on { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-color: #fff; }
-.ma-size { position: absolute; left: 8px; top: 6px; font-size: 12px; color: #ddd; text-shadow: 0 0 3px #000; pointer-events: none; }
+.ma-map { position: relative; width: 100%; height: 70vh; min-height: 360px; border: 1px solid #333; border-radius: 6px; overflow: hidden; background: #1f2a1f; }
+.ma-map.full { position: fixed; inset: 0; z-index: 1500; height: auto; border: 0; border-radius: 0; }
+.ma-map.boxing, .ma-map.boxing .leaflet-interactive { cursor: crosshair; }
+.ma-map .leaflet-container, .ma-map.leaflet-container { background: #1f2a1f; font: inherit; }
+.ma-map .zoombox a { display: flex; align-items: center; justify-content: center; color: #333; }
+.ma-map .zoombox a.on { background: #8ab4f8; color: #111; }
+.ma-map .zoomrect { position: absolute; z-index: 800; box-sizing: border-box; border: 1.5px dashed #8ab4f8; background: rgba(138, 180, 248, .15); pointer-events: none; }
+.ma-map a.ma-full { display: block; padding: 4px 10px; background: #fff; color: #111; border-radius: 4px; border: 2px solid rgba(0,0,0,.2); text-decoration: none; font-size: 13px; }
+.ma-mark { background: none; border: 0; }
+.ma-dot { display: block; width: 12px; height: 12px; margin: 3px; box-sizing: border-box; border-radius: 50%; border: 2px solid #111; background: #f2a65a; cursor: grab; }
+.ma-dot.on { width: 18px; height: 18px; margin: 0; border-color: #fff; }
+.ma-pop { display: flex; flex-direction: column; gap: 6px; min-width: 170px; font-size: 13px; }
+.ma-pop label { display: flex; flex-direction: column; gap: 4px; }
+.ma-pop input { margin: 0; padding: 6px 8px; }
+.ma-pop button { margin: 0; align-self: flex-start; }
 .pro { border: 1px solid #333; border-radius: 6px; background: #161616; display: flex; flex-direction: column; min-width: 0; }
 .pro-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 12px; border-bottom: 1px solid #333; }
 .tabs { display: flex; }
@@ -262,7 +273,7 @@
 			<p>Where on the map each event can spawn, from <code>cfgeventspawns.xml</code>.</p>
 			<dl>
 				<dt>Spots <code>pos</code></dt><dd>Each spot is a place on the map: meters east and north, and which way it faces.</dd>
-				<dt>Adding</dt><dd>Click the map to add a spot. Click a spot to pick it; remove it from the list.</dd>
+				<dt>Editing</dt><dd>Click the map to add a spot, drag a spot to move it, and click one to change its facing or remove it. Zoom with the wheel, + and −, or [+] to drag a box.</dd>
 			</dl>
 			<p>An event spawns only at its spots when it's set to fixed spots in Events.</p>
 		</div>
@@ -1077,19 +1088,204 @@ async function renderGlobals() {
 function glWas(it) { const o = entryOrig(it); const a = o && o.getAttribute('value'); return a != null && a !== it.el.getAttribute('value') ? 'was ' + a : ''; }
 
 // ---- Easy: Map areas (cfgeventspawns.xml) ----------------------------------------
+// The map works like the Live Map's: the map's picture (tiles, calibrated),
+// the wheel or + and − to zoom, [+] to zoom to a box, Full to fill the window.
+// Click the map to add a spot, drag a spot to move it, click one to open its
+// popup (facing, Remove).
+const CAL_MIN = 1000; // meters two calibration points must be apart to set the picture's size
+const MA = { map: null, pic: null, cal: [], size: 15360, world: '', src: new Map(), layer: null, box: false, boxEnded: 0 };
 async function mapPicture() {
 	if (S.mapInfo !== undefined) return S.mapInfo;
 	S.mapInfo = null;
 	try {
 		const t = await api('GET', '/api/mod/tiers');
-		if (t.found) {
-			S.mapInfo = { world: t.grid.world, size: t.grid.sizeX, url: '' };
-			const r = await fetch('/api/mod/map/' + encodeURIComponent(t.grid.world) + '/tiles');
-			if (r.ok) { const d = await r.json(); S.mapInfo.url = '/api/mod/map/' + encodeURIComponent(t.grid.world) + '/tile/0/0_0.' + d.ext + '?v=' + d.version; }
-		}
+		if (t.found) S.mapInfo = { world: t.grid.world, size: t.grid.sizeX };
 	} catch (e) { }
 	return S.mapInfo;
 }
+function maSrc(url, again) {
+	let im = MA.src.get(url);
+	if (im) MA.src.delete(url);
+	else { im = new Image(); im.decoding = 'async'; im.src = url; }
+	MA.src.set(url, im);
+	while (MA.src.size > 160) MA.src.delete(MA.src.keys().next().value);
+	if (im.complete && im.naturalWidth) return im;
+	if (again) im.addEventListener('load', again, { once: true });
+	return null;
+}
+function maLoaded(url) { const im = MA.src.get(url); return im && im.complete && im.naturalWidth ? im : null; }
+// maPlace is where the picture lies: its north-west corner (W, N) and side L.
+function maPlace() {
+	const Sz = MA.size, p = MA.cal, px = MA.pic && (MA.pic.px || (MA.pic.img && MA.pic.img.naturalWidth));
+	const L0 = px && Math.abs(px - Sz) <= Sz * 0.02 ? px : Sz;
+	if (!p.length) return { W: 0, N: Sz, L: L0 };
+	let Ls = L0, use = [p[p.length - 1]];
+	if (p.length >= 2) {
+		const a = p[p.length - 2], b = p[p.length - 1];
+		const dw = Math.hypot(b.x - a.x, b.z - a.z), dp = Math.hypot(b.u - a.u, b.v - a.v);
+		if (dw >= CAL_MIN && dp > 0) { Ls = dw / dp; use = [a, b]; }
+	}
+	let W = 0, N = 0;
+	for (const q of use) { W += q.x - q.u * Ls; N += q.z + q.v * Ls; }
+	return { W: W / use.length, N: N / use.length, L: Ls };
+}
+// maDraw draws the square of map from (x0, z0), span meters across, onto cv.
+function maDraw(cv, x0, z0, span, again) {
+	const ctx = cv.getContext('2d'), pic = MA.pic;
+	ctx.clearRect(0, 0, cv.width, cv.height);
+	if (!pic || !span) return;
+	const P = maPlace(), f = cv.width / span;
+	ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+	const put = (im, ix, iTop, w, h, cx0 = -Infinity, cx1 = Infinity, cb = -Infinity, ct = Infinity) => {
+		const vx0 = Math.max(x0, ix, cx0), vx1 = Math.min(x0 + span, ix + w, cx1);
+		const vt = Math.min(z0 + span, iTop, ct), vb = Math.max(z0, iTop - h, cb);
+		if (vx1 <= vx0 || vt <= vb) return;
+		const kx = im.naturalWidth / w, ky = im.naturalHeight / h;
+		ctx.drawImage(im, (vx0 - ix) * kx, (iTop - vt) * ky, (vx1 - vx0) * kx, (vt - vb) * ky,
+			(vx0 - x0) * f, (z0 + span - vt) * f, (vx1 - vx0) * f + 0.5, (vt - vb) * f + 0.5);
+	};
+	if (pic.img) { put(pic.img, P.W, P.N, P.L, P.L); return; }
+	const top = pic.levels - 1, m = k => Math.pow(2, top - k) * P.L / pic.px;
+	let k = 0;
+	while (k < top && m(k) > 1 / f) k++;
+	const drawTile = (k, c, r, load, box = []) => {
+		const url = pic.url(k, c, r), im = load ? maSrc(url, again) : maLoaded(url);
+		if (!im) return false;
+		const T = pic.tile * m(k);
+		put(im, P.W + c * T, P.N - r * T, im.naturalWidth * m(k), im.naturalHeight * m(k), ...box);
+		return true;
+	};
+	const T = pic.tile * m(k), n = Math.ceil(pic.px / Math.pow(2, top - k) / pic.tile);
+	const c0 = Math.max(0, Math.floor((x0 - P.W) / T)), c1 = Math.min(n - 1, Math.floor((x0 + span - P.W) / T));
+	const r0 = Math.max(0, Math.floor((P.N - z0 - span) / T)), r1 = Math.min(n - 1, Math.floor((P.N - z0) / T));
+	for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+		if (drawTile(k, c, r, true)) continue;
+		const box = [P.W + c * T, P.W + (c + 1) * T, P.N - (r + 1) * T, P.N - r * T];
+		for (let j = k - 1; j >= 0; j--) { const d = Math.pow(2, k - j); if (drawTile(j, Math.floor(c / d), Math.floor(r / d), j === 0, box)) break; }
+	}
+}
+function maRedrawPicture() { if (MA.layer) MA.layer.redraw(); }
+function maLoadPicture(world) {
+	MA.pic = null; MA.cal = []; MA.src.clear();
+	if (!world) return;
+	const base = '/api/mod/map/' + encodeURIComponent(world);
+	api('GET', base + '/calibration').then(d => { MA.cal = d.points || []; maRedrawPicture(); }).catch(() => { });
+	api('GET', base + '/tiles').then(t => {
+		const url = (k, c, r) => base + '/tile/' + k + '/' + c + '_' + r + '.' + t.ext + '?v=' + t.version;
+		MA.pic = { levels: t.levels, tile: t.tile, px: t.px, url };
+		maRedrawPicture();
+	}).catch(() => {
+		const img = new Image();
+		img.onload = () => { MA.pic = { img }; maRedrawPicture(); };
+		img.src = base;
+	});
+}
+// maInit makes the map in el (once a visit to the section).
+function maInit(el) {
+	if (MA.map && MA.map.getContainer() === el) return;
+	if (MA.map) MA.map.remove();
+	const map = L.map(el, { crs: L.CRS.Simple, minZoom: -6, maxZoom: 3, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 120,
+		attributionControl: false, zoomControl: false, doubleClickZoom: false });
+	MA.map = map;
+	const Pic = L.GridLayer.extend({
+		options: { tileSize: 256, noWrap: true, updateWhenZooming: false, minZoom: -6, maxZoom: 3 },
+		createTile(c) {
+			const t = document.createElement('canvas'), ts = this.getTileSize().x, dpr = Math.min(window.devicePixelRatio || 1, 2);
+			t.width = t.height = Math.round(ts * dpr);
+			const m = ts / Math.pow(2, c.z), x0 = c.x * m, z0 = -(c.y + 1) * m;
+			const again = () => { if (t.isConnected) maDraw(t, x0, z0, m, again); };
+			maDraw(t, x0, z0, m, again);
+			return t;
+		},
+	});
+	MA.layer = new Pic().addTo(map);
+	L.rectangle([[0, 0], [MA.size, MA.size]], { color: '#8ab4f8', weight: 1, fill: false, interactive: false }).addTo(map);
+	const Full = L.Control.extend({
+		options: { position: 'topright' },
+		onAdd() {
+			const a = L.DomUtil.create('a', 'ma-full'); a.href = '#'; a.id = 'maFull'; a.textContent = 'Full'; a.title = 'Make the map fill the window (Esc to go back)';
+			L.DomEvent.disableClickPropagation(a);
+			L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); maFull(); });
+			return a;
+		},
+	});
+	new Full().addTo(map);
+	L.control.zoom({ position: 'bottomright' }).addTo(map);
+	const Box = L.Control.extend({
+		options: { position: 'bottomright' },
+		onAdd() {
+			const bar = L.DomUtil.create('div', 'leaflet-bar zoombox'), a = L.DomUtil.create('a', '', bar);
+			a.href = '#'; a.id = 'maBox'; a.setAttribute('role', 'button'); a.title = 'Zoom to an area: drag a box around it';
+			a.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
+				'<rect x="2" y="2" width="12" height="12" rx="1" stroke-dasharray="2.5 2"/><path d="M8 5.5v5M5.5 8h5"/></svg>';
+			L.DomEvent.disableClickPropagation(bar);
+			L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); maBoxMode(!MA.box); });
+			return bar;
+		},
+	});
+	new Box().addTo(map);
+	// Drag a box while [+] is on: zoom to it.
+	let start = null, rect = null;
+	const at = e => { const r = el.getBoundingClientRect(); return L.point(e.clientX - r.left, e.clientY - r.top); };
+	const stop = () => { if (rect) { rect.remove(); rect = null; } start = null; };
+	el.addEventListener('pointerdown', e => {
+		if (!MA.box || e.button !== 0 || e.target.closest('.leaflet-control, .leaflet-popup')) return;
+		if (start) { stop(); return; }
+		start = { from: at(e), to: null, id: e.pointerId };
+	});
+	el.addEventListener('pointermove', e => {
+		if (!start || e.pointerId !== start.id) return;
+		const p = at(e);
+		if (!rect && p.distanceTo(start.from) < 6) return;
+		if (!rect) { rect = L.DomUtil.create('div', 'zoomrect', el); el.setPointerCapture(e.pointerId); }
+		start.to = p;
+		Object.assign(rect.style, { left: Math.min(p.x, start.from.x) + 'px', top: Math.min(p.y, start.from.y) + 'px', width: Math.abs(p.x - start.from.x) + 'px', height: Math.abs(p.y - start.from.y) + 'px' });
+	});
+	const end = e => {
+		if (!start || e.pointerId !== start.id) return;
+		const s = start, drew = !!rect;
+		stop();
+		if (!drew) return;
+		MA.boxEnded = Date.now();
+		if (e.type === 'pointerup') { map.fitBounds(L.latLngBounds(map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to))); maBoxMode(false); }
+	};
+	el.addEventListener('pointerup', end);
+	el.addEventListener('pointercancel', end);
+	map.fitBounds([[0, 0], [MA.size, MA.size]]);
+	map.on('click', e => {
+		if (MA.box || Date.now() - MA.boxEnded < 400) return;
+		const it = S.sec.areas && S.sec.areas.list[S.ma.sel];
+		const x = e.latlng.lng, z = e.latlng.lat;
+		if (!it || x < 0 || z < 0 || x > MA.size || z > MA.size) return;
+		addKid(it.el, 'pos', { x: x.toFixed(2), z: z.toFixed(2), a: '0' });
+		S.ma.pt = kids(it.el, 'pos').length - 1;
+		maChanged(it); maMarkers();
+	});
+}
+function maBoxMode(on) {
+	MA.box = on;
+	const b = $('maBox');
+	if (b) { b.classList.toggle('on', on); b.title = on ? 'Drag a box to zoom to it (Esc)' : 'Zoom to an area: drag a box around it'; }
+	MA.map.getContainer().classList.toggle('boxing', on);
+	if (on) MA.map.dragging.disable(); else MA.map.dragging.enable();
+}
+function maFull(on) {
+	const box = $('maMapBox');
+	if (!box || !MA.map) return;
+	on = on === undefined ? !box.classList.contains('full') : on;
+	const c = MA.map.getCenter(), z = MA.map.getZoom();
+	box.classList.toggle('full', on);
+	document.body.style.overflow = on ? 'hidden' : '';
+	const a = $('maFull'); if (a) { a.textContent = on ? 'Exit' : 'Full'; a.title = on ? 'Put the map back in the page (Esc)' : 'Make the map fill the window (Esc to go back)'; }
+	MA.map.invalidateSize({ pan: false });
+	MA.map.setView(c, z, { animate: false });
+}
+document.addEventListener('keydown', e => {
+	if (e.key !== 'Escape' || !MA.map) return;
+	if (MA.box) maBoxMode(false);
+	else if ($('maMapBox') && $('maMapBox').classList.contains('full')) maFull(false);
+});
+
 async function renderAreas() {
 	const main = $('main');
 	let c = S.sec.areas;
@@ -1098,59 +1294,63 @@ async function renderAreas() {
 		try { c = { list: await loadEntries(['cfgeventspawns.xml'].filter(has), 'event') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
 		S.sec.areas = c;
 	}
-	const pic = await mapPicture();
+	const info = await mapPicture();
 	if (S.mode !== 'easy' || S.section !== 'areas') return;
 	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>cfgeventspawns.xml</b> to edit where events spawn.'); return; }
 	let max = 0;
 	for (const it of c.list) for (const p of kids(it.el, 'pos')) max = Math.max(max, parseFloat(p.getAttribute('x')) || 0, parseFloat(p.getAttribute('z')) || 0);
-	c.size = pic && pic.size ? pic.size : Math.ceil(max / 1024) * 1024 || 15360;
-	c.pic = pic && pic.url;
+	MA.size = info && info.size ? info.size : Math.ceil(max / 1024) * 1024 || 15360;
 	if (S.ma.sel == null || !c.list[S.ma.sel]) S.ma.sel = Math.max(0, c.list.findIndex(it => kids(it.el, 'pos').length));
-	main.innerHTML = '<div class="ma-wrap"><div class="ma-list" id="maList"></div><div class="ma-main" id="maMain"></div></div>';
-	$('maList').onclick = e => { const b = e.target.closest('button'); if (b) { S.ma.sel = +b.dataset.i; S.ma.pt = 0; maList(); maMain(); } };
-	maList(); maMain();
+	main.innerHTML = '<div class="ma-wrap"><div class="ma-list" id="maList"></div><div class="ma-main"><div id="maHead"></div>' +
+		'<div class="ma-map" id="maMapBox"></div></div></div>';
+	$('maList').onclick = e => { const b = e.target.closest('button'); if (b) { S.ma.sel = +b.dataset.i; S.ma.pt = -1; MA.map.closePopup(); maList(); maHead(); maMarkers(); } };
+	maInit($('maMapBox'));
+	const world = info && info.world;
+	if (world !== MA.world || !MA.pic) { MA.world = world; maLoadPicture(world); }
+	maList(); maHead(); maMarkers();
 }
 function maList() {
 	const c = S.sec.areas;
 	$('maList').innerHTML = '<span class="label">Events with spots</span>' + c.list.map((it, i) =>
 		'<button type="button" data-i="' + i + '" class="' + (S.ma.sel === i ? 'on' : '') + '"><span>' + esc(evLabel(it.name)) + '</span><small>' + kids(it.el, 'pos').length + (entryEdited(it) ? ' · edited' : '') + '</small></button>').join('');
 }
-function maMain() {
-	const c = S.sec.areas, it = c.list[S.ma.sel], pos = kids(it.el, 'pos'), size = c.size;
-	const dot = (p, i) => 'left:' + (parseFloat(p.getAttribute('x')) / size * 100) + '%;top:' + (100 - parseFloat(p.getAttribute('z')) / size * 100) + '%';
-	$('maMain').innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
-		'<h2 style="margin:0;font-size:18px">' + esc(evLabel(it.name)) + ' <span class="cls" style="font-size:12px;color:#aaa;font-weight:400">' + esc(it.name) + '</span></h2>' +
-		'<span class="sub" id="maCount">' + pos.length + ' spots · click the map to add one</span></div>' +
-		'<div class="ma-map" id="maMap" role="img" aria-label="Map with this event\'s spots"' + (c.pic ? ' style="background-image:url(\'' + esc(c.pic) + '\')"' : '') + '>' +
-		pos.map((p, i) => '<button type="button" class="ma-dot' + (i === S.ma.pt ? ' on' : '') + '" data-pt="' + i + '" style="' + dot(p) + '" aria-label="Spot ' + (i + 1) + '"></button>').join('') +
-		'<span class="ma-size">' + (size / 1000) + ' km</span></div>' +
-		'<div class="eco-table" style="max-width:560px"><table><thead><tr><th>#</th><th class="num">East (m)</th><th class="num">North (m)</th><th class="num">Facing (°)</th><th></th></tr></thead><tbody>' +
-		pos.map((p, i) => '<tr data-pt="' + i + '" class="' + (i === S.ma.pt ? 'sel' : '') + '"><td>' + (i + 1) + '</td>' +
-			['x', 'z', 'a'].map(k => '<td class="num"><input type="number" step="any" data-pa="' + k + '" data-pi="' + i + '" value="' + esc(p.getAttribute(k) || '0') + '" style="width:110px;margin:0;text-align:right"></td>').join('') +
-			'<td><button type="button" class="x" data-rmp="' + i + '" aria-label="Remove spot">×</button></td></tr>').join('') +
-		'</tbody></table></div>' +
-		'<div><button type="button" id="maRevert"' + (entryEdited(it) ? '' : ' disabled') + '>Revert event</button></div>';
-	const changed = () => { touched(it.file, it); $('maRevert').disabled = !entryEdited(it); };
-	$('maMap').onclick = e => {
-		const d = e.target.closest('.ma-dot');
-		if (d) { S.ma.pt = +d.dataset.pt; return maMain(); }
-		const r = $('maMap').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * size, z = (1 - (e.clientY - r.top) / r.height) * size;
-		addKid(it.el, 'pos', { x: x.toFixed(2), z: z.toFixed(2), a: '0' });
-		S.ma.pt = pos.length; changed(); maList(); maMain();
-	};
-	$('maMain').oninput = e => {
-		const t = e.target; if (!t.dataset.pa) return;
-		const v = parseFloat(t.value); if (isNaN(v)) return;
-		const p = pos[+t.dataset.pi]; p.setAttribute(t.dataset.pa, t.value.trim());
-		const dEl = $('maMap').querySelector('[data-pt="' + t.dataset.pi + '"]'); if (dEl) dEl.setAttribute('style', dot(p));
-		changed();
-	};
-	$('maMain').onclick = e => {
-		const b = e.target.closest('button'); if (!b || b.classList.contains('ma-dot')) return;
-		if (b.dataset.rmp) { removeKid(pos[+b.dataset.rmp]); S.ma.pt = 0; changed(); maList(); return maMain(); }
-		if (b.id === 'maRevert') { revertEntry(it); S.ma.pt = 0; maList(); return maMain(); }
-	};
-	$('maMain').querySelector('tbody').onclick = e => { const tr = e.target.closest('tr'); if (tr && !e.target.closest('input,button')) { S.ma.pt = +tr.dataset.pt; maMain(); } };
+function maHead() {
+	const it = S.sec.areas.list[S.ma.sel], n = kids(it.el, 'pos').length;
+	$('maHead').innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
+		'<h2 style="margin:0;font-size:18px">' + esc(evLabel(it.name)) + ' <span class="cls" style="color:#aaa;font-weight:400">' + esc(it.name) + '</span></h2>' +
+		'<span style="display:flex;gap:8px;align-items:center"><span class="sub">' + n + (n === 1 ? ' spot' : ' spots') + '</span>' +
+		'<button type="button" id="maRevert"' + (entryEdited(it) ? '' : ' disabled') + '>Revert event</button></span></div>' +
+		'<p class="sub" style="margin:4px 0 0">Click the map to add a spot, drag one to move it, click one to change its facing or remove it.</p>';
+	$('maRevert').onclick = () => { revertEntry(it); MA.map.closePopup(); maList(); maHead(); maMarkers(); };
+}
+function maChanged(it) { touched(it.file, it); maList(); maHead(); }
+// maMarkers draws the chosen event's spots: draggable, each with a popup.
+function maMarkers() {
+	const map = MA.map, it = S.sec.areas.list[S.ma.sel];
+	if (MA.marks) MA.marks.remove();
+	MA.marks = L.layerGroup().addTo(map);
+	kids(it.el, 'pos').forEach((p, i) => {
+		const icon = L.divIcon({ className: 'ma-mark', html: '<span class="ma-dot' + (i === S.ma.pt ? ' on' : '') + '"></span>', iconSize: [18, 18] });
+		const m = L.marker([parseFloat(p.getAttribute('z')) || 0, parseFloat(p.getAttribute('x')) || 0], { icon, draggable: true, keyboard: false, autoPan: true }).addTo(MA.marks);
+		m.bindPopup(() => maPopup(p, i), { offset: [0, -6] });
+		m.on('dragend', () => {
+			const ll = m.getLatLng();
+			p.setAttribute('x', ll.lng.toFixed(2)); p.setAttribute('z', ll.lat.toFixed(2));
+			S.ma.pt = i; maChanged(it);
+		});
+		m.on('popupopen', e => {
+			S.ma.pt = i;
+			const el = e.popup.getElement();
+			el.querySelector('[data-face]').onchange = ev => { const v = parseFloat(ev.target.value); if (isNaN(v)) return; p.setAttribute('a', String(v)); maChanged(it); };
+			el.querySelector('[data-rm]').onclick = () => { map.closePopup(); removeKid(p); S.ma.pt = -1; maChanged(it); maMarkers(); };
+		});
+	});
+}
+function maPopup(p, i) {
+	const x = Math.round(parseFloat(p.getAttribute('x')) || 0), z = Math.round(parseFloat(p.getAttribute('z')) || 0);
+	return '<div class="ma-pop"><b>Spot ' + (i + 1) + '</b><span class="sub">' + x + ' m east · ' + z + ' m north</span>' +
+		'<label>Facing (°)<input type="number" step="any" data-face="1" value="' + esc(p.getAttribute('a') || '0') + '"></label>' +
+		'<button type="button" data-rm="1">Remove</button></div>';
 }
 
 // ---- Pro: raw XML for any file ----------------------------------------------
