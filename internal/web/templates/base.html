@@ -99,8 +99,9 @@ html[data-theme="default"] button.danger, html[data-theme="default"] button.dang
 <div class="verline" id="verLine" aria-label="Versions"></div>
 <script>
 // inlineConfirm asks again in place: the button hides and Cancel and the
-// red action (label) take its spot; Cancel puts it back, the action runs go.
-function inlineConfirm(btn, label, go) {
+// red action (label) take its spot; Cancel puts it back (and runs cancel,
+// if given), the action runs go.
+function inlineConfirm(btn, label, go, cancel) {
 	if (!btn || btn.dataset.asking) return;
 	btn.dataset.asking = '1';
 	var wrap = document.createElement('span');
@@ -112,7 +113,7 @@ function inlineConfirm(btn, label, go) {
 	yes.className = 'danger go';
 	wrap.append(no, yes);
 	function done() { wrap.remove(); btn.hidden = false; delete btn.dataset.asking; }
-	no.onclick = function(e) { e.stopPropagation(); done(); };
+	no.onclick = function(e) { e.stopPropagation(); done(); if (cancel) cancel(); };
 	yes.onclick = function(e) { e.stopPropagation(); done(); go(); };
 	btn.hidden = true;
 	btn.after(wrap);
