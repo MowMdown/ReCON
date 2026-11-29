@@ -364,6 +364,7 @@ func importZip(data []byte) ([]Imported, []string, error) {
 	root := missionRoot(reader.File)
 	var imported []Imported
 	var skipped []string
+	total := 0 // unpacked bytes kept, capped so a ZIP bomb can't fill memory
 	for _, entry := range reader.File {
 		if entry.FileInfo().IsDir() || !strings.EqualFold(path.Ext(entry.Name), ".xml") {
 			continue
@@ -398,6 +399,9 @@ func importZip(data []byte) ([]Imported, []string, error) {
 		if len(content) > maxXMLBytes {
 			skipped = append(skipped, name+fmt.Sprintf(" (over %d MiB)", maxXMLBytes>>20))
 			continue
+		}
+		if total += len(content); total > maxImportBytes {
+			return nil, nil, fmt.Errorf("ZIP unpacks to over %d MiB of XML", maxImportBytes>>20)
 		}
 		imported = append(imported, Imported{name, string(content)})
 	}

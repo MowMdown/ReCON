@@ -441,7 +441,7 @@ function renderTop() {
 	$('downloadBtn').disabled = !n;
 	$('unloadBtn').disabled = !S.files.length;
 	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · <span class="warn">not saved</span>' : '') +
-		' · Save to keep edits in ReCON; Export to get the files' : 'No mission files yet. <b>Import</b> or drop your mission\'s XML files, a ZIP or the mission folder here.';
+		' · Save keeps edits until ReCON restarts; Export to get the files' : 'No mission files yet. <b>Import</b> or drop your mission\'s XML files, a ZIP or the mission folder here.';
 	if (S.downloaded) line += '<br><span class="warn">Copy the exported files into the mission folder, then restart the server</span> · DayZ reads them only when it starts';
 	$('wsLine').innerHTML = line;
 	for (const b of document.querySelectorAll('[data-save]')) b.disabled = !dirty;
