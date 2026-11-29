@@ -283,7 +283,7 @@ function azBar(seen) {
 	return AZ.map(l => '<button type="button" data-az="' + l + '"' + (seen[l] ? '' : ' disabled') + ' title="' + (l === '#' ? 'Digits and symbols' : l) + '">' + l + '</button>').join('');
 }
 
-for (const [bar, lst] of [['spAZ', 'spList'], ['sAZ', 'sList']]) document.getElementById(bar).addEventListener('click', e => {
+for (const [bar, lst] of [['spAZ', 'spList'], ['sAZ', 'sList'], ['cAZ', 'cList']]) document.getElementById(bar).addEventListener('click', e => {
 	const b = e.target.closest('[data-az]');
 	if (!b || b.disabled) return;
 	const list = document.getElementById(lst), row = list.querySelector('[data-first="' + b.dataset.az + '"]');

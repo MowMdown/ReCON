@@ -201,11 +201,18 @@
 <div id="cModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="cTitle">
 		<div class="dlg-head"><h2 id="cTitle">Clean up</h2><span class="badge" id="cWhere"></span><button type="button" class="dlg-x" onclick="closeCleanup()">Close</button></div>
-		<div class="muted cnote">Loose items, bodies, zombies and animals. Never vehicles, bases, tents, storage or live players.</div>
-		<div class="rbar"><button type="button" onclick="cleanupPick(true)">Select all</button><button type="button" onclick="cleanupPick(false)">Deselect all</button><span class="sp"></span><span class="muted" id="cCount"></span></div>
-		<div class="rtree clist" id="cList"></div>
+		<div class="form stats">
+			<div class="inl"><input id="cFind" class="grow" type="search" placeholder="Find by name or class" aria-label="Find" autocomplete="off">
+				<select id="cKind" aria-label="Kind"><option value="">Everything</option><option value="item">Items</option><option value="body">Bodies</option>
+					<option value="zombie">Zombies</option><option value="animal">Animals</option><option value="vehicle">Vehicles</option><option value="base">Bases</option>
+					<option value="tent">Tents</option><option value="storage">Storage</option><option value="trap">Traps</option></select></div>
+			<div class="spaz" id="cAZ" role="group" aria-label="Jump to a letter"></div>
+			<div class="splist" id="cList"></div>
+			<div class="setfoot"><button type="button" onclick="cleanupPick(true)" title="Select everything shown">Select all</button><button type="button" onclick="cleanupPick(false)">Deselect all</button>
+				<span class="muted" id="cCount"></span><span class="sp"></span>
+				<button type="button" class="bad" id="cRemove" onclick="cleanupRemove(this)" disabled>Remove selected</button></div>
+		</div>
 		<div class="dlg-err" id="cErr"></div>
-		<div class="dfoot"><button type="button" class="bad" id="cRemove" onclick="cleanupRemove(this)" disabled>Remove selected</button></div>
 	</div>
 </div>
 

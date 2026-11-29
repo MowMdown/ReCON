@@ -392,11 +392,11 @@ async function doSpawnAt() {
 // ---- Area cleanup: the box tool's second mode ----
 
 let cleanRect = null, cleanBox = null, cleanFound = [], cleanSel = new Set();
-const CLEAN_KIND = { item: 'Item', body: 'Body', zombie: 'Zombie', animal: 'Animal' };
+const CLEAN_KIND = { item: 'Item', body: 'Body', zombie: 'Zombie', animal: 'Animal', vehicle: 'Vehicle', base: 'Base', tent: 'Tent', storage: 'Storage', trap: 'Trap' };
 
 // openCleanup opens the cleanup dialog for the box from a to b (map
-// points): pick kinds, Search, tick what to remove, Remove. Vehicles,
-// what players placed and live players are never touched.
+// points) and searches it at once: everything there but live players and
+// what they carry (the mod's ReCON_Cleanup.Kind). Tick what to remove.
 function openCleanup(pt, a, b) {
 	cleanBox = { x: Math.min(a.lng, b.lng), z: Math.min(a.lat, b.lat), x2: Math.max(a.lng, b.lng), z2: Math.max(a.lat, b.lat) };
 	if (cleanRect) cleanRect.remove();
@@ -405,7 +405,8 @@ function openCleanup(pt, a, b) {
 	cleanFound = []; cleanSel = new Set();
 	document.getElementById('cWhere').textContent = Math.round(cleanBox.x2 - cleanBox.x) + ' × ' + Math.round(cleanBox.z2 - cleanBox.z) + ' m · ' + grid(cleanBox.x, cleanBox.z);
 	document.getElementById('cErr').textContent = '';
-	cleanupCounts();
+	document.getElementById('cFind').value = '';
+	document.getElementById('cKind').value = '';
 	document.getElementById('cModal').style.display = 'flex';
 	cleanupSearch();
 }
@@ -418,18 +419,39 @@ function closeCleanup() {
 
 async function cleanupSearch() {
 	document.getElementById('cErr').textContent = '';
-	document.getElementById('cList').innerHTML = '<div class="muted">Searching…</div>';
+	document.getElementById('cList').innerHTML = '<div class="empty">Searching…</div>';
+	document.getElementById('cAZ').innerHTML = '';
 	const box = cleanBox, r = await cleanupRun(Object.assign({ value: 0 }, box));
 	if (!r || cleanBox !== box) return;
-	cleanFound = (r.found || []).slice().sort((p, q) => p.kind.localeCompare(q.kind) || p.name.localeCompare(q.name));
+	cleanFound = (r.found || []).map(f => {
+		const name = f.name || f.type, c = name[0] ? name[0].toUpperCase() : '';
+		return Object.assign(f, { label: name, find: (name + ' ' + f.type).toLowerCase(), letter: c >= 'A' && c <= 'Z' ? c : '#' });
+	}).sort((p, q) => p.label.localeCompare(q.label));
+	cleanFound.more = r.command.count - cleanFound.length;
 	cleanSel = new Set();
-	const more = r.command.count > cleanFound.length ? '<div class="muted">Showing the first ' + cleanFound.length + ' of ' + r.command.count + '.</div>' : '';
-	document.getElementById('cList').innerHTML = cleanFound.length ? more + cleanFound.map(f =>
-		'<label class="crow"><input type="checkbox" data-fid="' + f.id + '"> <span class="cname">' + esc(f.name || f.type) + '</span>' +
-		'<span class="muted">' + CLEAN_KIND[f.kind] + ' · ' + grid(f.x, f.z) + '</span></label>').join('') : '<div class="muted">Nothing found.</div>';
 	// A dot on the map for each.
 	cleanRect.eachLayer(l => { if (l instanceof L.CircleMarker) l.remove(); });
 	for (const f of cleanFound) L.circleMarker([f.z, f.x], { radius: 3, color: '#f28b82', weight: 1, fillOpacity: 0.8, interactive: false }).addTo(cleanRect);
+	renderCleanup();
+}
+
+// cleanupShown is what the find box and kind leave in the list.
+function cleanupShown() {
+	const words = document.getElementById('cFind').value.toLowerCase().split(/\s+/).filter(Boolean), kind = document.getElementById('cKind').value;
+	return cleanFound.filter(f => (!kind || f.kind === kind) && words.every(w => f.find.includes(w)));
+}
+
+function renderCleanup() {
+	const list = document.getElementById('cList'), seen = {}, shown = cleanupShown();
+	list.innerHTML = (cleanFound.more > 0 ? '<div class="empty">Showing the first ' + cleanFound.length + ' of ' + (cleanFound.length + cleanFound.more) + '.</div>' : '') +
+		(shown.length ? shown.map(f => {
+			const first = !seen[f.letter]; seen[f.letter] = true;
+			return '<label class="sprow crow' + (cleanSel.has(f.id) ? ' sel' : '') + '"' + (first ? ' data-first="' + f.letter + '"' : '') + '>' +
+				'<span class="nm"><input type="checkbox" data-fid="' + f.id + '"' + (cleanSel.has(f.id) ? ' checked' : '') + '> ' + esc(f.label) + '<small>' + esc(f.type) + '</small></span>' +
+				'<span class="kd">' + CLEAN_KIND[f.kind] + ' · ' + grid(f.x, f.z) + '</span></label>';
+		}).join('') : '<div class="empty">' + (cleanFound.length ? 'Nothing matches.' : 'Nothing found.') + '</div>');
+	list.scrollTop = 0;
+	document.getElementById('cAZ').innerHTML = azBar(seen);
 	cleanupCounts();
 }
 
@@ -440,16 +462,21 @@ function cleanupCounts() {
 	document.getElementById('cCount').textContent = cleanFound.length ? n + ' of ' + cleanFound.length + ' selected' : '';
 }
 
+// Select all takes everything the list shows; Deselect all clears all.
 function cleanupPick(all) {
-	cleanSel = new Set(all ? cleanFound.map(f => f.id) : []);
-	document.querySelectorAll('#cList [data-fid]').forEach(c => c.checked = all);
+	if (all) for (const f of cleanupShown()) cleanSel.add(f.id); else cleanSel.clear();
+	document.querySelectorAll('#cList [data-fid]').forEach(c => { c.checked = cleanSel.has(+c.dataset.fid); c.closest('.sprow').classList.toggle('sel', c.checked); });
 	cleanupCounts();
 }
+
+document.getElementById('cFind').addEventListener('input', renderCleanup);
+document.getElementById('cKind').addEventListener('change', renderCleanup);
 
 document.getElementById('cList').addEventListener('change', e => {
 	const c = e.target.closest('[data-fid]');
 	if (!c) return;
 	if (c.checked) cleanSel.add(+c.dataset.fid); else cleanSel.delete(+c.dataset.fid);
+	c.closest('.sprow').classList.toggle('sel', c.checked);
 	cleanupCounts();
 });
 

@@ -39,8 +39,8 @@
 .ovmenu .ovsub { display: flex; flex-direction: column; gap: 1px; padding-left: 18px; }
 .ovmenu .ovsub[hidden] { display: none; }
 .mapbar .ovmenu .ovsub button { padding: 3px 8px; font-size: 12px; }
-#rModal .rbar, #cModal .rbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-#rModal .rbar .sp, #cModal .rbar .sp { flex: 1; }
+#rModal .rbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+#rModal .rbar .sp { flex: 1; }
 #rModal .rtree { max-height: 60vh; overflow-y: auto; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 6px 10px; }
 #rModal .rkids { padding-left: 22px; }
 #rModal label.rn { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; cursor: pointer; }
@@ -65,9 +65,10 @@ html[data-theme]:not([data-theme="default"]) .gridlbl span { border-color: var(-
 .pmark.sel svg circle { display: block !important; }
 .pmark .dx { display: none; }
 
-/* Area cleanup dialog */
-#cModal .cnote { font-size: 12px; margin-bottom: 10px; }
-#cModal .clist { max-height: 50vh; overflow-y: auto; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 6px 10px; }
-#cModal .crow { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
-#cModal .crow input { width: auto; margin: 0; }
-#cModal .crow .cname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Area cleanup dialog: the Spawn menu's list, with a tick box on each row */
+#cModal .splist { max-height: min(640px, 62vh); overflow-x: hidden; }
+#cModal .crow { box-sizing: border-box; min-width: 0; } /* a label, not a button: padding inside the width */
+#cModal .crow input { width: auto; margin: 0 6px 0 0; vertical-align: -2px; }
+#cModal .setfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#cModal .setfoot .sp { flex: 1; }
+#cModal .setfoot button { margin: 0; }

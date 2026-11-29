@@ -264,7 +264,7 @@ type Result struct {
 	Entity string `json:"entity"`
 	// cleanup: how many it found or removed; broadcast: how many got it.
 	Count int `json:"count"`
-	// cleanup search: what it found (the mod sends at most 500).
+	// cleanup search: what it found (the mod sends at most 1000).
 	Found []Found `json:"found"`
 }
 
@@ -273,7 +273,7 @@ type Found struct {
 	ID   int     `json:"id"`
 	Type string  `json:"type"`
 	Name string  `json:"name"`
-	Kind string  `json:"kind"` // item, body, zombie, animal
+	Kind string  `json:"kind"` // item, body, zombie, animal, vehicle, base, tent, storage, trap
 	X    float64 `json:"x"`
 	Z    float64 `json:"z"`
 }
@@ -319,8 +319,8 @@ type Command struct {
 	// Notice is shown to the player (titled "Admin") once a player action
 	// succeeds; only admin actions from the Live Map set it (adminNotice).
 	Notice string `json:"notice,omitempty"`
-	// cleanup: X, Z and X2, Z2 are the box's corners (loose items, bodies,
-	// zombies and animals in it).
+	// cleanup: X, Z and X2, Z2 are the box's corners (everything in it but
+	// live players and what they carry).
 	X2 float64 `json:"x2"`
 	Z2 float64 `json:"z2"`
 	// cleanup removal: the objects to remove (Found.ID).
