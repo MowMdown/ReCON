@@ -1,0 +1,75 @@
+/* Offline: hide the actions that need them on the server. */
+.pbox.offline .setcond, .pbox.offline .killhead button, .pbox.offline button.rs { display: none; }
+.ptoggle { display: flex; gap: 6px; }
+.ptoggle button { flex: 1; margin: 0; padding: 5px 8px; font-size: 12.5px; background: transparent; border: 1px solid var(--lm-line); color: var(--lm-muted); border-radius: 6px; }
+.ptoggle button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+.prow.off .d { background: var(--lm-faint); }
+.killkinds button:disabled { opacity: .35; }
+.chip.violet { border-color: #5b3f7a; color: #c58af9; }
+.pbox .bars { gap: 12.5px; padding-top: 4px; }
+.pbox .bar { grid-template-columns: 84px minmax(0, 1fr) 150px; font-size: 14.5px; }
+.pbox .track { height: 14px; border-radius: 7px; overflow: visible; }
+.pbox .track .fill { border-radius: 6px; }
+.pbox .track .mark, .pbox .track .cap { top: -3px; height: 18px; }
+.pbox .track .handle { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+.pbox .track .tip { bottom: 20px; }
+.pbox .ailrow { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; }
+.pbox .ailrow .chips { flex: 1; margin-top: 0; }
+.pbox .ailrow button { margin: 0; flex: none; }
+.pbox .ailrow button + button { margin-left: -4px; }
+@media (max-width: 900px) { .pbox .statgrid { grid-template-columns: minmax(0, 1fr); } .pbox #mini { width: 100%; height: auto; aspect-ratio: 1; } }
+.ppane > h4:first-child { margin-top: 0; }
+html[data-theme]:not([data-theme="default"]) .ptabs { border-color: var(--color-divider); }
+.inv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; align-items: start; }
+@media (max-width: 700px) { .inv { grid-template-columns: minmax(0, 1fr); } }
+.ilist { display: flex; flex-direction: column; gap: 4px; }
+.irow { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 6px 10px; cursor: pointer; text-align: left; color: inherit; font: inherit; font-size: 13px; margin: 0; width: 100%; box-sizing: border-box; }
+.irow:hover { border-color: var(--lm-line2); }
+.irow.sel { border-color: var(--lm-accent); background: var(--lm-sel); }
+.irow.none { cursor: default; } .irow.none:hover { border-color: var(--lm-line); } .irow.none .nm { color: var(--lm-faint); }
+.irow .sl { color: var(--lm-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.irow .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.irow .ex { color: var(--lm-muted); font-size: 12px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.cond { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.idet { background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 12px 14px; font-size: 13px; min-height: 120px; }
+.idet .crumbs { color: var(--lm-muted); font-size: 12px; margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+.idet .crumbs a { color: var(--lm-accent); cursor: pointer; }
+.idet h3 { margin: 0; font-size: 16px; }
+.idet .ty { color: var(--lm-muted); font-size: 12px; font-family: ui-monospace, Consolas, monospace; margin: 2px 0 10px; overflow-wrap: anywhere; }
+.props { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 5px 10px; }
+.props .k { color: var(--lm-muted); }
+.idet .setcond { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 10px; }
+.idet .setcond .k { color: var(--lm-muted); margin-right: 6px; }
+.idet .setcond button { margin: 0; padding: 2px 9px; font-size: 12px; border-radius: 10px; background: transparent; border: 1px solid var(--lm-line); color: var(--c); }
+.idet .setcond button:hover { border-color: var(--c); }
+.idet .setcond button.on { border-color: var(--c); background: var(--lm-raised); }
+.idet h5 { margin: 14px 0 5px; font-size: 12px; color: var(--lm-text); font-weight: 600; }
+.sub-items { display: flex; flex-direction: column; gap: 3px; }
+.sub-items .irow { background: var(--lm-ground); padding: 5px 9px; }
+.ilist > .idet.under { margin: 0 0 4px; min-height: 0; }
+html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-theme="default"]) .idet { border-color: var(--color-divider); }
+.wsec { border-top: 1px solid var(--lm-line); padding: 14px 0 4px; margin-top: 4px; }
+.wsec.first { border-top: none; padding-top: 0; }
+.wsec h3 { margin: 0 0 10px; font-size: 14px; color: var(--lm-text); }
+.inl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.inl button { margin: 0; }
+.seg { display: inline-flex; border: 1px solid var(--lm-line2); border-radius: 6px; overflow: hidden; }
+.seg button { margin: 0; border: none; border-radius: 0; border-right: 1px solid var(--lm-line2); }
+.seg button:last-child { border-right: none; }
+.seg button.on { background: var(--lm-sel); color: var(--lm-accent); }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+.presets button { margin: 0; }
+.wrow { display: grid; grid-template-columns: 100px minmax(0, 1fr) 76px 160px; gap: 12px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+@media (max-width: 640px) { .wrow { grid-template-columns: 90px minmax(0, 1fr) 70px; } .wrow .now { grid-column: 2 / 4; } }
+.wrow input[type=range] { margin: 0; padding: 0; accent-color: var(--lm-accent); border: none; background: none; }
+.wrow .val { text-align: right; font-variant-numeric: tabular-nums; }
+.wrow .val.moved { color: var(--lm-accent); }
+.wrow .now { color: var(--lm-muted); font-size: 12px; }
+html[data-theme]:not([data-theme="default"]) .prow, html[data-theme]:not([data-theme="default"]) .tile,
+html[data-theme]:not([data-theme="default"]) .form, html[data-theme]:not([data-theme="default"]) .mapwrap,
+html[data-theme]:not([data-theme="default"]) #mini, html[data-theme]:not([data-theme="default"]) .chip,
+html[data-theme]:not([data-theme="default"]) .worldbar .badge { border-color: var(--color-divider); }
+/* Toggled buttons in a theme: accent text and border over a tint of it. */
+html[data-theme]:not([data-theme="default"]) .mapbar button.on, html[data-theme]:not([data-theme="default"]) .minihud button.on,
+html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-theme]:not([data-theme="default"]) button.on:not(.ptabs button):not(.setcond button) {
+	color: var(--color-accent) !important; border-color: var(--color-accent) !important; background: color-mix(in srgb, var(--color-accent) 12%, transparent) !important; }

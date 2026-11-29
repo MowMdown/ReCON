@@ -1,20 +1,58 @@
 package livemap
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"database/sql"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
 //go:embed templates
 var templateFiles embed.FS
+
+// staticFiles are the Live Map page's stylesheets and scripts. Each folder's
+// order.txt lists its files in the order they are joined (a script may only
+// use what an earlier one defines at load time).
+//
+//go:embed static
+var staticFiles embed.FS
+
+// bundle joins the files static/<dir>/order.txt lists into one response, so the
+// page makes two requests, not fifty. The browser keeps it and asks again with
+// its ETag (a hash of the content), so a new ReCON build is picked up at once.
+func bundle(dir, contentType string) (http.HandlerFunc, error) {
+	list, err := staticFiles.ReadFile(dir + "/order.txt")
+	if err != nil {
+		return nil, err
+	}
+	var all bytes.Buffer
+	for _, name := range strings.Fields(string(list)) {
+		b, err := staticFiles.ReadFile(dir + "/" + name)
+		if err != nil {
+			return nil, fmt.Errorf("live map: %w", err)
+		}
+		all.Write(b)
+		all.WriteByte('\n')
+	}
+	body := all.Bytes()
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Cache-Control", "no-cache") // keep it, but check the ETag first
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body))
+	}, nil
+}
 
 // Host is what ReCON gives the Live Map: its database, the RCON password
 // the mod must send, and the hooks to add pages, routes and nav links.
@@ -74,6 +112,16 @@ func Start(h Host) error {
 		return err
 	}
 	h.AddRoute("GET /live", h.Page(page, "live.html"))
+	css, err := bundle("static/css", "text/css; charset=utf-8")
+	if err != nil {
+		return err
+	}
+	js, err := bundle("static/js", "text/javascript; charset=utf-8")
+	if err != nil {
+		return err
+	}
+	h.AddRoute("GET /live/static/live.css", css) // the page's CSS and JS, each joined into one file
+	h.AddRoute("GET /live/static/live.js", js)
 	h.AddRoute("GET /api/mod/maps", mapList(h.DataDir))                            // the maps with a picture in the data folder
 	h.AddRoute("GET /api/mod/map/{world}", mapImage(h.DataDir))                    // maps/<world>.jpg|png|webp from the data folder
 	h.AddRoute("GET /api/mod/map/{world}/tiles", mapTileList(h.DataDir))           // maps/<world>/tiles.json: the tiles' levels and size
@@ -106,7 +154,7 @@ func Start(h Host) error {
 		h.AddQuiet(func(r *http.Request) bool {
 			p := r.URL.Path
 			return (r.Method == http.MethodPost && p == "/api/mod/sync") || // every second
-				(r.Method == http.MethodGet && (p == "/live" || strings.HasPrefix(p, "/api/mod/")))
+				(r.Method == http.MethodGet && (p == "/live" || strings.HasPrefix(p, "/live/static/") || strings.HasPrefix(p, "/api/mod/")))
 		})
 	}
 	if h.SetGameDate != nil {
@@ -121,23 +169,18 @@ func Start(h Host) error {
 	return nil
 }
 
-// mapImage serves a picture of a map from dataDir/maps (404 when there is
-// none: the page then draws the grid alone).
-func mapImage(dataDir string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		world := strings.ToLower(r.PathValue("world"))
-		if dataDir == "" || world == "" || strings.ContainsAny(world, "/\\.") {
-			http.NotFound(w, r)
-			return
-		}
-		for _, ext := range []string{".jpg", ".jpeg", ".png", ".webp"} {
-			p := filepath.Join(dataDir, "maps", world+ext)
-			if st, err := os.Stat(p); err == nil && !st.IsDir() {
-				w.Header().Set("Cache-Control", "max-age=300")
-				http.ServeFile(w, r, p)
-				return
-			}
-		}
-		http.NotFound(w, r)
+// A file ReCON can't read is logged and left out, never fatal. Each file's
+// error is logged once until it changes (some files are read every request).
+var badFiles sync.Map // path -> last error logged
+
+func logBadFile(path string, err error) {
+	msg := err.Error()
+	if prev, ok := badFiles.Load(path); ok && prev == msg {
+		return
 	}
+	badFiles.Store(path, msg)
+	log.Printf("ignoring %s: %v", path, err)
 }
+
+// fileOK forgets a file's logged error once it reads again.
+func fileOK(path string) { badFiles.Delete(path) }

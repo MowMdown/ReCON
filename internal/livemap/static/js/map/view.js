@@ -1,0 +1,274 @@
+// ---- Player markers: arrows, roles, drawing ----
+
+function arrowSVG(color) {
+	return '<svg width="18" height="18" viewBox="-9 -9 18 18"><circle r="8.5" fill="none" stroke="#8ab4f8" stroke-width="1.5" style="display:none"/>' +
+		'<path class="arr" d="M0,-8 L5.6,6.4 L0,2.8 L-5.6,6.4 Z" fill="' + color + '" stroke="#111" stroke-width="1.2"/>' +
+		'<g class="dx" stroke="#111" stroke-width="1.6"><circle cy="-1.8" r="6" fill="#e8eaed"/><rect x="-3.6" y="2" width="7.2" height="4.6" rx="1.4" fill="#e8eaed"/>' +
+		'<circle cx="-2.3" cy="-1.6" r="1.7" fill="#111" stroke="none"/><circle cx="2.3" cy="-1.6" r="1.7" fill="#111" stroke="none"/>' +
+		'<path d="M0 0.6 L-0.9 2 L0.9 2 Z" fill="#111" stroke="none"/><path d="M-1.2 3.4 V6.2 M1.2 3.4 V6.2" stroke-width="1.4"/></g></svg>';
+}
+
+// ROLE_SVG is a crown: green for a Mod (1), red for an Admin (2).
+const ROLE_NAME = { 1: 'Mod', 2: 'Admin' };
+
+function crownSVG(c) { return '<svg viewBox="0 0 12 12"><path d="M1.2 10 L.8 3.4 L3.8 6 L6 1.8 L8.2 6 L11.2 3.4 L10.8 10 Z" fill="' + c + '" stroke="#111" stroke-width="1"/></svg>'; }
+
+const ROLE_SVG = {
+	1: crownSVG('#81c995'),
+	2: crownSVG('#f28b82'),
+};
+
+function drawMarkers() {
+	const seen = {};
+	players.forEach(p => {
+		seen[p.guid] = true;
+		let m = markers[p.guid];
+		if (!m) {
+			const guid = p.guid;
+			m = L.marker([p.z, p.x], { pane: 'players', icon: L.divIcon({ className: 'pmark', html: arrowSVG(colorOf(guid)) + '<span></span><i class="role"></i>', iconSize: [0, 0] }), keyboard: false });
+			m._st = { k: 'ply', id: guid };
+			m.on('click', () => stackOr(m, () => openPlayerPopup(guid)));
+			m.on('contextmenu', e => showPlayerCtx(guid, e));
+			m.addTo(map);
+			markers[guid] = m;
+		}
+		m.setLatLng([p.z, p.x]);
+		const el = m.getElement();
+		if (el) {
+			el.querySelector('.arr').setAttribute('transform', 'rotate(' + (p.heading || 0) + ')');
+			el.querySelector('span').textContent = p.name;
+			const r = el.querySelector('.role'), role = p.role === 1 || p.role === 2 ? p.role : 0;
+			if (r && r.dataset.role !== String(role)) { r.dataset.role = role; r.innerHTML = ROLE_SVG[role] || ''; r.title = ROLE_NAME[role] || ''; }
+			el.classList.toggle('sel', p.guid === selGuid);
+			el.classList.toggle('dead', !p.alive);
+			// In a shown vehicle the vehicle's marker stands for them.
+			el.style.display = inShownVehicle(p) ? 'none' : '';
+		}
+	});
+	for (const g in markers) if (!seen[g]) { markers[g].remove(); delete markers[g]; }
+	if (track && track.kind === 'player') followTrack();
+	renderPlayerPopup();
+	renderStack();
+}
+
+// ---- Fit and Fill: the whole map in view ----
+
+// mapBounds is the whole map as drawn: its picture's edges, else the map's square.
+function mapBounds() {
+	if (pic) { const P = placement(); return L.latLngBounds([P.N - P.L, P.W], [P.N, P.W + P.L]); }
+	const s = size || 15360;
+	return L.latLngBounds([0, 0], [s, s]);
+}
+
+function atFit() { return map.getZoom() <= map.getMinZoom() + 1e-6; }
+
+// fitZoom makes Fit's zoom the furthest out the map goes. Not setMinZoom: it
+// zooms in animated, and Leaflet drops a fit made while that runs.
+function fitZoom() {
+	map.options.minZoom = -20; // getBoundsZoom never answers below minZoom
+	map.options.minZoom = map.getBoundsZoom(mapBounds());
+	map.fire('zoomlevelschange');
+	if (map.getZoom() < map.options.minZoom) map.setZoom(map.options.minZoom, { animate: false });
+}
+
+// fitMap shows the whole map, centered (Leaflet drops a fit made mid zoom
+// animation, so it waits for one to end). Unanimated, it also resets the
+// map's edges (see setEdges).
+function fitMap(animate) {
+	const v = map.getSize();
+	if (!(v.x > 0 && v.y > 0)) return;
+	if (map._animatingZoom) { map.once('zoomend', () => fitMap(animate)); return; }
+	const b = mapBounds();
+	fitZoom();
+	if (animate) { map.fitBounds(b); return; }
+	setEdges(false);
+	map.fitBounds(b, { animate: false });
+	setEdges(true);
+}
+
+// setEdges makes the map picture's edges the limit: an edge drags a little way
+// inside the view, with some give, and springs back when let go (maxBoundsViscosity);
+// a map smaller than the view stays centered.
+// Off while the view is set: Leaflet's pan back inside them is animated and
+// would undo it.
+function setEdges(on) { map.setMaxBounds(on ? mapBounds() : L.latLngBounds([])); }
+
+// mapChanged keeps the view right after the map's edges change: fitted again
+// when asked or already at Fit, otherwise only its limits are updated.
+function mapChanged(refit) {
+	if (refit || atFit()) { fitMap(); return; }
+	fitZoom();
+	setEdges(true);
+}
+
+// fillZoom is the zoom at which the map's width just fills the view.
+function fillZoom() { const b = mapBounds(); return Math.log2(map.getSize().x / (b.getEast() - b.getWest())); }
+
+// fillWidth zooms so the map's width fills the view, keeping the center's
+// north-south position (within the map).
+function fillWidth() {
+	const b = mapBounds(), view = map.getSize(), s = b.getNorth() - b.getSouth();
+	const z = fillZoom(), h = view.y / Math.pow(2, z); // meters the view is high
+	const lat = h >= s ? (b.getNorth() + b.getSouth()) / 2 : Math.min(b.getNorth() - h / 2, Math.max(b.getSouth() + h / 2, map.getCenter().lat));
+	map.setView([lat, (b.getWest() + b.getEast()) / 2], z, { animate: false });
+}
+
+// ---- Touch drag, zoom to an area, two-finger hint ----
+
+// On a touch screen one finger scrolls the page and two move the map,
+// except in full screen, where one finger moves it too.
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+
+function setTouchDrag() {
+	if (!map) return;
+	if (boxMode) map.dragging.disable(); // a drag draws a box instead
+	else if (!TOUCH || document.querySelector('.mapwrap').classList.contains('full')) map.dragging.enable();
+	else map.dragging.disable();
+}
+
+// The button above + switches the map between moving it (drag) and zooming to
+// an area (drag a box around it; letting go zooms to fit the box). It stays on
+// until clicked again or Esc. Marks can't be clicked meanwhile.
+let boxMode = false, boxEndedAt = 0;
+
+const BoxControl = L.Control.extend({
+	options: { position: 'bottomright' },
+	onAdd() {
+		const bar = L.DomUtil.create('div', 'leaflet-bar zoombox'), a = L.DomUtil.create('a', '', bar);
+		a.href = '#'; a.id = 'boxBtn'; a.setAttribute('role', 'button');
+		a.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
+			'<rect x="2" y="2" width="12" height="12" rx="1" stroke-dasharray="2.5 2"/><path d="M8 5.5v5M5.5 8h5"/></svg>';
+		L.DomEvent.disableClickPropagation(bar);
+		L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!boxMode); });
+		return bar;
+	},
+	onRemove() { },
+});
+
+function setBoxMode(on) {
+	boxMode = on;
+	const b = document.getElementById('boxBtn');
+	if (b) {
+		b.classList.toggle('on', on);
+		b.setAttribute('aria-pressed', on ? 'true' : 'false');
+		b.title = on ? 'Drag a box to zoom to it; click to move the map again (Esc)' : 'Zoom to an area: drag a box around it';
+	}
+	map.getContainer().classList.toggle('boxing', on);
+	setTouchDrag();
+	edgeBar();
+}
+
+// initBoxZoom draws the box while boxMode is on and zooms to it on release.
+function initBoxZoom() {
+	const el = map.getContainer();
+	let start = null, rect = null;
+	const at = e => { const r = el.getBoundingClientRect(); return L.point(e.clientX - r.left, e.clientY - r.top); };
+	const stop = () => { if (rect) { rect.remove(); rect = null; } start = null; };
+	el.addEventListener('pointerdown', e => {
+		if (!boxMode || e.button !== 0) return;
+		if (start) { stop(); return; } // a second finger: a pinch, not a box
+		if (e.target.closest('.leaflet-control, .leaflet-popup')) return;
+		start = { from: at(e), to: null, id: e.pointerId };
+	});
+	el.addEventListener('pointermove', e => {
+		if (!start || e.pointerId !== start.id) return;
+		const p = at(e);
+		if (!rect && p.distanceTo(start.from) < 6) return; // not a drag yet: maybe a click on a marker
+		if (!rect) { rect = L.DomUtil.create('div', 'zoomrect', el); el.setPointerCapture(e.pointerId); }
+		start.to = p;
+		const min = L.point(Math.min(p.x, start.from.x), Math.min(p.y, start.from.y));
+		Object.assign(rect.style, { left: min.x + 'px', top: min.y + 'px', width: Math.abs(p.x - start.from.x) + 'px', height: Math.abs(p.y - start.from.y) + 'px' });
+	});
+	const end = e => {
+		if (!start || e.pointerId !== start.id) return;
+		const s = start, drew = !!rect;
+		stop();
+		if (!drew) return;
+		boxEndedAt = Date.now(); // the click that follows the drag isn't a click on the map
+		if (e.type === 'pointerup') map.fitBounds(L.latLngBounds(map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to)));
+	};
+	el.addEventListener('pointerup', end);
+	el.addEventListener('pointercancel', end);
+	el.addEventListener('click', e => { if (Date.now() - boxEndedAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
+// watchTouches shows the two-finger hint on a one-finger drag: never for a
+// gesture that ever had two fingers, nor for a finger that has barely moved.
+function watchTouches(el, hintId, applies) {
+	let g = null;
+	el.addEventListener('touchstart', e => {
+		if (!g) g = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), multi: false };
+		if (e.touches.length > 1) { g.multi = true; hideHint(hintId); }
+	}, { passive: true });
+	el.addEventListener('touchmove', e => {
+		if (!TOUCH || !applies() || !g || g.multi || e.touches.length !== 1) return;
+		const t = e.touches[0];
+		if (Date.now() - g.t < 150 || Math.hypot(t.clientX - g.x, t.clientY - g.y) < 12) return;
+		twoFingerHint(hintId);
+	}, { passive: true });
+	const end = e => { if (!e.touches.length) g = null; };
+	el.addEventListener('touchend', end, { passive: true });
+	el.addEventListener('touchcancel', end, { passive: true });
+}
+
+const hintTimers = {};
+
+function twoFingerHint(id) {
+	const h = document.getElementById(id);
+	h.classList.add('on');
+	clearTimeout(hintTimers[id]);
+	hintTimers[id] = setTimeout(() => h.classList.remove('on'), 1200);
+}
+
+function hideHint(id) { clearTimeout(hintTimers[id]); document.getElementById(id).classList.remove('on'); }
+
+// ---- Side panel and full screen ----
+
+// toggleSide hides the player list (wide screen), the map widening to the
+// left over its place, or shows it again; remembered in this browser. What
+// is on the map stays where it is on screen (at Fit it fits again).
+function toggleSide(hide) {
+	const live = document.querySelector('.live'), wrap = document.querySelector('.mapwrap');
+	hide = hide === undefined ? !live.classList.contains('wide') : hide;
+	const b = document.getElementById('sideBtn');
+	b.innerHTML = hide ? '&gt;&gt;' : '&lt;&lt;';
+	b.title = hide ? 'Show the player list' : 'Hide the player list and widen the map';
+	b.setAttribute('aria-label', b.title);
+	setLayerPref('side', hide ? '0' : '1');
+	if (live.classList.contains('wide') === hide) return;
+	const left = wrap.getBoundingClientRect().left, wasFit = atFit();
+	live.classList.toggle('wide', hide);
+	const dx = wrap.getBoundingClientRect().left - left;
+	if (!map) return;
+	setEdges(false);
+	map.invalidateSize({ pan: false });
+	if (wasFit) fitMap();
+	else if (dx) map.panBy([dx, 0], { animate: false });
+	setEdges(true);
+	drawScale();
+}
+
+// toggleFull makes the map fill the window, at Fill, or puts it back.
+function toggleFull(on) {
+	const wrap = document.querySelector('.mapwrap');
+	on = on === undefined ? !wrap.classList.contains('full') : on;
+	const c = map.getCenter(), z = map.getZoom(), wasFit = atFit(), pastFill = z > fillZoom() + 1e-6;
+	wrap.classList.toggle('full', on);
+	document.body.style.overflow = on ? 'hidden' : '';
+	const b = document.getElementById('fullBtn');
+	b.textContent = on ? 'Exit' : 'Full';
+	b.title = on ? 'Put the map back in the page (Esc)' : 'Make the map fill the window (Esc to go back)';
+	// Leaflet fires moveend before resize, so with the edges on its pan back
+	// inside them would start before the view is set. Full opens at Fill, or
+	// zoomed in past Fill keeps the spot and zoom (at least Fill, so the wider
+	// window has no empty sides); Exit fits again, or goes back to where it was.
+	setEdges(false);
+	map.invalidateSize({ pan: false });
+	if (on && pastFill) map.setView(c, Math.max(z, fillZoom()), { animate: false });
+	else if (on) fillWidth();
+	else if (wasFit) fitMap();
+	else map.setView(c, Math.max(z, map.getMinZoom()), { animate: false });
+	setEdges(true);
+	drawScale();
+	setTouchDrag();
+}

@@ -1,13 +1,12 @@
 package livemap
 
 import (
+	"database/sql"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
-
-	"database/sql"
 
 	_ "modernc.org/sqlite"
 )

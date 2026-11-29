@@ -1,0 +1,137 @@
+/* Default theme's palette; other themes map these onto their own below. */
+:root {
+	--lm-accent: #e0e0e0; --lm-surface: #1a1a1a; --lm-raised: #222; --lm-ground: #111; --lm-sel: #383838;
+	--lm-line: #333; --lm-line2: #555; --lm-text: #ddd; --lm-text-hi: #fff; --lm-muted: #999; --lm-faint: #666;
+	--lm-overlay: rgba(25,25,25,.9);
+}
+html[data-theme]:not([data-theme="default"]) {
+	--lm-accent: var(--color-accent); --lm-surface: var(--color-surface); --lm-ground: var(--color-bg);
+	--lm-raised: color-mix(in srgb, var(--color-text) 6%, var(--color-surface));
+	--lm-sel: color-mix(in srgb, var(--color-accent) 16%, var(--color-surface));
+	--lm-line: var(--color-divider); --lm-line2: var(--color-neutral-600); --lm-text: var(--color-text); --lm-text-hi: var(--color-text);
+	--lm-muted: var(--color-neutral-400); --lm-faint: var(--color-neutral-500);
+	--lm-overlay: color-mix(in srgb, var(--color-surface) 92%, transparent);
+}
+/* HUD colors and thresholds come from DayZ's scripts (Bohemia Interactive,
+   DayZ Public License; see NOTICE). */
+:root { --hud-white: rgb(220,220,220); --hud-yellow: rgb(220,220,0); --hud-red: rgb(220,0,0); --hud-lblue: rgb(0,206,209); --hud-blue: rgb(30,144,220); }
+.live { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; height: calc(100vh - 210px); min-height: 420px; }
+@media (max-width: 760px) { .live { grid-template-columns: minmax(0, 1fr); height: auto; } .mapwrap { height: 70vh; } }
+/* << on a wide screen: the player list is taken out and the map takes its
+   place, so nothing is left under the map to click or to widen the page. */
+@media (min-width: 761px) { .live.wide { grid-template-columns: minmax(0, 1fr); } .live.wide > .side { display: none; } }
+@media (max-width: 760px) { #sideBtn { display: none; } }
+.mapwrap.full #sideBtn { display: none; }
+/* Portrait phone: a square map first, players two to a row under it. */
+@media (max-width: 760px) and (orientation: portrait) {
+	.live .mapwrap { order: -1; height: auto; min-height: 0; aspect-ratio: 1; max-height: 75svh; }
+	.live .plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.live .prow { grid-template-columns: 9px minmax(0, 1fr); gap: 7px; padding: 7px 8px; }
+	.live .prow .hb { grid-column: 1 / -1; }
+	.live .plist > .empty { grid-column: 1 / -1; }
+}
+.side { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.modline { display: flex; align-items: center; gap: 8px; color: var(--lm-muted); font-size: 13px; }
+.modline .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #81c995; box-shadow: 0 0 6px #81c995; }
+.modline .dot.off { background: #f28b82; box-shadow: 0 0 6px #f28b82; }
+.side input { margin: 0; }
+.plist { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+.prow { display: grid; grid-template-columns: 10px minmax(0, 1fr) 64px; gap: 9px; align-items: center; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 7px 10px; cursor: pointer; text-align: left; color: inherit; font: inherit; font-size: 13px; margin: 0; width: 100%; }
+.prow:hover { border-color: var(--lm-line2); }
+.prow.sel { border-color: var(--lm-accent); background: var(--lm-sel); }
+.prow .d { width: 9px; height: 9px; border-radius: 50%; }
+.prow .n { min-width: 0; }
+.prow .n b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prow .n small { color: var(--lm-muted); display: block; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.flags span { font-size: 10.5px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--lm-line); color: var(--lm-muted); }
+.flags .r, .chip.red { border-color: #8c3b36; color: #f28b82; }
+.flags .a, .chip.amber { border-color: #7d6420; color: #fdd663; }
+.hb { height: 6px; background: var(--lm-ground); border-radius: 3px; overflow: hidden; }
+.hb i { display: block; height: 100%; }
+.empty { color: var(--lm-muted); font-size: 13px; line-height: 1.5; }
+/* No text selection or callout: a long press opens the map's own menu. */
+.mapwrap { position: relative; border: 1px solid var(--lm-line); border-radius: 6px; overflow: hidden; background: var(--lm-ground); min-height: 420px;
+	-webkit-user-select: none; user-select: none; -webkit-touch-callout: none; container: mapwrap / inline-size; }
+/* A popup flipped below its marker (see L.Popup patch). */
+.leaflet-popup.flipped { margin-bottom: 0; }
+.leaflet-popup.flipped .leaflet-popup-tip-container { top: -20px; margin-top: 0; transform: rotate(180deg); }
+.twohint { position: absolute; inset: 0; box-sizing: border-box; z-index: 700; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center;
+	background: rgba(0, 0, 0, .45); color: #fff; font-size: 16px; font-weight: 600; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.twohint.on { opacity: 1; }
+.twohint.minihint { inset: 0 auto auto 0; width: 100%; aspect-ratio: 1; font-size: 14px; border-radius: 6px; z-index: 1002; }
+#map { position: absolute; inset: 0; background: var(--lm-ground); }
+/* Full screen covers the window, under the dialogs. */
+.live .mapwrap.full { position: fixed; inset: 0; z-index: 900; border: none; border-radius: 0; height: auto; min-height: 0; max-height: none; aspect-ratio: auto; order: 0; }
+.leaflet-container { font: inherit; }
+.mapscale { position: absolute; left: 10px; bottom: 10px; z-index: 500; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11.5px; color: var(--lm-text); background: color-mix(in srgb, var(--lm-ground) 80%, transparent); border-radius: 4px; padding: 3px 8px; pointer-events: none; }
+/* The cursor's position on its own line above the scale; the box fits its text. */
+.mapscale .scalerow { display: flex; align-items: center; gap: 8px; }
+.mapscale .bar { height: 5px; border: 1.5px solid currentColor; border-top: 0; box-sizing: border-box; }
+.mapscale .muted { font-size: 11.5px; }
+.mapscale span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mapscale #scaleXY:empty { display: none; }
+.mapbar { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 500; display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; pointer-events: none; }
+/* One row that never overflows: Fit, Fill and Full keep their size; the
+   chips, then Layers and Legend, shrink (with …) instead. */
+.mapbar > * { flex: none; }
+.mapbar #trackBtn, .mapbar .pick, .mapbar .ovwrap { flex: 0 1 auto; min-width: 0; }
+.mapbar #trackBtn, .mapbar .pick, .mapbar .ovwrap > button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mapbar > * { pointer-events: auto; }
+/* Hidden (and not clickable) while zoomed in at the map's top or bottom edge: see edgeBar. */
+.mapbar, .mapscale, #map .leaflet-bottom.leaflet-right { transition: opacity .15s, visibility 0s; }
+:is(.mapbar, .mapscale, #map .leaflet-bottom.leaflet-right).edgehide { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
+.mapbar.menuopen { z-index: 1001; }
+.mapbar button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+.vmark svg { position: absolute; left: -9px; top: -9px; overflow: visible; cursor: pointer; }
+.amark svg { position: absolute; left: -6px; top: -6px; overflow: visible; }
+.vpop a, .idet .props a { color: #8ab4f8; }
+.vmark .vname { position: absolute; left: 11px; top: -8px; white-space: nowrap; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+.amark span { position: absolute; left: 9px; top: -8px; white-space: nowrap; font-size: 11px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+.leaflet-popup-content-wrapper { position: relative; } /* holds the close button */
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+.leaflet-popup-content { margin: 10px 12px; font-size: 13px; line-height: 1.45; min-width: 210px; }
+.leaflet-container a.leaflet-popup-close-button, #popWrap a.leaflet-popup-close-button { color: var(--lm-muted); }
+/* Leaflet styles the close button only inside the map: the same for the card. */
+#popWrap a.leaflet-popup-close-button { position: absolute; top: 0; right: 0; width: 24px; height: 24px; font: 16px/24px Tahoma, Verdana, sans-serif; text-align: center; text-decoration: none; background: transparent; border: none; }
+#popWrap a.leaflet-popup-close-button:hover { color: var(--lm-text-hi); }
+/* On a small map a popup is a card in the middle of the screen, in front of the map (see POPUP_SMALL_W). */
+/* Above Leaflet's controls (+/−, zoom to an area: 1000), under the dialogs. */
+#popWrap { position: fixed; inset: 0; z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.35); }
+#popWrap[hidden] { display: none; }
+#popWrap .leaflet-popup { position: relative !important; left: auto !important; bottom: auto !important; transform: none !important; margin: 0; width: 100%; max-width: 480px; }
+#popWrap .leaflet-popup-content { width: auto !important; min-width: 0; }
+#popWrap .leaflet-popup-content-wrapper { transform: none !important; max-height: calc(100svh - 32px); overflow-y: auto; }
+#popWrap .leaflet-popup-tip-container { display: none; }
+.vpop h4 { margin: 0 0 2px; font-size: 14px; }
+.vpop .ty { color: var(--lm-muted); font-size: 11.5px; font-family: ui-monospace, Consolas, monospace; margin-bottom: 6px; overflow-wrap: anywhere; }
+.vpop .row { display: flex; justify-content: space-between; gap: 12px; }
+.vpop .row span:first-child { color: var(--lm-muted); }
+.vpop .acts { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vpop .acts.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.vpop .acts.pairs button { width: 100%; }
+.vpop .acts.pairs > button:only-child { grid-column: 1 / -1; }
+.vpop .acts button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+.vpop .acts.split { justify-content: space-between; }
+/* Popup buttons keep the popup's look, not the page theme's. */
+.vpop .acts button { margin: 0; padding: 4px 10px; font: inherit; font-size: 12.5px; color: var(--lm-text); background: var(--lm-raised); border: 1px solid var(--lm-line); border-radius: 4px; cursor: pointer; }
+.vpop .acts button:hover { background: var(--lm-sel); border-color: var(--lm-accent); color: var(--lm-text-hi); }
+.vpop .st { font-size: 12px; }
+button.danger { color: #f28b82 !important; border-color: #5c3533 !important; }
+button.danger.go { background: #5c3533 !important; color: #fff !important; border-color: #f28b82 !important; }
+/* Default theme: no red; danger buttons look like the rest. */
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go, html[data-theme="default"] button.bad { color: ButtonText !important; background: ButtonFace !important; border-color: ButtonBorder !important; }
+.vpop .err { color: #f28b82; font-size: 12px; margin-top: 4px; }
+.vpop .err:empty { display: none; }
+.askpair { display: inline-flex; gap: 6px; }
+.ctxpair { display: flex; gap: 4px; }
+.ctxpair button { flex: 1; }
+.vpop .stats2 { display: grid; grid-template-columns: auto 1fr auto auto 1fr; gap: 1px 8px; align-items: baseline; }
+.vpop .stats2 .k { color: var(--lm-muted); }
+.vpop .stats2 .v { text-align: right; min-width: 4.5ch; font-variant-numeric: tabular-nums; }
+.vpop .stats2 .sep { color: var(--lm-faint); }
+/* At most 5 rows; scrolls without a scrollbar (it flashed on every refresh). */
+.vpop .gear { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--lm-line); max-height: calc(14 * 1.45em + 6px); overflow-y: auto; padding-right: 4px; scrollbar-width: none; }
+.vpop .gear .row span:last-child { text-align: right; overflow-wrap: anywhere; }
+.vpop .gear::-webkit-scrollbar { display: none; }
+.vpop .muted { color: var(--lm-muted); font-size: 12px; }

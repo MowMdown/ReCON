@@ -3,13 +3,13 @@ package livemap
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
-
-	"io/fs"
 )
 
 // The mod's JSON reader fills its classes from ReCON's reply, so every
@@ -142,5 +142,66 @@ func TestSyncFlagsAndBadJSON(t *testing.T) {
 	code, out = post(`{"v":1,"mod":"1.0.5","key":"secret","players":[{"alive":"maybe"}]}`)
 	if code != http.StatusBadRequest || !strings.Contains(out["error"].(string), "couldn't read") {
 		t.Errorf("bad JSON: %d %v", code, out)
+	}
+}
+
+// The page links the two bundles, and each bundle's order.txt lists exactly the
+// files in its folder.
+func TestLivePageBundles(t *testing.T) {
+	page, err := os.ReadFile("templates/live.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range []string{"/live/static/live.css", "/live/static/live.js"} {
+		if !strings.Contains(string(page), ref) {
+			t.Errorf("live.html doesn't link %s", ref)
+		}
+	}
+	for dir, ext := range map[string]string{"static/css": ".css", "static/js": ".js"} {
+		list, err := staticFiles.ReadFile(dir + "/order.txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed := map[string]bool{}
+		for _, name := range strings.Fields(string(list)) {
+			if listed[name] {
+				t.Errorf("%s/order.txt lists %s twice", dir, name)
+			}
+			listed[name] = true
+		}
+		sub, _ := fs.Sub(staticFiles, dir)
+		fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(p, ext) {
+				if !listed[p] {
+					t.Errorf("%s/%s is not in order.txt, so the page never loads it", dir, p)
+				}
+				delete(listed, p)
+			}
+			return nil
+		})
+		for name := range listed {
+			t.Errorf("%s/order.txt lists %s, which doesn't exist", dir, name)
+		}
+	}
+}
+
+// A bundle is one response with an ETag, and answers 304 to a repeat request.
+func TestBundleServesETag(t *testing.T) {
+	h, err := bundle("static/js", "text/javascript; charset=utf-8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	h(rec, httptest.NewRequest("GET", "/live/static/live.js", nil))
+	etag := rec.Header().Get("ETag")
+	if rec.Code != 200 || etag == "" || rec.Body.Len() < 1000 {
+		t.Fatalf("first: %d, etag %q, %d bytes", rec.Code, etag, rec.Body.Len())
+	}
+	req := httptest.NewRequest("GET", "/live/static/live.js", nil)
+	req.Header.Set("If-None-Match", etag)
+	rec = httptest.NewRecorder()
+	h(rec, req)
+	if rec.Code != 304 {
+		t.Errorf("repeat with the ETag: %d, want 304", rec.Code)
 	}
 }

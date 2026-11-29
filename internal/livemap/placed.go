@@ -1,9 +1,5 @@
 package livemap
 
-// placed.go is the objects players placed (bases, tents, barrels...), as
-// recon-mod sends them every 30 s, and what is in one when the Live
-// Map asks (like a vehicle's Info).
-
 import (
 	"net/http"
 	"sort"
@@ -12,6 +8,10 @@ import (
 	"sync"
 	"time"
 )
+
+// placed.go is the objects players placed (bases, tents, barrels...), as
+// recon-mod sends them every 30 s, and what is in one when the Live
+// Map asks (like a vehicle's Info).
 
 // Placed is one placed object (ReCON_Placed).
 type Placed struct {

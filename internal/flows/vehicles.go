@@ -2,7 +2,7 @@ package flows
 
 // vehicles.go is !car, !truck, !boat and !vehicle: a mod or admin spawns a
 // whole vehicle in front of themselves, picked by short name and color
-// from the map's vehicles.json (internal/livemap/vehiclefile.go).
+// from the map's vehicles.json (internal/livemap/vehicles.go).
 
 import (
 	"errors"
@@ -29,7 +29,7 @@ var (
 		if !ok {
 			return "", errors.New(class + " isn't an item the server can spawn")
 		}
-		// Replaces their last chat car (livemap/chatcars.go).
+		// Replaces their last chat car (livemap/vehicles.go).
 		if _, err := livemap.SpawnChatVehicle(guid, it.Type, now); err != nil {
 			return "", err
 		}

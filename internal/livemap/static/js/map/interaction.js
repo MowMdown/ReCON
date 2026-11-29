@@ -1,0 +1,390 @@
+// ---- Markers drawn on top of one another ----
+
+// Clicking a marker whose drawn shape touches others' on screen (and those
+// touching them) opens a list of them all; picking one opens its own popup in
+// its place, with ‹ Back to the list. A vehicle brings who is in it, listed
+// under it. A marker touching nothing opens its own popup as before.
+
+// var: drawMarkers and drawVehicles call renderStack, maybe before this line runs.
+var stackPopup = L.popup({ autoPan: false, offset: [0, -6] });
+
+var stack = null, stackBack = false; // stack: { at: latlng, items: [{ k, id, crew }] }
+
+// shapeBox is the screen box of what a marker draws: not its label, nor a
+// hidden part (a dead player's arrow, the selected ring).
+function shapeBox(m) {
+	const el = m.getElement(), svg = el && el.querySelector('svg');
+	if (!svg) return null;
+	let r = null;
+	for (const s of svg.querySelectorAll('path, rect, circle')) {
+		if (s.getAttribute('fill') === 'none') continue;
+		const b = s.getBoundingClientRect();
+		if (!b.width || !b.height) continue;
+		r = r ? [Math.min(r[0], b.left), Math.min(r[1], b.top), Math.max(r[2], b.right), Math.max(r[3], b.bottom)] : [b.left, b.top, b.right, b.bottom];
+	}
+	return r;
+}
+
+// Marks that touch stack (1 px apart with a mouse). On a touch screen a
+// finger can't pick between near-touching marks, so those STACK_TOUCH_PX
+// apart stack too.
+const STACK_TOUCH_PX = 4;
+
+function boxesTouch(a, b, pad) { return a[0] <= b[2] + pad && b[0] <= a[2] + pad && a[1] <= b[3] + pad && b[1] <= a[3] + pad; }
+
+// stackOf is what marker m's stack lists: vehicles (each with its crew),
+// players, predators, placed objects, placed groups.
+function stackOf(m) {
+	const first = shapeBox(m);
+	if (!first) return [m._st];
+	const left = [];
+	for (const set of [markers, vehMarkers, predMarkers, placedMarkers])
+		for (const id in set) { const x = set[id]; if (x !== m && x._st && map.hasLayer(x)) { const b = shapeBox(x); if (b) left.push([x, b]); } }
+	const got = [m], boxes = [first], pad = matchMedia('(pointer: coarse)').matches ? STACK_TOUCH_PX : 1;
+	for (let i = 0; i < boxes.length; i++)
+		for (let j = left.length - 1; j >= 0; j--)
+			if (boxesTouch(boxes[i], left[j][1], pad)) { got.push(left[j][0]); boxes.push(left[j][1]); left.splice(j, 1); }
+	const rank = { veh: 0, ply: 1, pred: 2, obj: 3, grp: 4 }, items = [], seen = new Set();
+	const add = it => { const k = it.k + ':' + it.id; if (!seen.has(k)) { seen.add(k); items.push(it); } };
+	for (const st of got.map(x => x._st).sort((a, b) => rank[a.k] - rank[b.k])) {
+		add({ k: st.k, id: st.id });
+		const v = st.k === 'veh' && vehicles.find(x => x.id === st.id);
+		if (v) for (const p of crewOf(v)) add({ k: 'ply', id: p.guid, crew: true });
+	}
+	return items;
+}
+
+// stackOr opens marker m's stack, or (alone) its own popup with open().
+function stackOr(m, open) {
+	stackBack = false;
+	const items = stackOf(m);
+	if (items.length < 2) { open(); return; }
+	stack = { at: m.getLatLng(), items };
+	if (renderStack(true)) stackPopup.openOn(map);
+}
+
+// stackThing is a stack item's player, vehicle, animal, object or group (null: gone).
+function stackThing(it) {
+	if (it.k === 'ply') return byGuid[it.id] || null;
+	if (it.k === 'veh') return vehicles.find(v => v.id === it.id) || null;
+	if (it.k === 'pred') return predators.find(a => a.id === it.id) || null;
+	if (it.k === 'obj') return placedList.find(o => o.id === it.id) || null;
+	const objs = groupOf(it.id);
+	return objs.length ? objs : null;
+}
+
+function stackHas(k, id) { return !!stack && stack.items.some(it => it.k === k && it.id === id); }
+
+// plyIcon is a player's arrow, pointing up; faded if dead.
+function plyIcon(p) {
+	return '<svg viewBox="-9 -9 18 18"' + (p.alive ? '' : ' opacity=".45"') + '><path d="M0,-8 L5.6,6.4 L0,2.8 L-5.6,6.4 Z" fill="' + colorOf(p.guid) + '" stroke="#111" stroke-width="1.2"/></svg>';
+}
+
+function stackRow(it, i) {
+	const t = stackThing(it);
+	if (!t) return '';
+	let ico, nm, ct = '', title = '';
+	if (it.k === 'veh') { ico = vehShape(vehColor(t), 0); nm = catLabel(t); ct = vehCondition(t.health)[0]; title = t.type; }
+	else if (it.k === 'ply') { ico = plyIcon(t); nm = t.name; ct = it.crew ? (t.driver ? 'driving' : 'passenger') : !t.alive ? 'dead' : t.unconscious ? 'unconscious' : ''; }
+	else if (it.k === 'pred') { const [n, c] = PRED[t.kind] || [item(t.type), '#ccc']; ico = predShape(c, 0); nm = n; ct = Math.round(t.health * 100) + '%'; title = t.type; }
+	else if (it.k === 'obj') { ico = placedSVG(vehCondition(t.health)[1]); nm = placedName(t); ct = vehCondition(t.health)[0]; title = t.type; }
+	else { ico = groupSVG(vehCondition(worstHealth(t))[1]); nm = t.length + ' placed objects'; ct = 'group'; }
+	return '<button type="button"' + (it.crew ? ' class="crew"' : '') + ' onclick="event.stopPropagation(); stackPick(' + i + ')"' + (title ? ' title="' + esc(title) + '"' : '') + '>' +
+		ico + '<span class="nm">' + esc(nm) + '</span><span class="ct">' + esc(ct) + '</span></button>';
+}
+
+// renderStack redraws the open stack popup (or, with force, the closed one
+// about to open); false when nothing in it is left.
+function renderStack(force) {
+	if (!stack || (!force && !stackPopup.isOpen())) return false;
+	const n = stack.items.filter(stackThing).length;
+	if (!n) { map.closePopup(stackPopup); return false; }
+	const h = '<div class="vpop gpop spop" data-noicon><h4>' + n + ' Objects</h4><div class="ty">' + grid(stack.at.lng, stack.at.lat) + '</div>' +
+		'<div class="glist">' + stack.items.map(stackRow).join('') + '</div></div>';
+	stackPopup.setLatLng(stack.at);
+	if (h === stackPopup._html) return true;
+	stackPopup._html = h;
+	const el = stackPopup.getElement(), list = el && el.querySelector('.glist'), top = list ? list.scrollTop : 0;
+	stackPopup.setContent(h);
+	const nl = stackPopup.getElement() && stackPopup.getElement().querySelector('.glist');
+	if (nl) nl.scrollTop = top;
+	return true;
+}
+
+function stackPick(i) {
+	const it = stack && stack.items[i];
+	if (!it || !stackThing(it)) return;
+	stackBack = true;
+	if (it.k === 'ply') openPlayerPopup(it.id);
+	else if (it.k === 'veh') openVehicle(it.id);
+	else if (it.k === 'pred') openPredator(it.id);
+	else if (it.k === 'obj') openPlacedPopup(it.id);
+	else if (keyParts(it.id)[0] === GROUP_M) openGroupPopup(it.id);
+	else { stackBack = false; map.closePopup(stackPopup); zoomToBlock(it.id); }
+}
+
+// backLink is ‹ Back to the stack, atop the popup of something picked from it.
+function backLink(k, id) {
+	if (!stackBack || !stackHas(k, id)) return '';
+	return '<a href="#" class="stback" onclick="event.preventDefault(); event.stopPropagation(); stackReturn()">‹ Back</a>';
+}
+
+function stackReturn() { stackBack = false; if (renderStack(true)) stackPopup.openOn(map); }
+
+// ---- Right-click menus: the map, a player, a vehicle ----
+
+// One menu (#ctx); its items' data-a go to the handler that opened it.
+
+let ctxAt = null, ctxHandle = null;
+
+function closeCtx() { document.getElementById('ctx').hidden = true; ctxAt = null; ctxHandle = null; }
+
+function openCtx(pt, at, html, handle) {
+	const el = document.getElementById('ctx');
+	ctxAt = at; ctxHandle = handle;
+	el.innerHTML = html + '<div class="msg" id="ctxMsg"></div>';
+	el.hidden = false;
+	const wrap = document.querySelector('.mapwrap').getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+	el.style.left = Math.max(4, Math.min(pt.x, wrap.width - w - 4)) + 'px';
+	el.style.top = Math.max(4, Math.min(pt.y, wrap.height - h - 4)) + 'px';
+}
+
+function ctxMsg(text, bad) { const m = document.getElementById('ctxMsg'); if (m) { m.style.color = bad ? '#f28b82' : ''; m.textContent = text; } }
+
+// ctxConfirm turns menu item a into Cancel and the red action, whose click
+// comes back as a + '!'. True when it handled the click.
+function ctxConfirm(clicked, a, label) {
+	const menu = document.getElementById('ctx'), row = menu.querySelector('[data-a="' + a + '"]');
+	if (clicked === a && row) {
+		row.outerHTML = '<div class="ctxpair">' + ctxItem(a + '?no', 'Cancel') + ctxItem(a + '!', label, 'bad go') + '</div>';
+		return true;
+	}
+	if (clicked === a + '?no') {
+		const pair = menu.querySelector('.ctxpair');
+		if (pair) pair.outerHTML = ctxItem(a, label, 'bad');
+		return true;
+	}
+	return false;
+}
+
+function ctxItem(a, text, cls) { return '<button type="button" data-a="' + a + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + text + '</button>'; }
+
+function ctxTeleportList(label, except) {
+	const alive = players.filter(p => p.alive && p.guid !== except).sort((a, b) => a.name.localeCompare(b.name));
+	return '<div class="lbl">' + label + '</div><div class="plist">' + (alive.length
+		? alive.map(p => ctxItem('tp:' + p.guid, esc(p.name))).join('') : '<div class="muted">Nobody is online.</div>') + '</div>';
+}
+
+// ctxAsk turns a teleport list's player into Confirm/Cancel (one slip would
+// move the wrong player). True when it handled a (tp: or tpno:).
+function ctxAsk(a) {
+	const menu = document.getElementById('ctx');
+	const restore = row => { const g = row.dataset.ask, p = byGuid[g]; row.outerHTML = ctxItem('tp:' + g, esc(p ? p.name : g)); };
+	if (a.startsWith('tp:')) {
+		menu.querySelectorAll('.ask').forEach(restore);
+		const g = a.slice(3), b = menu.querySelector('[data-a="tp:' + g + '"]'), p = byGuid[g];
+		if (b) b.outerHTML = '<div class="ask" data-ask="' + g + '"><span>' + esc(p ? p.name : g) + '</span>' +
+			'<button type="button" data-a="tpno:' + g + '">Cancel</button><button type="button" data-a="tpok:' + g + '" class="ok">Confirm</button></div>';
+		return true;
+	}
+	if (a.startsWith('tpno:')) {
+		const row = menu.querySelector('.ask[data-ask="' + a.slice(5) + '"]');
+		if (row) restore(row);
+		return true;
+	}
+	return false;
+}
+
+async function ctxRun(text, path, body) {
+	const at = ctxAt;
+	ctxMsg(text + '…');
+	try {
+		await api('POST', path, body || {});
+		poll();
+		setTimeout(() => { if (ctxAt === at) closeCtx(); }, 900);
+	} catch (err) { ctxMsg(err.message, true); }
+}
+
+document.getElementById('ctx').addEventListener('click', e => {
+	const b = e.target.closest('[data-a]');
+	if (b && ctxHandle) ctxHandle(b.dataset.a);
+});
+
+document.addEventListener('mousedown', e => { if (ctxAt && !e.target.closest('#ctx')) closeCtx(); });
+
+function showCtx(e) {
+	const x = e.latlng.lng, z = e.latlng.lat;
+	if (!(x > 0 && z > 0) || (size && (x > size || z > size))) { closeCtx(); return; }
+	openCtx(e.containerPoint, { x, z },
+		'<div class="hd">' + Math.round(x) + ', ' + Math.round(z) + ' · ' + grid(x, z) + '</div>' + ctxTeleportList('Teleport here') +
+		'<div class="lbl">This spot</div>' + ctxItem('spawn', 'Spawn an item here…'),
+		a => {
+			if (ctxAsk(a)) return;
+			if (a.startsWith('tpok:')) { const p = byGuid[a.slice(5)]; ctxRun('Teleporting ' + (p ? p.name : 'them'), '/api/mod/players/' + a.slice(5) + '/teleport', { x, z, y: 0 }); }
+			else if (a === 'spawn') { closeCtx(); openSpawnAt(x, z); }
+		});
+}
+
+function showPlayerCtx(guid, e) {
+	const p = byGuid[guid];
+	if (!p) return;
+	const following = track && track.kind === 'player' && track.id === guid;
+	openCtx(e.containerPoint, { guid },
+		'<div class="hd">' + esc(p.name) + ' · ' + grid(p.x, p.z) + (p.alive ? '' : ' · dead') + '</div>' +
+		ctxItem('tab:stats', 'Stats') + ctxItem('tab:inventory', 'Inventory') + ctxItem('tab:spawn', 'Spawn Item') + ctxItem('tab:kills', 'Kills & Deaths') +
+		'<div class="lbl">Map</div>' + ctxItem('follow', following ? 'Stop following' : 'Follow Player') + ctxItem('send', 'Teleport to…') +
+		'<div class="lbl">Actions</div>' + ctxItem('heal', 'Heal') + ctxItem('dry', 'Dry') + ctxItem('message', 'Message…'),
+		a => {
+			const tab = t => { closeCtx(); openPlayer(guid); showPTab(t); };
+			if (a.startsWith('tab:')) tab(a.slice(4));
+			else if (a === 'message') { tab('stats'); document.getElementById('msgText').focus(); }
+			else if (a === 'follow') { closeCtx(); setTrack(following ? null : { kind: 'player', id: guid }); }
+			else if (a === 'send') { closeCtx(); startPick(guid); }
+			else if (a === 'heal') ctxRun('Healing ' + p.name, '/api/mod/players/' + guid + '/heal');
+			else if (a === 'dry') ctxRun('Drying ' + p.name, '/api/mod/players/' + guid + '/dry');
+		});
+}
+
+function showVehicleCtx(id, e) {
+	const v = vehicles.find(x => x.id === id);
+	if (!v) return;
+	const following = followingVeh(v), d = vehDriver(v);
+	openCtx(e.containerPoint, { id },
+		'<div class="hd">' + esc(catLabel(v)) + ' · ' + grid(v.x, v.z) + '</div>' +
+		ctxItem('info', 'Info…') + (following ? ctxItem('follow', 'Stop following') : d ? ctxItem('follow', 'Follow ' + esc(d.name)) : '') +
+		ctxTeleportList('Teleport a player beside it') + '<div class="lbl">Vehicle</div>' + ctxItem('delete', 'Delete', 'bad'),
+		a => {
+			if (a === 'info') { closeCtx(); openVehicleInfo(id); }
+			else if (a === 'follow') { closeCtx(); vehicleFollow(id); }
+			else if (ctxAsk(a)) return;
+			// Beside it (3 m east), not on top of it.
+			else if (a.startsWith('tpok:')) { const p = byGuid[a.slice(5)]; ctxRun('Teleporting ' + (p ? p.name : 'them'), '/api/mod/players/' + a.slice(5) + '/teleport', { x: v.x + 3, z: v.z, y: 0 }); }
+			else if (ctxConfirm(a, 'delete', 'Delete')) return;
+			else if (a === 'delete!') { closeCtx(); deleteVehicle(id); }
+		});
+}
+
+// ---- Following a player or vehicle ----
+
+let track = null; // { kind: 'player' | 'vehicle', id }
+
+function trackPos() {
+	if (!track) return null;
+	return track.kind === 'player' ? byGuid[track.id] : vehicles.find(v => v.id === track.id);
+}
+
+function setTrack(t) {
+	track = t;
+	followTrack();
+	renderTrack();
+}
+
+function followTrack() {
+	if (!track) return;
+	const p = trackPos();
+	if (!p) { track = null; renderTrack(); return; }
+	map.panTo([p.z, p.x], { animate: true, duration: 0.4 });
+}
+
+// trackLatLng is where who (or what) is followed is, or null.
+function trackLatLng() { const p = trackPos(); return p ? L.latLng(p.z, p.x) : null; }
+
+function renderTrack() {
+	// A pinch zooms on the center (where they are) while following, without moving the map.
+	if (map) map.options.touchZoom = track ? 'center' : true;
+	const b = document.getElementById('trackBtn'), p = trackPos();
+	b.hidden = !track;
+	if (track) b.textContent = 'Following ' + (track.kind === 'player' ? (p ? p.name : '') : (p ? catLabel(p) : '')) + ' ✕';
+}
+
+// ---- Send a player to the next spot clicked ----
+
+let pickSend = null; // the GUID of the player to send
+
+function startPick(guid) {
+	pickSend = guid;
+	document.getElementById('map').classList.add('picking');
+	const b = document.getElementById('pickBanner'), p = byGuid[guid];
+	b.hidden = false;
+	b.textContent = 'Click where to send ' + (p ? p.name : 'them') + ' · Esc cancels';
+}
+
+function endPick() {
+	pickSend = null;
+	document.getElementById('map').classList.remove('picking');
+	document.getElementById('pickBanner').hidden = true;
+}
+
+async function pickClick(e) {
+	if (!pickSend) return;
+	const guid = pickSend, x = e.latlng.lng, z = e.latlng.lat, b = document.getElementById('pickBanner');
+	if (!(x > 0 && z > 0) || (size && (x > size || z > size))) { b.textContent = 'That spot is off the map: click on it · Esc cancels'; return; }
+	endPick();
+	try { await api('POST', '/api/mod/players/' + guid + '/teleport', { x, z, y: 0 }); poll(); }
+	catch (err) { b.hidden = false; b.textContent = 'Not sent: ' + err.message; setTimeout(() => { if (!pickSend) b.hidden = true; }, 5000); }
+}
+
+// ---- Spawn here (the map's menu) ----
+
+let sAt = null, sSel = null;
+
+async function openSpawnAt(x, z) {
+	sAt = { x, z }; sSel = null;
+	document.getElementById('sWhere').textContent = Math.round(x) + ', ' + Math.round(z) + ' · ' + grid(x, z);
+	document.getElementById('sErr').textContent = '';
+	document.getElementById('sLast').textContent = '';
+	document.getElementById('sModal').style.display = 'flex';
+	document.getElementById('sFind').focus();
+	renderSpawnAt();
+	if (!catalog) { await fetchCatalog(); renderSpawnAt(); }
+}
+
+function closeSpawnAt() { document.getElementById('sModal').style.display = 'none'; sAt = null; }
+
+function renderSpawnAt() {
+	const list = document.getElementById('sList');
+	if (!catalog) { list.innerHTML = '<div class="empty">Loading…</div>'; document.getElementById('sAZ').innerHTML = ''; renderSpawnPick(); return; }
+	const words = document.getElementById('sFind').value.toLowerCase().split(/\s+/).filter(Boolean);
+	const kind = document.getElementById('sKind').value;
+	const hits = catalog.filter(it => (!kind || it.kind === kind) && words.every(w => it.find.includes(w)));
+	const seen = {};
+	list.innerHTML = hits.length ? itemRows(hits, sSel, seen) : '<div class="empty">No item matches.</div>';
+	list.scrollTop = 0;
+	document.getElementById('sAZ').innerHTML = azBar(seen);
+	renderSpawnPick();
+}
+
+function renderSpawnPick() {
+	const it = sSel && catalogBy[sSel], vehicle = it && it.kind === 'vehicle', cnt = document.getElementById('sCount');
+	document.getElementById('sPick').textContent = it ? catName(it) : (catalog ? catalog.length.toLocaleString() + ' items' : '');
+	if (vehicle) cnt.value = 1;
+	cnt.disabled = !!vehicle;
+}
+
+document.getElementById('sFind').addEventListener('input', renderSpawnAt);
+
+document.getElementById('sKind').addEventListener('change', renderSpawnAt);
+
+document.getElementById('sList').addEventListener('click', e => {
+	const t = e.target.closest('[data-type]');
+	if (!t) return;
+	sSel = t.getAttribute('data-type');
+	document.querySelectorAll('#sList .sprow.sel').forEach(r => r.classList.remove('sel'));
+	t.classList.add('sel');
+	renderSpawnPick();
+});
+
+async function doSpawnAt() {
+	const err = document.getElementById('sErr');
+	err.textContent = '';
+	if (!sAt) return;
+	if (!sSel) { err.textContent = 'Pick an item to spawn.'; return; }
+	const n = parseInt(document.getElementById('sCount').value, 10);
+	if (!(n >= 1 && n <= 20)) { err.textContent = 'Spawn 1 to 20 at a time.'; return; }
+	try {
+		await api('POST', '/api/mod/world/spawnAt', { text: sSel, value: n, x: sAt.x, z: sAt.z });
+		const it = catalogBy[sSel];
+		document.getElementById('sLast').textContent = 'Sent: ' + (n > 1 ? n + ' × ' : '') + (it ? catName(it) : sSel) + ' · ' + new Date().toLocaleTimeString();
+		poll();
+	} catch (e) { err.textContent = e.message; }
+}
