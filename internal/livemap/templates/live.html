@@ -130,6 +130,8 @@ html[data-theme]:not([data-theme="default"]) {
 .vpop .st { font-size: 12px; }
 button.danger { color: #f28b82 !important; border-color: #5c3533 !important; }
 button.danger.go { background: #5c3533 !important; color: #fff !important; border-color: #f28b82 !important; }
+/* Default theme: no red; danger buttons look like the rest. */
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go { color: ButtonText !important; background: ButtonFace !important; border-color: ButtonBorder !important; }
 .vpop .err, .lm-err { color: #f28b82; font-size: 12px; margin-top: 4px; }
 .vpop .err:empty, .lm-err:empty { display: none; }
 .askpair { display: inline-flex; gap: 6px; }
@@ -1848,14 +1850,14 @@ async function deleteVehicle(id) {
 
 // ---- Confirm in place, layer preferences, the Layers and Legend menus --------
 
-// confirmPair is a red button that, clicked, turns into Cancel and the red
-// action in place. key names what it is for (one at a time); go is the
+// confirmPair is a red button that, clicked, turns into Cancel and Confirm
+// in place. key names what it is for (one at a time); go is the
 // onclick JavaScript that does it.
 let confirming = null;
 function confirmPair(key, label, go, title) {
 	if (confirming === key)
 		return '<button type="button" onclick="event.stopPropagation(); cancelConfirm()">Cancel</button>' +
-			'<button type="button" class="danger go" onclick="event.stopPropagation(); confirming = null; ' + go + '">' + label + '</button>';
+			'<button type="button" class="danger go" onclick="event.stopPropagation(); confirming = null; ' + go + '">Confirm</button>';
 	return '<button type="button" class="danger" onclick="event.stopPropagation(); askConfirm(\'' + key + '\')"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + '</button>';
 }
 // inlineConfirm does the same for a button that isn't redrawn.
@@ -1864,7 +1866,7 @@ function inlineConfirm(btn, label, go) {
 	btn.dataset.asking = '1';
 	const wrap = document.createElement('span');
 	wrap.className = 'askpair';
-	wrap.innerHTML = '<button type="button">Cancel</button><button type="button" class="danger go">' + esc(label) + '</button>';
+	wrap.innerHTML = '<button type="button">Cancel</button><button type="button" class="danger go">Confirm</button>';
 	const done = () => { wrap.remove(); btn.hidden = false; delete btn.dataset.asking; };
 	wrap.children[0].onclick = e => { e.stopPropagation(); done(); };
 	wrap.children[1].onclick = e => { e.stopPropagation(); done(); go(); };

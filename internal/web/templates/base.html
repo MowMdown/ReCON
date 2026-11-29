@@ -64,6 +64,8 @@ html[data-theme]:not([data-theme="default"]) .verline { color: var(--color-neutr
    button was, never a browser pop-up. Messages: a line in the page or form. */
 button.danger { color: #f28b82; border-color: #5c3533; }
 button.danger.go { background: #5c3533; color: #fff; border-color: #f28b82; }
+/* Default theme: no red; danger buttons look like the rest. */
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go { color: ButtonText !important; background: ButtonFace !important; border-color: ButtonBorder !important; }
 .askpair { display: inline-flex; gap: 6px; }
 .pagemsg, .formerr { margin: 6px 0; font-size: 13px; white-space: pre-line; }
 .pagemsg:empty, .formerr:empty { display: none; }
