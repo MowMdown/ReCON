@@ -43,8 +43,11 @@
 html[data-theme="default"] .chip { background: #fff; color: #000; border-color: #767676; }
 html[data-theme="default"] .chip:hover { border-color: #000; }
 html[data-theme="default"] .chip.on { background: #c8c8c8; border-color: #000; color: #000; font-weight: 600; }
-/* One height for the page's buttons (with or without a theme icon). */
-.top button, .eco-detail .acts button, .pro-tools button, .askpair button { box-sizing: border-box; height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* Buttons sized as on the Flows page: their own padding, in a flex row
+   that stretches each to the row's height (with or without a theme icon). */
+.top > div { display: flex; align-items: stretch; flex-wrap: wrap; gap: 5px; }
+.askpair { display: inline-flex; align-items: stretch; gap: 5px; }
+.pro-tools { align-items: stretch !important; }
 /* Dropdowns as tall as the number fields. */
 .eco-detail select { box-sizing: border-box; padding: 8px; font: inherit; font-size: 14px; }
 /* The item's spawn places and tiers: 4 to a row, fixed in place when clicked. */

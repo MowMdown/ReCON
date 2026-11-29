@@ -131,7 +131,7 @@ html[data-theme]:not([data-theme="default"]) {
 button.danger { color: #f28b82 !important; border-color: #5c3533 !important; }
 button.danger.go { background: #5c3533 !important; color: #fff !important; border-color: #f28b82 !important; }
 /* Default theme: no red; danger buttons look like the rest. */
-html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go { color: ButtonText !important; background: ButtonFace !important; border-color: ButtonBorder !important; }
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go, html[data-theme="default"] button.bad { color: ButtonText !important; background: ButtonFace !important; border-color: ButtonBorder !important; }
 .vpop .err, .lm-err { color: #f28b82; font-size: 12px; margin-top: 4px; }
 .vpop .err:empty, .lm-err:empty { display: none; }
 .askpair { display: inline-flex; gap: 6px; }
@@ -474,6 +474,8 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .pbox #fSpawn .splist { flex: 1; min-height: 120px; max-height: none; }
 .pbox .killhead { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
 .pbox .killhead button { margin: 0 0 0 auto; font-size: 13px; }
+.pbox .killhead .askpair { margin-left: auto; }
+.pbox .killhead .askpair button { margin: 0; }
 #fTeleport { align-items: center; }
 #fTeleport .tpopts { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; min-width: 0; }
 #fTeleport .tpopt { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
