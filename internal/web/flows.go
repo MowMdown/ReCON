@@ -151,16 +151,23 @@ type flowFileEntry struct {
 
 type flowFile struct {
 	Flows []flowFileEntry `json:"flows"`
+	// ChatCommands is every chat command's settings (on/off, cooldowns,
+	// messages, ...), when they were picked for export.
+	ChatCommands flows.ChatSettings `json:"chatCommands,omitempty"`
 }
 
 // handleFlowExport serves the flows, in list order, as a downloadable
 // flows.json: every flow, or with ?ids=0,3,5 (the Export dialog's ticked
-// flows) only those. Enabled/disabled state is not exported.
+// flows) only those (ids= with none: no flows). ?chat=1 adds the chat
+// commands' settings. Enabled/disabled state is not exported.
 func handleFlowExport(w http.ResponseWriter, r *http.Request) {
 	var want map[int64]bool // nil: every flow
-	if ids := strings.TrimSpace(r.URL.Query().Get("ids")); ids != "" {
+	if r.URL.Query().Has("ids") {
 		want = map[int64]bool{}
-		for _, s := range strings.Split(ids, ",") {
+		for _, s := range strings.Split(r.URL.Query().Get("ids"), ",") {
+			if strings.TrimSpace(s) == "" {
+				continue
+			}
 			id, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
 			if err != nil || id < 0 {
 				fail(w, http.StatusBadRequest, "ids: a comma-separated list of flow numbers")
@@ -182,6 +189,9 @@ func handleFlowExport(w http.ResponseWriter, r *http.Request) {
 		out.Flows = append(out.Flows, flowFileEntry{Name: f.Name, Trigger: f.Trigger, Schedule: f.Schedule,
 			Delay: f.Delay, Steps: f.Steps, OnStop: f.OnStop})
 	}
+	if r.URL.Query().Get("chat") == "1" {
+		out.ChatCommands = flows.CurrentChatSettings()
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", `attachment; filename="flows.json"`)
 	enc := json.NewEncoder(w)
@@ -193,16 +203,24 @@ func handleFlowExport(w http.ResponseWriter, r *http.Request) {
 // handleFlowImport appends every flow in a flows.json body to the bottom of
 // the list, disabled. A taken name gets " (2)", " (3)", ...; a name over
 // flows.MaxNameLen is shortened; flows that fail the usual checks are skipped
-// and reported.
+// and reported. Chat commands in the body replace the current settings.
 func handleFlowImport(w http.ResponseWriter, r *http.Request) {
 	var in flowFile
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&in); err != nil {
 		fail(w, http.StatusBadRequest, "not a valid flows file: "+err.Error())
 		return
 	}
-	if len(in.Flows) == 0 {
-		fail(w, http.StatusBadRequest, "no flows in file")
+	if len(in.Flows) == 0 && in.ChatCommands == nil {
+		fail(w, http.StatusBadRequest, "no flows or chat commands in file")
 		return
+	}
+	chat := false
+	if in.ChatCommands != nil {
+		if _, err := flows.SaveChatSettings(in.ChatCommands); err != nil {
+			fail(w, http.StatusBadRequest, "chat commands: "+err.Error())
+			return
+		}
+		chat = true
 	}
 	existing, err := flows.List()
 	if err != nil {
@@ -234,7 +252,7 @@ func handleFlowImport(w http.ResponseWriter, r *http.Request) {
 		taken[strings.ToLower(name)] = true
 		added++
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "added": added, "skipped": skipped})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "added": added, "skipped": skipped, "chat": chat})
 }
 
 // handleFlowPreview returns the edit dialog's plain-English summary.
