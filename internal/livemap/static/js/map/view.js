@@ -130,6 +130,8 @@ function setTouchDrag() {
 // an area (drag a box around it; letting go zooms to fit the box). It stays on
 // until clicked again or Esc. Marks can't be clicked meanwhile.
 let boxMode = false, boxEndedAt = 0;
+// boxFor is what the box is for: 'zoom', or 'clean' (pick an area to clean up).
+let boxFor = 'zoom';
 
 const BoxControl = L.Control.extend({
 	options: { position: 'bottomright' },
@@ -138,20 +140,33 @@ const BoxControl = L.Control.extend({
 		a.href = '#'; a.id = 'boxBtn'; a.setAttribute('role', 'button');
 		a.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
 			'<rect x="2" y="2" width="12" height="12" rx="1" stroke-dasharray="2.5 2"/><path d="M8 5.5v5M5.5 8h5"/></svg>';
+		const c = L.DomUtil.create('a', '', bar);
+		c.href = '#'; c.id = 'cleanBtn'; c.setAttribute('role', 'button'); c.title = 'Clean up an area: remove loose items, bodies, zombies or animals';
+		c.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
+			'<path d="M10.5 2.5l-4 6M4 8.5l5 3-1.5 2.5h-5z"/></svg>';
 		L.DomEvent.disableClickPropagation(bar);
-		L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!boxMode); });
+		L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!(boxMode && boxFor === 'zoom'), 'zoom'); });
+		L.DomEvent.on(c, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!(boxMode && boxFor === 'clean'), 'clean'); });
 		return bar;
 	},
 	onRemove() { },
 });
 
-function setBoxMode(on) {
+function setBoxMode(on, purpose) {
 	boxMode = on;
-	const b = document.getElementById('boxBtn');
+	if (purpose) boxFor = purpose;
+	const b = document.getElementById('boxBtn'), c = document.getElementById('cleanBtn');
 	if (b) {
-		b.classList.toggle('on', on);
-		b.setAttribute('aria-pressed', on ? 'true' : 'false');
-		b.title = on ? 'Drag a box to zoom to it; click to move the map again (Esc)' : 'Zoom to an area: drag a box around it';
+		const z = on && boxFor === 'zoom';
+		b.classList.toggle('on', z);
+		b.setAttribute('aria-pressed', z ? 'true' : 'false');
+		b.title = z ? 'Drag a box to zoom to it; click to move the map again (Esc)' : 'Zoom to an area: drag a box around it';
+	}
+	if (c) {
+		const k = on && boxFor === 'clean';
+		c.classList.toggle('on', k);
+		c.setAttribute('aria-pressed', k ? 'true' : 'false');
+		c.title = k ? 'Drag a box around what to clean up (Esc to stop)' : 'Clean up an area: remove loose items, bodies, zombies or animals';
 	}
 	map.getContainer().classList.toggle('boxing', on);
 	setTouchDrag();
@@ -185,7 +200,9 @@ function initBoxZoom() {
 		stop();
 		if (!drew) return;
 		boxEndedAt = Date.now(); // the click that follows the drag isn't a click on the map
-		if (e.type === 'pointerup') map.fitBounds(L.latLngBounds(map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to)));
+		if (e.type !== 'pointerup') return;
+		if (boxFor === 'clean') openCleanup(s.to, map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to));
+		else map.fitBounds(L.latLngBounds(map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to)));
 	};
 	el.addEventListener('pointerup', end);
 	el.addEventListener('pointercancel', end);

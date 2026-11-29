@@ -59,6 +59,7 @@ function showPTab(name) {
 	});
 	document.querySelectorAll('#pModal .ppane').forEach(p => p.hidden = p.dataset.ppane !== name);
 	if (name === 'spawn') loadItems();
+	if (name === 'activity') loadActivity();
 }
 
 document.getElementById('pTabs').addEventListener('click', e => {
@@ -228,14 +229,25 @@ function renderPlayer() {
 		// Apart from the bars (redrawn every second), so a click on Save isn't lost.
 		const save = document.getElementById('pSave');
 		if (save.getAttribute('data-n') !== String(n)) { save.innerHTML = foot; save.setAttribute('data-n', n); }
+		// [color, text, cure (clicking it takes that one away), the illness's bit]
 		const chips = [];
-		chips.push(p.bleeding ? ['red', 'Bleeding · ' + p.bleeding + (p.bleeding === 1 ? ' wound' : ' wounds')] : ['', 'Not bleeding']);
-		(p.illnesses || []).forEach(i => chips.push(['amber', i[0].toUpperCase() + i.slice(1)]));
-		if (p.wet) chips.push(['blue', 'Wet']);
-		chips.push(p.brokenLegs === 1 ? ['red', 'Broken legs'] : p.brokenLegs === 2 ? ['amber', 'Legs splinted'] : ['', 'Legs fine']);
-		chips.push(p.unconscious ? ['red', 'Knocked out'] : ['', 'Conscious']);
-		chips.push(p.restrained ? ['amber', 'Restrained'] : ['', 'Not restrained']);
-		document.getElementById('pChips').innerHTML = chips.map(([c, t]) => '<span class="chip ' + c + '">' + esc(t) + '</span>').join('');
+		chips.push(p.bleeding ? ['red', 'Bleeding · ' + p.bleeding + (p.bleeding === 1 ? ' wound' : ' wounds'), 'bleeding'] : ['', 'Not bleeding']);
+		const bits = [];
+		for (let b = 0; b < 11; b++) if (p.agents & (1 << b)) bits.push(1 << b); // in the order illnesses names them
+		(p.illnesses || []).forEach((i, n) => chips.push(['amber', i[0].toUpperCase() + i.slice(1), 'illness', bits[n]]));
+		if (p.wet) chips.push(['blue', 'Wet', 'wet']);
+		chips.push(p.brokenLegs === 1 ? ['red', 'Broken legs', 'legs'] : p.brokenLegs === 2 ? ['amber', 'Legs splinted', 'legs'] : ['', 'Legs fine']);
+		chips.push(p.unconscious ? ['red', 'Knocked out', 'unconscious'] : ['', 'Conscious']);
+		chips.push(p.restrained ? ['amber', 'Restrained', 'restrained'] : ['', 'Not restrained']);
+		const chipHTML = chips.map(([c, t, cure, bit]) => cure
+			? '<button type="button" class="chip cure ' + c + '" data-cure="' + cure + '" data-bit="' + (bit || 0) + '" title="Click to cure">' + esc(t) + '</button>'
+			: '<span class="chip ' + c + '">' + esc(t) + '</span>').join('');
+		const chipBox = document.getElementById('pChips');
+		if (chipBox.innerHTML !== chipHTML) chipBox.innerHTML = chipHTML; // unchanged: keep it, so a click isn't lost
+		for (const [id, on] of [['tgGod', p.god], ['tgAI', p.aiIgnore], ['tgFreeze', p.frozen]]) {
+			const b = document.getElementById(id);
+			b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+		}
 		document.getElementById('tHands').textContent = p.hands ? handsOf(p) : 'Nothing';
 		document.getElementById('tVehicle').textContent = p.vehicle ? vehicleOf(p) : 'On foot';
 		document.getElementById('tKD').innerHTML = p.kills + ' / ' + p.deaths + ' <span class="s">this session</span>';
@@ -424,6 +436,13 @@ function cmdText(c) {
 		case 'rainThresholds': return 'Rain between ' + Math.round(c.min * 100) + '% and ' + Math.round(c.max * 100) + '% overcast';
 		case 'date': return 'In-game time ' + c.year + '-' + pad(c.month) + '-' + pad(c.day) + ' ' + pad(c.hour) + ':' + pad(c.minute);
 		case 'freezeTime': return c.value ? 'Freeze time' : 'Unfreeze time';
+		case 'god': return c.value ? 'God mode on' : 'God mode off';
+		case 'aiIgnore': return c.value ? 'AI ignore on' : 'AI ignore off';
+		case 'freeze': return c.value ? 'Freeze' : 'Unfreeze';
+		case 'cure': return 'Cure ' + (c.text === 'illness' ? 'an illness' : ({ bleeding: 'bleeding', legs: 'broken legs', unconscious: 'knocked out', restrained: 'restraints' })[c.text] || esc(c.text));
+		case 'curse': return ({ bleed: 'Curse: bleed', legs: 'Curse: break legs', knockout: 'Curse: knock out' })[c.text] || 'Curse';
+		case 'broadcast': return 'Message everyone “' + esc(c.text) + '”' + (c.status === 'done' ? ' · ' + c.count + ' got it' : '');
+		case 'cleanup': return (c.value ? 'Cleaned up ' : 'Counted ') + esc(c.text.replace(/,/g, ', ')) + (c.status === 'done' ? ': ' + c.count : '');
 		case 'deleteVehicle': return 'Delete a vehicle';
 		case 'restore': return 'Restore saved items';
 		case 'removeEntity': return 'Remove ' + esc(c.stat ? item(c.stat) : 'an object');

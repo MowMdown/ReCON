@@ -162,3 +162,11 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .killkinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
 .killkinds button { margin: 0; padding: 2px 10px; font-size: 12px; border-radius: 10px; background: transparent; border: 1px solid var(--lm-line); color: var(--lm-muted); }
 .killkinds button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+
+/* Activity tab and trail */
+.actbar { gap: 8px; margin-bottom: 10px; }
+.acttiles { grid-template-columns: repeat(3, 1fr); }
+.acttiles .tile.bad .v { color: #f28b82; }
+#actList tr { cursor: pointer; }
+#actList tr.flagged td { color: #f28b82; }
+.actmark { display: flex; align-items: center; justify-content: center; font-size: 15px; text-shadow: 0 0 3px #000, 0 0 2px #000; }

@@ -84,7 +84,7 @@ function stackRow(it, i) {
 	const t = stackThing(it);
 	if (!t) return '';
 	let ico, nm, ct = '', title = '';
-	if (it.k === 'veh') { ico = vehShape(vehColor(t), 0); nm = catLabel(t); ct = vehCondition(t.health)[0]; title = t.type; }
+	if (it.k === 'veh') { ico = vehShape(vehColor(t), 0, vehRuined(t)); nm = catLabel(t); ct = vehCondition(t.health)[0]; title = t.type; }
 	else if (it.k === 'ply') { ico = plyIcon(t); nm = t.name; ct = it.crew ? (t.driver ? 'driving' : 'passenger') : !t.alive ? 'dead' : t.unconscious ? 'unconscious' : ''; }
 	else if (it.k === 'pred') { const [n, c] = PRED[t.kind] || [item(t.type), '#ccc']; ico = predShape(c, 0); nm = n; ct = Math.round(t.health * 100) + '%'; title = t.type; }
 	else if (it.k === 'obj') { ico = placedSVG(vehCondition(t.health)[1]); nm = placedName(t); ct = vehCondition(t.health)[0]; title = t.type; }
@@ -137,7 +137,7 @@ function stackReturn() { stackBack = false; if (renderStack(true)) stackPopup.op
 
 let ctxAt = null, ctxHandle = null;
 
-function closeCtx() { document.getElementById('ctx').hidden = true; ctxAt = null; ctxHandle = null; }
+function closeCtx() { document.getElementById('ctx').hidden = true; ctxAt = null; ctxHandle = null; if (cleanRect) { cleanRect.remove(); cleanRect = null; } }
 
 function openCtx(pt, at, html, handle) {
 	const el = document.getElementById('ctx');
@@ -388,3 +388,56 @@ async function doSpawnAt() {
 		poll();
 	} catch (e) { err.textContent = e.message; }
 }
+
+// ---- Area cleanup: the box tool's second mode ----
+
+let cleanRect = null;
+const CLEAN_KINDS = [['items', 'Loose items'], ['bodies', 'Bodies'], ['zombies', 'Zombies'], ['animals', 'Animals']];
+
+// openCleanup shows what can be cleaned up in the box from a to b (map
+// points): pick kinds, Count, then Remove. Vehicles, what players placed
+// and live players are never touched.
+function openCleanup(pt, a, b) {
+	const box = { x: Math.min(a.lng, b.lng), z: Math.min(a.lat, b.lat), x2: Math.max(a.lng, b.lng), z2: Math.max(a.lat, b.lat) };
+	if (cleanRect) cleanRect.remove();
+	cleanRect = L.rectangle([[box.z, box.x], [box.z2, box.x2]], { color: '#f28b82', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
+	const w = Math.round(box.x2 - box.x), h = Math.round(box.z2 - box.z);
+	const kinds = CLEAN_KINDS.map(([k, t]) => '<label class="ckind"><input type="checkbox" data-kind="' + k + '"' + (k === 'items' ? ' checked' : '') + '> ' + t + '</label>').join('');
+	openCtx(pt, box, '<div class="hd">Clean up ' + w + ' × ' + h + ' m</div>' + kinds +
+		'<div class="muted small">Never vehicles, bases, tents, storage or live players.</div>' +
+		'<div id="cleanBtns">' + ctxItem('count', 'Count') + '</div>',
+		async act => {
+			const text = [...document.querySelectorAll('#ctx [data-kind]:checked')].map(c => c.dataset.kind).join(',');
+			if (!text) { ctxMsg('Pick what to remove.', true); return; }
+			if (act === 'count' || act === 'remove!') {
+				const remove = act === 'remove!';
+				ctxMsg(remove ? 'Removing…' : 'Counting…');
+				const c = await cleanupRun(Object.assign({ text, value: remove ? 1 : 0 }, box));
+				if (!c) return;
+				if (remove) { ctxMsg('Removed ' + c.count + '.'); document.getElementById('cleanBtns').innerHTML = ''; setTimeout(closeCleanup, 1500); return; }
+				ctxMsg(c.count ? c.count + ' found.' : 'Nothing found.');
+				document.getElementById('cleanBtns').innerHTML = ctxItem('count', 'Count again') + (c.count ? ctxItem('remove', 'Remove ' + c.count, 'bad') : '');
+			} else ctxConfirm(act, 'remove', 'Remove');
+		});
+	document.querySelectorAll('#ctx [data-kind]').forEach(c => c.addEventListener('change', () => {
+		document.getElementById('cleanBtns').innerHTML = ctxItem('count', 'Count'); ctxMsg('');
+	}));
+}
+
+// cleanupRun sends a cleanup and waits for the mod's answer (the command with its count).
+async function cleanupRun(body) {
+	let id;
+	try { id = (await api('POST', '/api/mod/world/cleanup', body)).command.id; }
+	catch (e) { ctxMsg(e.message, true); return null; }
+	for (let i = 0; i < 40; i++) {
+		await new Promise(r => setTimeout(r, 500));
+		await poll();
+		const c = commands.find(o => o.id === id);
+		if (c && c.status === 'done') return c;
+		if (c && (c.status === 'failed' || c.status === 'expired')) { ctxMsg(c.error || 'It didn\'t go through.', true); return null; }
+	}
+	ctxMsg('No answer from the mod.', true);
+	return null;
+}
+
+function closeCleanup() { closeCtx(); }

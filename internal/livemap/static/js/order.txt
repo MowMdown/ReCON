@@ -7,5 +7,6 @@ placed.js
 players/list.js
 players/dialog.js
 players/tools.js
+players/activity.js
 map/interaction.js
 app.js

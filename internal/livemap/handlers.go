@@ -187,6 +187,7 @@ func handleModAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Action = r.PathValue("action")
+	c.Notice = adminNotice(c)
 	cs, err := Queue(r.PathValue("guid"), c, time.Now())
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())

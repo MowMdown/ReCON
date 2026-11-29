@@ -150,6 +150,10 @@ func TestQueueChecks(t *testing.T) {
 		{Action: "teleport"},
 		{Action: "message", Text: "  "},
 		{Action: "teleportTo", Target: guid(steamB)},
+		{Action: "god", Value: 2},
+		{Action: "cure", Text: "boredom"},
+		{Action: "cure", Text: "illness", Value: 3},
+		{Action: "curse", Text: "rain"},
 	} {
 		if _, err := Queue(g, c, now); err == nil {
 			t.Errorf("%+v accepted", c)
@@ -158,8 +162,49 @@ func TestQueueChecks(t *testing.T) {
 	if _, err := Queue(guid(steamB), Command{Action: "heal"}, now); err == nil {
 		t.Error("queued for a player who isn't online")
 	}
-	if _, err := Queue(g, Command{Action: "set", Stat: "blood", Value: 2500}, now); err != nil {
+	for _, c := range []Command{
+		{Action: "set", Stat: "blood", Value: 2500},
+		{Action: "god", Value: 1}, {Action: "aiIgnore", Value: 0}, {Action: "freeze", Value: 1},
+		{Action: "cure", Text: "legs"}, {Action: "cure", Text: "illness", Value: 4},
+		{Action: "curse", Text: "bleed"}, {Action: "curse", Text: "knockout"},
+	} {
+		if _, err := Queue(g, c, now); err != nil {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+}
+
+func TestBroadcastAndCleanupChecks(t *testing.T) {
+	setup(t)
+	now := time.Now()
+	Sync(syncReq(PlayerState{SteamID: steamA}), now)
+	for _, c := range []Command{
+		{Action: "broadcast", Text: " "},
+		{Action: "cleanup", X: 100, Z: 100, X2: 100, Z2: 300, Text: "items"},
+		{Action: "cleanup", X: 100, Z: 100, X2: 700, Z2: 300, Text: "items"},
+		{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Text: "players"},
+		{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Text: ""},
+	} {
+		if _, err := QueueWorld(c, now); err == nil {
+			t.Errorf("%+v accepted", c)
+		}
+	}
+	cs, err := QueueWorld(Command{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Text: " items, bodies "}, now)
+	if err != nil || cs.Text != "items,bodies" {
+		t.Fatalf("cleanup: %+v %v", cs, err)
+	}
+	if _, err := QueueWorld(Command{Action: "broadcast", Text: "Restart in 5"}, now); err != nil {
 		t.Error(err)
+	}
+	// The count comes back with the result.
+	req := syncReq(PlayerState{SteamID: steamA})
+	Sync(req, now.Add(time.Second))
+	req.Results = []Result{{ID: cs.ID, OK: true, Count: 12}}
+	Sync(req, now.Add(2*time.Second))
+	for _, c := range Commands("") {
+		if c.ID == cs.ID && (c.Status != "done" || c.Count != 12) {
+			t.Errorf("cleanup result %+v", c)
+		}
 	}
 }
 
@@ -324,6 +369,9 @@ func openTestDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := openMapState(d); err != nil {
+		t.Fatal(err)
+	}
+	if err := openActivity(d); err != nil {
 		t.Fatal(err)
 	}
 	if err := openInvSaves(d); err != nil {

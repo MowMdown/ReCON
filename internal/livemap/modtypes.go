@@ -163,6 +163,10 @@ type PlayerState struct {
 	Driver    Flag `json:"driver"`
 	Kills     int  `json:"kills"`
 	Deaths    int  `json:"deaths"`
+	// ReCON's toggles on them: no damage, AI ignores them, held in place.
+	God      Flag `json:"god"`
+	AIIgnore Flag `json:"aiIgnore"`
+	Frozen   Flag `json:"frozen"`
 	// Inv: Inventory was read (only for watched players). Kept apart from
 	// the live state (see InventoryOf), so the players list stays small.
 	Inv       Flag   `json:"inv"`
@@ -232,6 +236,21 @@ type Event struct {
 	Y          float64 `json:"y"`
 	Z          float64 `json:"z"`
 	At         int     `json:"at"`
+	// hit: the body part, the ammo, the health, blood and shock taken, and
+	// the health left.
+	Zone      string  `json:"zone"`
+	Ammo      string  `json:"ammo"`
+	Damage    float64 `json:"damage"`
+	BloodLoss float64 `json:"bloodLoss"`
+	Shock     float64 `json:"shock"`
+	Health    float64 `json:"health"`
+	// raid: the base object, its part, destroyed or dismantled, and who
+	// was told (SteamID64s). Killer is who did it.
+	Object     string   `json:"object"`
+	ObjectName string   `json:"objectName"`
+	Part       string   `json:"part"`
+	How        string   `json:"how"`
+	Told       []string `json:"told"`
 	// A player victim's inventory as they died, kept for a restore (players.go).
 	Inventory []Item `json:"inventory"`
 }
@@ -243,6 +262,8 @@ type Result struct {
 	Error string `json:"error"`
 	// A vehicle spawn's new vehicle, by persistent ID (b1:b2:b3:b4); "" otherwise.
 	Entity string `json:"entity"`
+	// cleanup: how many it found or removed; broadcast: how many got it.
+	Count int `json:"count"`
 }
 
 // Command is an action for the mod to run (ReCON_Command). Every field is
@@ -283,6 +304,12 @@ type Command struct {
 	Day        int     `json:"day"`
 	Hour       int     `json:"hour"`
 	Minute     int     `json:"minute"`
+	// Notice is shown to the player (titled "Admin") once a player action
+	// succeeds; only admin actions from the Live Map set it (adminNotice).
+	Notice string `json:"notice,omitempty"`
+	// cleanup: X, Z and X2, Z2 are the box's corners.
+	X2 float64 `json:"x2"`
+	Z2 float64 `json:"z2"`
 }
 
 // SyncReply is ReCON's answer (ReCON_Reply).
@@ -300,6 +327,8 @@ type SyncReply struct {
 	WantPlaces bool `json:"wantPlaces,omitempty"`
 	// WantTiers asks for the loot tier grid from areaflags.map (once a connection).
 	WantTiers bool `json:"wantTiers,omitempty"`
+	// RaidAlerts has the mod tell a base's players when it is raided.
+	RaidAlerts bool `json:"raidAlerts"`
 	// CatalogNext is 1 + the first catalog entry wanted next (0: none).
 	CatalogNext int `json:"catalogNext"`
 	// Mission files to send, and the event spots to check (SpotsSet:
@@ -338,7 +367,8 @@ type CommandStatus struct {
 	ChatCar bool      `json:"chatCar,omitempty"` // a vehicle chat command's spawn (vehicles.go)
 	// !remove: the player whose chat car this removeEntity is (vehicles.go).
 	RemoveFor string    `json:"removeFor,omitempty"`
-	Status    string    `json:"status"` // queued, sent, done, failed, expired
+	Status    string    `json:"status"`          // queued, sent, done, failed, expired
+	Count     int       `json:"count,omitempty"` // the result's count (cleanup, broadcast)
 	Error     string    `json:"error,omitempty"`
 	Queued    time.Time `json:"queued"`
 	Finished  time.Time `json:"finished,omitempty"`

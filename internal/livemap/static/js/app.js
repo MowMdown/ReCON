@@ -58,6 +58,7 @@ function openWorld() {
 	if (!mod || !mod.connected) return;
 	moved = {}; lightningMoved = false;
 	document.getElementById('wErr').textContent = '';
+	showRaid(); loadRaid();
 	const d = mod.date;
 	document.getElementById('wDate').value = d[0] + '-' + pad(d[1]) + '-' + pad(d[2]);
 	document.getElementById('wTime').value = pad(d[3]) + ':' + pad(d[4]);
@@ -128,6 +129,21 @@ document.getElementById('timePresets').addEventListener('click', e => {
 	const d = mod.date, m = Math.round(presetHour(t) * 60) % 1440;
 	worldAct('date', { year: d[0], month: d[1], day: d[2], hour: Math.floor(m / 60), minute: m % 60 });
 });
+
+async function doBroadcast() {
+	const t = document.getElementById('bcText');
+	if (!t.value.trim()) { document.getElementById('wErr').textContent = 'Type a message.'; return; }
+	if (await worldAct('broadcast', { text: t.value.trim(), title: 'Server', seconds: 10 })) t.value = '';
+}
+
+// Raid alerts: a server-wide setting kept by ReCON.
+let raidOn = false;
+function showRaid() { const b = document.getElementById('raidBtn'); b.classList.toggle('on', raidOn); b.setAttribute('aria-pressed', raidOn); b.textContent = 'Raid alerts: ' + (raidOn ? 'on' : 'off'); }
+async function loadRaid() { try { raidOn = !!(await api('GET', '/api/mod/settings')).raidAlerts; showRaid(); } catch (e) { } }
+async function toggleRaid() {
+	try { raidOn = !!(await api('POST', '/api/mod/settings', { raidAlerts: !raidOn })).raidAlerts; showRaid(); }
+	catch (e) { document.getElementById('wErr').textContent = e.message; }
+}
 
 function toggleFreeze() { worldAct('freezeTime', { value: mod.weather && mod.weather.timeFrozen ? 0 : 1 }); }
 

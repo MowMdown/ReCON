@@ -52,15 +52,20 @@ function vehColor(v) {
 	return v.crew || crewOf(v).length ? '#8ab4f8' : v.engine ? '#81c995' : '#e8eaed';
 }
 
-function vehShape(color, heading) {
-	return '<svg width="18" height="18" viewBox="-9 -9 18 18"><g transform="rotate(' + Math.round(heading || 0) + ')">' +
+// vehShape is the car mark; ruined adds a red X over it (not turned with it).
+function vehShape(color, heading, ruined) {
+	return '<svg width="18" height="18" viewBox="-9 -9 18 18"><g transform="rotate(' + Math.round(heading || 0) + ')"' + (ruined ? ' opacity=".7"' : '') + '>' +
 		'<rect x="-4.5" y="-7.5" width="9" height="15" rx="2.5" fill="' + color + '" stroke="#111" stroke-width="1.2"/>' +
-		'<rect x="-3" y="-5" width="6" height="3.5" rx="1" fill="#111" opacity=".55"/></g></svg>';
+		'<rect x="-3" y="-5" width="6" height="3.5" rx="1" fill="#111" opacity=".55"/></g>' +
+		(ruined ? '<path d="M-6-6L6 6M6-6L-6 6" stroke="#111" stroke-width="4" stroke-linecap="round"/><path d="M-6-6L6 6M6-6L-6 6" stroke="#f44336" stroke-width="2.2" stroke-linecap="round"/>' : '') +
+		'</svg>';
 }
+
+function vehRuined(v) { return v.health >= 0 && condLevel(v.health) === 4; }
 
 function vehSVG(v) {
 	const crew = crewOf(v);
-	return vehShape(vehColor(v), v.heading) +
+	return vehShape(vehColor(v), v.heading, vehRuined(v)) +
 		(crew.length ? '<span class="vname">' + esc(crew[0].name) + (crew.length > 1 ? ' +' + (crew.length - 1) : '') + '</span>' : '');
 }
 

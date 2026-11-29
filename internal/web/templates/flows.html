@@ -1180,6 +1180,8 @@ const BAN_LEN = [['0', 'permanently'], ['60', 'for 1 hour'], ['1440', 'for 1 day
 const STEPS = {
 	message:    { label: 'Message', cat: 'msg', group: 'Messages', desc: 'Send message',
 		parts: ['to', { k: 'to', kind: 'select', opts: 'to' }, { k: 'text', kind: 'text', ph: 'Message text' }], def: { to: 'all', text: '' } },
+	serverMessage: { label: 'Server Msg', cat: 'msg', group: 'Messages', desc: 'Popup on screen (needs recon-mod)',
+		parts: ['popup to', { k: 'to', kind: 'select', opts: 'to' }, { k: 'text', kind: 'text', ph: 'Message text' }], def: { to: 'all', text: '' } },
 	playerList: { label: 'Player List', cat: 'msg', group: 'Messages', desc: 'Lists all online players',
 		parts: ['send the online players to', { k: 'to', kind: 'select', opts: 'to' }], def: { to: 'player' } },
 	wait:       { label: 'Wait', cat: 'time', group: 'Timing', desc: 'Add pause between steps',
@@ -1267,7 +1269,7 @@ function runLength(list) {
 // from that, so they can't come apart from their If.
 function stepNeeds(s) {
 	const n = [];
-	if ((s.type === 'message' || s.type === 'playerList') && s.to === 'player') n.push(['player', 'Player']);
+	if ((s.type === 'message' || s.type === 'serverMessage' || s.type === 'playerList') && s.to === 'player') n.push(['player', 'Player']);
 	if (s.type === 'kick' || s.type === 'ban') n.push(['player', 'Kick and Ban']);
 	for (const k of ['text', 'reason', 'cmd']) {
 		const v = s[k] || '';
@@ -1287,7 +1289,7 @@ function condErr(c, b) {
 }
 function stepErr(c, s) {
 	for (const [need, what] of stepNeeds(s)) if (!c[need]) return what + ' ' + NEED_TEXT[need];
-	if (s.type === 'message' && !String(s.text || '').trim()) return 'Add the message text';
+	if ((s.type === 'message' || s.type === 'serverMessage') && !String(s.text || '').trim()) return 'Add the message text';
 	if (s.type === 'command' && !String(s.cmd || '').trim()) return 'Type the command to send';
 	if (s.type === 'wait' && !(secsOf(s.time) > 0)) return 'Enter a time: 30 (seconds), 90s, 1m20s or 1h';
 	if (s.type === 'if' && subjectOf(s)[2] === 'num' && !numValueOk(s.value)) return 'Enter a whole number';
@@ -1328,6 +1330,7 @@ function sendsText(s) {
 	const who = '{player_id}';
 	switch (s.type) {
 		case 'message': return 'say ' + to + ' ' + (s.text || '');
+		case 'serverMessage': return 'recon-mod popup to ' + (s.to === 'player' ? 'the player' : 'everyone') + ': ' + (s.text || '');
 		case 'playerList': return 'say ' + to + ' Online (N): name, name, ...';
 		case 'lock': return '#lock';
 		case 'unlock': return '#unlock';
@@ -1809,7 +1812,7 @@ function newCond(loopOf) {
 }
 function addStep(key, type) {
 	const s = Object.assign({ type }, clone(STEPS[type].def));
-	if ((type === 'message' || type === 'playerList') && key === 'steps') s.to = ctx(ed).player ? 'player' : 'all';
+	if ((type === 'message' || type === 'serverMessage' || type === 'playerList') && key === 'steps') s.to = ctx(ed).player ? 'player' : 'all';
 	if (type === 'playerList' && ed.trigger.type === 'chat') s.to = 'player';
 
 	// In a flow without a player of its own, steps that work on "the player"
@@ -1818,10 +1821,10 @@ function addStep(key, type) {
 	// each player, If, Kick builds "kick each player the If matches").
 	const last = ed[key][ed[key].length - 1];
 	const intoLoop = key === 'steps' && !ctx(ed).player && last && last.type === 'forEach' &&
-		['kick', 'ban', 'if', 'message'].includes(type);
+		['kick', 'ban', 'if', 'message', 'serverMessage'].includes(type);
 	if (type === 'if') { delete s.subject; delete s.op; delete s.value; s.branches = [newCond(intoLoop ? last.of : null)]; s.else = null; }
 	if (type === 'forEach') s.steps = [];
-	if (intoLoop && type === 'message') s.to = 'player';
+	if (intoLoop && (type === 'message' || type === 'serverMessage')) s.to = 'player';
 	let into = ed[key];
 	if (intoLoop) {
 		into = last.steps;

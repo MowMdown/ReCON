@@ -337,6 +337,28 @@ async function act(action, body, guid) {
 
 function killPlayer(btn) { inlineConfirm(btn, 'Kill', () => act('kill')); }
 
+// toggleOn flips god mode, AI ignore or freeze for the open player.
+function toggleOn(action) {
+	const p = players.find(o => o.guid === selGuid);
+	if (!p) return;
+	const on = action === 'god' ? p.god : action === 'aiIgnore' ? p.aiIgnore : p.frozen;
+	act(action, { value: on ? 0 : 1 });
+}
+
+function doCurse(sel) {
+	const v = sel.value;
+	sel.value = '';
+	if (v) act('curse', { text: v });
+}
+
+// Clicking an ailment chip cures just that one (wet: dries them).
+document.addEventListener('click', e => {
+	const b = e.target.closest('#pChips [data-cure]');
+	if (!b) return;
+	if (b.dataset.cure === 'wet') act('dry');
+	else act('cure', { text: b.dataset.cure, value: +b.dataset.bit || 0 });
+});
+
 // Teleport: to a spot (typed or a mini-map click), to another player (to),
 // or another player here (from); typing in one selects it.
 function tpMode() { const r = document.querySelector('#fTeleport input[name=tpMode]:checked'); return r ? r.value : 'spot'; }

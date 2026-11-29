@@ -66,7 +66,8 @@ function legendHTML() {
 			row(vehShape('#e8eaed'), 'Parked; Engine off'),
 			row(vehShape('#81c995'), 'Parked; Engine running'),
 			row(vehShape('#c58af9'), 'Occupied by driver'),
-			row(vehShape('#8ab4f8'), 'Occupied by passenger')]) +
+			row(vehShape('#8ab4f8'), 'Occupied by passenger'),
+			row(vehShape('#e8eaed', 0, true), 'Ruined')]) +
 		sec('Predators', Object.values(PRED).map(([name, c]) => row(predShape(c, 0), name === 'Dog' ? 'Guard dog' : name))) +
 		sec('Placed objects', [
 			row(placedSVG(pristine), 'Placed object'),

@@ -17,6 +17,11 @@
 .pbox .ailrow .chips { flex: 1; margin-top: 0; }
 .pbox .ailrow button { margin: 0; flex: none; }
 .pbox .ailrow button + button { margin-left: -4px; }
+.pbox .ailrow .chips button.chip { margin: 0; background: none; font: inherit; font-size: 12px; cursor: pointer; }
+.pbox .ailrow .chips button.chip:hover { border-color: currentColor; text-decoration: line-through; }
+.pbox .togrow { margin-top: 10px; align-items: center; }
+.pbox .togrow button + button { margin-left: 0; }
+.pbox .togrow select { margin-left: auto; }
 @media (max-width: 900px) { .pbox .statgrid { grid-template-columns: minmax(0, 1fr); } .pbox #mini { width: 100%; height: auto; aspect-ratio: 1; } }
 .ppane > h4:first-child { margin-top: 0; }
 html[data-theme]:not([data-theme="default"]) .ptabs { border-color: var(--color-divider); }

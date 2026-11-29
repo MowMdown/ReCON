@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -30,7 +31,7 @@ import (
 const Protocol = 1
 
 // MinMod is the oldest recon-mod this ReCON takes syncs from.
-const MinMod = "1.0.5"
+const MinMod = "1.0.6"
 
 // modAtLeast says whether the mod's version v is at least want (both
 // "1.0.3"; a version with a suffix, "1.0.3-dev", counts as its numbers).
@@ -175,7 +176,8 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	if w := strings.ToLower(req.World); w != "" && w != state.lastWorld {
 		state.lastWorld, saveWorld = w, w
 	}
-	if state.lastSync.IsZero() || now.Sub(state.lastSync) > staleAfter {
+	fresh := state.lastSync.IsZero() || now.Sub(state.lastSync) > staleAfter
+	if fresh {
 		log.Printf("recon-mod: the mod (version %s) connected (%s, %d players)", req.Mod, req.World, len(req.Players))
 		// The server may have restarted with other mods: fetch the item list again.
 		state.catalog, state.catalogTotal, state.catalogTypes = nil, 0, nil
@@ -273,6 +275,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	state.weather = req.Weather
 
 	// Results of what was sent.
+	var done []CommandStatus // player commands finished this sync, for the activity
 	byID := map[int]*CommandStatus{}
 	for _, c := range state.commands {
 		byID[c.ID] = c
@@ -282,12 +285,15 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		if c == nil || (c.Status != "sent" && c.Status != "expired") {
 			continue
 		}
-		c.Status, c.Error, c.Finished = "done", "", now
+		c.Status, c.Error, c.Finished, c.Count = "done", "", now, r.Count
 		if c.RemoveFor != "" && (bool(r.OK) || r.Error == "it's already gone") {
 			forgetCars = append(forgetCars, c.RemoveFor)
 		}
 		if bool(r.OK) && c.ChatCar && r.Entity != "" {
 			chatCars = append(chatCars, chatCarResult{c.GUID, r.Entity, c.Text})
+		}
+		if r.OK && c.GUID != "" {
+			done = append(done, *c)
 		}
 		if !r.OK {
 			c.Status, c.Error = "failed", r.Error
@@ -301,7 +307,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		}
 	}
 	// What to send: everything queued, unless it waited too long.
-	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}}
+	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}, RaidAlerts: RaidAlerts()}
 	if len(state.catalog) < state.catalogTotal {
 		reply.CatalogNext = len(state.catalog) + 1
 	}
@@ -379,6 +385,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 			}
 		}
 	}
+	recordActivity(players, req.Events, done, fresh, now)
 	if db != nil {
 		for _, e := range req.Events {
 			if e.Type != "kill" {
@@ -673,7 +680,11 @@ func Commands(guid string) []CommandStatus {
 // change, with their largest values (shock, stamina and temperature are
 // read only).
 var (
-	Actions  = map[string]bool{"heal": true, "dry": true, "kill": true, "teleport": true, "teleportTo": true, "back": true, "set": true, "message": true, "spawn": true, "condition": true, "restore": true}
+	Actions = map[string]bool{"heal": true, "dry": true, "kill": true, "teleport": true, "teleportTo": true, "back": true, "set": true, "message": true, "spawn": true, "condition": true, "restore": true,
+		"god": true, "aiIgnore": true, "freeze": true, "cure": true, "curse": true}
+	// Ailments a cure takes away, and the curses.
+	cures    = map[string]bool{"bleeding": true, "legs": true, "unconscious": true, "restrained": true, "illness": true}
+	curses   = map[string]bool{"bleed": true, "legs": true, "knockout": true}
 	StatMaxs = map[string]float64{"health": 100, "blood": 5000, "water": 5000, "energy": 5000, "heatBuffer": 30}
 )
 
@@ -730,12 +741,23 @@ func Queue(guid string, c Command, now time.Time) (CommandStatus, error) {
 			return CommandStatus{}, errors.New("pick a condition: pristine, worn, damaged, badly damaged or ruined")
 		}
 	case "message":
-		c.Text = strings.TrimSpace(c.Text)
-		if c.Text == "" {
-			return CommandStatus{}, errors.New("type a message")
+		if err := checkMessage(&c); err != nil {
+			return CommandStatus{}, err
 		}
-		if len(c.Text) > 500 {
-			return CommandStatus{}, errors.New("the message is longer than 500 characters")
+	case "god", "aiIgnore", "freeze":
+		if c.Value != 0 && c.Value != 1 {
+			return CommandStatus{}, errors.New(c.Action + " is 1 (on) or 0 (off)")
+		}
+	case "cure":
+		if !cures[c.Text] {
+			return CommandStatus{}, errors.New("pick an ailment: bleeding, legs, unconscious, restrained or illness")
+		}
+		if c.Text == "illness" && agentBit(c.Value) == 0 {
+			return CommandStatus{}, errors.New("pick an illness")
+		}
+	case "curse":
+		if !curses[c.Text] {
+			return CommandStatus{}, errors.New("pick a curse: bleed, legs or knockout")
 		}
 	}
 	guid = strings.ToLower(guid)
@@ -824,7 +846,35 @@ func add(c Command, guid string, now time.Time) CommandStatus {
 }
 
 // WorldActions are the commands on the world rather than a player.
-var WorldActions = map[string]bool{"weather": true, "weatherMode": true, "storm": true, "rainThresholds": true, "date": true, "freezeTime": true, "deleteVehicle": true, "deleteAnimal": true, "spawnAt": true, "removeEntity": true}
+var WorldActions = map[string]bool{"weather": true, "weatherMode": true, "storm": true, "rainThresholds": true, "date": true, "freezeTime": true, "deleteVehicle": true, "deleteAnimal": true, "spawnAt": true, "removeEntity": true,
+	"broadcast": true, "cleanup": true}
+
+// cleanupKinds are what a cleanup can remove; maxCleanup is the box's
+// largest side in meters (the mod's MAX_SIDE).
+var cleanupKinds = map[string]bool{"items": true, "bodies": true, "zombies": true, "animals": true}
+
+const maxCleanup = 500
+
+// checkMessage trims a message's text and checks its length.
+func checkMessage(c *Command) error {
+	c.Text = strings.TrimSpace(c.Text)
+	if c.Text == "" {
+		return errors.New("type a message")
+	}
+	if len(c.Text) > 500 {
+		return errors.New("the message is longer than 500 characters")
+	}
+	return nil
+}
+
+// agentBit is v as one eAgents bit (1, 2, 4...), or 0 when it isn't one.
+func agentBit(v float64) int {
+	b := int(v)
+	if float64(b) != v || b <= 0 || b&(b-1) != 0 || b > 1<<10 {
+		return 0
+	}
+	return b
+}
 
 // weatherMax is each weather part's largest value.
 var weatherMax = map[string]float64{"overcast": 1, "rain": 1, "fog": 1, "snow": 1, "windSpeed": 50, "windDir": 360}
@@ -930,6 +980,35 @@ func checkWorld(c *Command) error {
 	case "freezeTime":
 		if c.Value != 0 && c.Value != 1 {
 			return errors.New("freezeTime is 1 (frozen) or 0")
+		}
+	case "broadcast":
+		if err := checkMessage(c); err != nil {
+			return err
+		}
+	case "cleanup":
+		if c.X <= 0 || c.Z <= 0 || c.X2 <= 0 || c.Z2 <= 0 || math.Abs(c.X2-c.X) < 1 || math.Abs(c.Z2-c.Z) < 1 {
+			return errors.New("draw a box on the map")
+		}
+		if math.Abs(c.X2-c.X) > maxCleanup || math.Abs(c.Z2-c.Z) > maxCleanup {
+			return errors.New("the box can be " + strconv.Itoa(maxCleanup) + " m across at most")
+		}
+		var kinds []string
+		for _, k := range strings.Split(c.Text, ",") {
+			k = strings.TrimSpace(k)
+			if k == "" {
+				continue
+			}
+			if !cleanupKinds[k] {
+				return errors.New("a cleanup removes items, bodies, zombies or animals")
+			}
+			kinds = append(kinds, k)
+		}
+		if len(kinds) == 0 {
+			return errors.New("pick what to remove")
+		}
+		c.Text = strings.Join(kinds, ",")
+		if c.Value != 0 && c.Value != 1 {
+			return errors.New("cleanup's value is 1 (remove) or 0 (count)")
 		}
 	}
 	return nil

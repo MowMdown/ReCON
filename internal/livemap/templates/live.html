@@ -52,6 +52,7 @@
 				<div class="ovmenu legend" id="lgMenu" hidden data-noicon></div>
 			</div>
 			<button type="button" id="trackBtn" class="on" hidden onclick="setTrack(null)" title="Stop following"></button>
+			<button type="button" id="trailBtn" class="on" hidden onclick="clearTrail()" title="Hide the trail"></button>
 			<span class="badge pick" id="pickBanner" hidden></span>
 			<div class="mapbtns">
 				<button type="button" onclick="fitMap(true)" title="Show the whole map">Fit</button>
@@ -75,6 +76,7 @@
 			<button type="button" role="tab" data-ptab="inventory">Inventory</button>
 			<button type="button" role="tab" data-ptab="spawn">Spawn Item</button>
 			<button type="button" role="tab" data-ptab="kills">Kills &amp; Deaths</button>
+			<button type="button" role="tab" data-ptab="activity">Activity</button>
 		</div>
 		<div class="ppane" data-ppane="stats">
 		<div class="statgrid">
@@ -82,6 +84,8 @@
 				<div class="bars" id="pBars"></div>
 				<div id="pSave"></div>
 				<div class="ailrow"><div class="chips" id="pChips"></div><button type="button" class="go" onclick="act('heal')" title="Full health, blood, shock, food, water and stamina; stops bleeding, cures illnesses, mends broken legs and wakes them">Heal</button><button type="button" onclick="act('dry')" title="Make them and everything they carry dry">Dry</button></div>
+				<div class="ailrow togrow"><button type="button" id="tgGod" onclick="toggleOn('god')" title="They take no damage">God mode</button><button type="button" id="tgAI" onclick="toggleOn('aiIgnore')" title="Zombies and animals ignore them (other players still see them)">AI ignore</button><button type="button" id="tgFreeze" onclick="toggleOn('freeze')" title="Hold them where they stand">Freeze</button>
+					<select id="curseSel" onchange="doCurse(this)" aria-label="Curse" title="Hurt them on purpose"><option value="">Curse…</option><option value="bleed">Bleed (one more cut)</option><option value="legs">Break legs</option><option value="knockout">Knock out</option></select></div>
 			</div>
 			<div class="miniwrap">
 				<div id="mini" role="img" aria-label="The map around the player: drag to move, scroll to zoom, click to pick a teleport spot, double-click to teleport there"></div>
@@ -132,6 +136,13 @@
 		<h4 class="killhead">Kills and deaths <span class="muted" id="pKillSum"></span><button type="button" class="bad" onclick="killPlayer(this)" title="Their character dies and they start again fresh">Kill</button></h4>
 		<div class="killkinds" id="pKillKinds" role="group" aria-label="Show only"></div>
 		<table class="dt kills"><tbody id="pKills"></tbody></table>
+		</div>
+		<div class="ppane" data-ppane="activity" hidden>
+		<div class="inl actbar"><select id="actHours" aria-label="How far back" onchange="loadActivity()"><option value="1">Last hour</option><option value="6">6 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option></select>
+			<button type="button" class="go" onclick="showTrail()" title="Draw where they went and what happened on the big map">Show trail on map</button><span class="muted" id="actWhen"></span></div>
+		<div class="tiles acttiles" id="actStats"></div>
+		<div class="killkinds" id="actKinds" role="group" aria-label="Show only"></div>
+		<table class="dt kills"><tbody id="actList"></tbody></table>
 		</div>
 		<div class="dlg-err" id="pErr"></div>
 		<div class="lastact" id="pLast"></div>
@@ -211,6 +222,12 @@
 			<div class="inl" id="rainRange" style="margin-top:12px">Rain falls between <input id="rMin" size="3" value="60" inputmode="numeric" aria-label="Lowest overcast %">% and
 				<input id="rMax" size="3" value="100" inputmode="numeric" aria-label="Highest overcast %">% overcast, and stops within <input id="rStop" size="3" value="30" inputmode="numeric" aria-label="Seconds"> seconds
 				<button type="button" class="go" onclick="setRainRange()">Set</button></div>
+		</div>
+		<div class="wsec"><h3>Server</h3>
+			<div class="inl"><input id="bcText" class="grow" maxlength="500" placeholder="Message, shown on everyone's screen" aria-label="Message everyone">
+				<button type="button" class="go" onclick="doBroadcast()">Send to all</button></div>
+			<div class="inl" style="margin-top:12px"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button>
+				<span class="muted">When a base part is destroyed or dismantled, everyone who placed something within 100 m of a raised flag gets a popup (at most every 5 min).</span></div>
 		</div>
 		<div class="dlg-err" id="wErr"></div>
 		<div class="dfoot"><span class="muted" id="wLast"></span><button type="button" onclick="closeWorld()">Close</button></div>
