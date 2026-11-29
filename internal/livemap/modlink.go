@@ -795,7 +795,7 @@ func Queue(guid string, c Command, now time.Time) (CommandStatus, error) {
 		switch it.Kind {
 		case "vehicle":
 			c.Value, c.Stat = 1, "" // whole, one at a time, in front of them
-		case "animal":
+		case "animal", "infected":
 			c.Stat = "" // on the ground in front of them
 		}
 	case "back":

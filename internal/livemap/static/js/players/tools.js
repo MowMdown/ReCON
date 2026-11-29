@@ -227,7 +227,7 @@ document.getElementById('miniFollow').addEventListener('click', () => { mini.fol
 
 let catalog = null, catalogBy = {}, spSel = null;
 
-const KIND_TEXT = { weapon: 'Weapon', magazine: 'Magazine', ammo: 'Ammo', clothing: 'Clothing', vehicle: 'Vehicle', animal: 'Animal', item: 'Item' };
+const KIND_TEXT = { weapon: 'Weapon', magazine: 'Magazine', ammo: 'Ammo', clothing: 'Clothing', vehicle: 'Vehicle', animal: 'Animal', infected: 'Infected', item: 'Item' };
 
 function catName(it) { return it.name && it.name[0] !== '$' ? it.name : item(it.type); }
 
@@ -292,7 +292,7 @@ for (const [bar, lst] of [['spAZ', 'spList'], ['sAZ', 'sList'], ['cAZ', 'cList']
 
 function renderPick() {
 	const it = spSel && catalogBy[spSel];
-	const vehicle = it && it.kind === 'vehicle', animal = it && it.kind === 'animal';
+	const vehicle = it && it.kind === 'vehicle', animal = it && (it.kind === 'animal' || it.kind === 'infected');
 	const whereEl = document.getElementById('spWhere'), where = vehicle || animal ? 'ground' : whereEl.value;
 	const WHERE_TEXT = { ground: ', on the ground in front of them', inventory: ', into their inventory (what doesn\'t fit goes on the ground)', hands: ', into their hands (they must be empty)' };
 	document.getElementById('spPick').textContent = it

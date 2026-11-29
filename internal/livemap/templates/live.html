@@ -122,8 +122,9 @@
 		<div class="ppane" data-ppane="spawn" hidden>
 		<div class="form stats" id="fSpawn">
 			<div class="inl"><input id="spFind" class="grow" type="search" placeholder="Find an item by name or class" aria-label="Find an item" autocomplete="off">
-				<select id="spKind" aria-label="Kind"><option value="">Everything</option><option value="weapon">Weapons</option><option value="magazine">Magazines</option>
-					<option value="ammo">Ammo</option><option value="clothing">Clothing</option><option value="vehicle">Vehicles</option><option value="animal">Animals</option><option value="item">Other items</option></select></div>
+				<select id="spKind" aria-label="Kind"><option value="">All</option><option value="ammo">Ammo</option><option value="animal">Animals</option>
+					<option value="clothing">Clothing</option><option value="infected">Infected</option><option value="magazine">Magazines</option><option value="item">Other items</option>
+					<option value="vehicle">Vehicles</option><option value="weapon">Weapons</option></select></div>
 			<div class="spaz" id="spAZ" role="group" aria-label="Jump to a letter"></div>
 			<div class="splist" id="spList"></div>
 			<div class="setfoot"><span class="muted" id="spPick"></span>
@@ -185,8 +186,9 @@
 		<div class="dlg-head"><h2 id="sTitle">Spawn here</h2><span class="badge" id="sWhere"></span><button type="button" class="dlg-x" onclick="closeSpawnAt()">Close</button></div>
 		<div class="form stats">
 			<div class="inl"><input id="sFind" class="grow" type="search" placeholder="Find an item by name or class" aria-label="Find an item" autocomplete="off">
-				<select id="sKind" aria-label="Kind"><option value="">Everything</option><option value="weapon">Weapons</option><option value="magazine">Magazines</option>
-					<option value="ammo">Ammo</option><option value="clothing">Clothing</option><option value="vehicle">Vehicles</option><option value="animal">Animals</option><option value="item">Other items</option></select></div>
+				<select id="sKind" aria-label="Kind"><option value="">All</option><option value="ammo">Ammo</option><option value="animal">Animals</option>
+					<option value="clothing">Clothing</option><option value="infected">Infected</option><option value="magazine">Magazines</option><option value="item">Other items</option>
+					<option value="vehicle">Vehicles</option><option value="weapon">Weapons</option></select></div>
 			<div class="spaz" id="sAZ" role="group" aria-label="Jump to a letter"></div>
 			<div class="splist" id="sList"></div>
 			<div class="setfoot"><span class="muted" id="sPick"></span>
@@ -204,9 +206,9 @@
 		<div class="dlg-head"><h2 id="cTitle">Clean up</h2><span class="badge" id="cWhere"></span><button type="button" class="dlg-x" onclick="closeCleanup()">Close</button></div>
 		<div class="form stats">
 			<div class="inl"><input id="cFind" class="grow" type="search" placeholder="Find by name or class" aria-label="Find" autocomplete="off">
-				<select id="cKind" aria-label="Kind"><option value="">Everything</option><option value="weapon">Weapons</option><option value="magazine">Magazines</option>
-					<option value="ammo">Ammo</option><option value="clothing">Clothing</option><option value="item">Items</option><option value="vehicle">Vehicles</option>
-					<option value="animal">Animals</option><option value="infected">Infected</option><option value="placed">Placed Items</option></select></div>
+				<select id="cKind" aria-label="Kind"><option value="">All</option><option value="ammo">Ammo</option><option value="animal">Animals</option>
+					<option value="clothing">Clothing</option><option value="infected">Infected</option><option value="item">Items</option><option value="magazine">Magazines</option>
+					<option value="placed">Placed Items</option><option value="vehicle">Vehicles</option><option value="weapon">Weapons</option></select></div>
 			<div class="spaz" id="cAZ" role="group" aria-label="Jump to a letter"></div>
 			<div class="splist" id="cList"></div>
 			<div class="setfoot"><button type="button" onclick="cleanupPick(true)" title="Select everything shown">Select all</button><button type="button" onclick="cleanupPick(false)">Deselect all</button>

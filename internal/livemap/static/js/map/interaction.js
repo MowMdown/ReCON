@@ -395,7 +395,7 @@ let cleanRect = null, cleanBox = null, cleanFound = [], cleanSel = new Set();
 // A find's category in the kind filter: the Spawn menu's (from the item
 // list) for items, Vehicles, Animals, Infected, and Placed Items (bases,
 // tents, storage, traps); "" for the rest (bodies, classes the item list
-// hasn't), which only Everything shows. Its row shows what it is.
+// hasn't), which only All shows. Its row shows what it is.
 const CLEAN_KIND = { item: 'Item', body: 'Body', zombie: 'Infected', animal: 'Animal', vehicle: 'Vehicle', base: 'Base', tent: 'Tent', storage: 'Storage', trap: 'Trap' };
 function cleanupCat(f) {
 	switch (f.kind) {
