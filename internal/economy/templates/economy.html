@@ -1518,6 +1518,7 @@ $('importFiles').addEventListener('change', async e => {
 function readEntry(entry, path, out) {
 	return new Promise(done => {
 		if (entry.isFile) { entry.file(file => { out.push({ file, path }); done(); }, () => done()); return; }
+		if (/^storage_/i.test(entry.name)) { done(); return; } // the saved world, not economy files
 		const reader = entry.createReader(), all = [];
 		const next = () => reader.readEntries(async batch => {
 			if (!batch.length) { for (const e of all) await readEntry(e, path ? path + '/' + e.name : e.name, out); done(); return; }

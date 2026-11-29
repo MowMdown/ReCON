@@ -233,6 +233,9 @@ func importHandler(s *Store) http.HandlerFunc {
 					name = p
 				}
 			}
+			if inStorage(name) {
+				continue
+			}
 			if name == "" || !strings.EqualFold(path.Ext(name), ".xml") {
 				economyError(w, http.StatusBadRequest, fmt.Errorf("unsupported filename %q", header.Filename))
 				return
@@ -376,6 +379,9 @@ func importZip(data []byte) ([]Imported, []string, error) {
 		if name == "" {
 			return imported, skipped, fmt.Errorf("unsafe ZIP path %q", entry.Name)
 		}
+		if inStorage(name) {
+			continue // the server's saved world, not economy files
+		}
 		if entry.UncompressedSize64 > maxXMLBytes {
 			skipped = append(skipped, name+fmt.Sprintf(" (over %d MiB)", maxXMLBytes>>20))
 			continue
@@ -454,6 +460,17 @@ func exportHandler(s *Store) http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(buf.Bytes())
 	}
+}
+
+// inStorage reports whether a mission path is inside a storage_* folder
+// (the server's saved world), which import ignores.
+func inStorage(p string) bool {
+	for _, seg := range strings.Split(strings.ToLower(p), "/") {
+		if strings.HasPrefix(seg, "storage_") {
+			return true
+		}
+	}
+	return false
 }
 
 func cleanMissionPath(value string) string {
