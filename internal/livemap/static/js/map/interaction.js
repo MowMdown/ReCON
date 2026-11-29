@@ -392,7 +392,20 @@ async function doSpawnAt() {
 // ---- Area cleanup: the box tool's second mode ----
 
 let cleanRect = null, cleanBox = null, cleanFound = [], cleanSel = new Set();
-const CLEAN_KIND = { item: 'Item', body: 'Body', zombie: 'Zombie', animal: 'Animal', vehicle: 'Vehicle', base: 'Base', tent: 'Tent', storage: 'Storage', trap: 'Trap' };
+// A find's category in the kind filter: the Spawn menu's (from the item
+// list) for items, Vehicles, Animals, Infected, and Placed Items (bases,
+// tents, storage, traps); "" for the rest (bodies, classes the item list
+// hasn't), which only Everything shows. Its row shows what it is.
+const CLEAN_KIND = { item: 'Item', body: 'Body', zombie: 'Infected', animal: 'Animal', vehicle: 'Vehicle', base: 'Base', tent: 'Tent', storage: 'Storage', trap: 'Trap' };
+function cleanupCat(f) {
+	switch (f.kind) {
+		case 'zombie': return 'infected';
+		case 'vehicle': case 'animal': return f.kind;
+		case 'base': case 'tent': case 'storage': case 'trap': return 'placed';
+		case 'item': { const it = catalogBy[f.type]; return it && ['weapon', 'magazine', 'ammo', 'clothing', 'item'].includes(it.kind) ? it.kind : ''; }
+	}
+	return '';
+}
 
 // openCleanup opens the cleanup dialog for the box from a to b (map
 // points) and searches it at once: everything there but live players and
@@ -423,9 +436,10 @@ async function cleanupSearch() {
 	document.getElementById('cAZ').innerHTML = '';
 	const box = cleanBox, r = await cleanupRun(Object.assign({ value: 0 }, box));
 	if (!r || cleanBox !== box) return;
+	if (!catalog) await fetchCatalog(); // the categories of items
 	cleanFound = (r.found || []).map(f => {
 		const name = f.name || f.type, c = name[0] ? name[0].toUpperCase() : '';
-		return Object.assign(f, { label: name, find: (name + ' ' + f.type).toLowerCase(), letter: c >= 'A' && c <= 'Z' ? c : '#' });
+		return Object.assign(f, { label: name, find: (name + ' ' + f.type).toLowerCase(), letter: c >= 'A' && c <= 'Z' ? c : '#', cat: cleanupCat(f) });
 	}).sort((p, q) => p.label.localeCompare(q.label));
 	cleanFound.more = r.command.count - cleanFound.length;
 	cleanSel = new Set();
@@ -438,7 +452,7 @@ async function cleanupSearch() {
 // cleanupShown is what the find box and kind leave in the list.
 function cleanupShown() {
 	const words = document.getElementById('cFind').value.toLowerCase().split(/\s+/).filter(Boolean), kind = document.getElementById('cKind').value;
-	return cleanFound.filter(f => (!kind || f.kind === kind) && words.every(w => f.find.includes(w)));
+	return cleanFound.filter(f => (!kind || f.cat === kind) && words.every(w => f.find.includes(w)));
 }
 
 function renderCleanup() {
@@ -448,7 +462,7 @@ function renderCleanup() {
 			const first = !seen[f.letter]; seen[f.letter] = true;
 			return '<label class="sprow crow' + (cleanSel.has(f.id) ? ' sel' : '') + '"' + (first ? ' data-first="' + f.letter + '"' : '') + '>' +
 				'<span class="nm"><input type="checkbox" data-fid="' + f.id + '"' + (cleanSel.has(f.id) ? ' checked' : '') + '> ' + esc(f.label) + '<small>' + esc(f.type) + '</small></span>' +
-				'<span class="kd">' + CLEAN_KIND[f.kind] + ' · ' + grid(f.x, f.z) + '</span></label>';
+				'<span class="kd">' + (f.kind === 'item' && f.cat ? KIND_TEXT[f.cat] : CLEAN_KIND[f.kind]) + ' · ' + grid(f.x, f.z) + '</span></label>';
 		}).join('') : '<div class="empty">' + (cleanFound.length ? 'Nothing matches.' : 'Nothing found.') + '</div>');
 	list.scrollTop = 0;
 	document.getElementById('cAZ').innerHTML = azBar(seen);

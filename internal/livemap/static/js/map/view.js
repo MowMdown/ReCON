@@ -170,6 +170,10 @@ function setBoxMode(on, purpose) {
 		c.title = k ? 'Drag a box around the area to search (Esc to stop)' : 'Search an area for loose items, bodies, zombies and animals to clean up';
 	}
 	map.getContainer().classList.toggle('boxing', on);
+	// The status at the top of the map, like Following; a click stops it.
+	const m = document.getElementById('modeBtn');
+	m.hidden = !on;
+	if (on) m.textContent = (boxFor === 'clean' ? 'Search Mode: drag a box around the area' : 'Zoom Mode: drag a box to zoom to it') + ' ✕';
 	setTouchDrag();
 	edgeBar();
 }

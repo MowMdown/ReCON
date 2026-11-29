@@ -75,8 +75,8 @@ html[data-theme]:not([data-theme="default"]) {
 /* One row that never overflows: Fit, Fill and Full keep their size; the
    chips, then Layers and Legend, shrink (with …) instead. */
 .mapbar > * { flex: none; }
-.mapbar #trackBtn, .mapbar .pick, .mapbar .ovwrap { flex: 0 1 auto; min-width: 0; }
-.mapbar #trackBtn, .mapbar .pick, .mapbar .ovwrap > button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mapbar #trackBtn, .mapbar #modeBtn, .mapbar .pick, .mapbar .ovwrap { flex: 0 1 auto; min-width: 0; }
+.mapbar #trackBtn, .mapbar #modeBtn, .mapbar .pick, .mapbar .ovwrap > button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mapbar > * { pointer-events: auto; }
 /* Hidden (and not clickable) while zoomed in at the map's top or bottom edge: see edgeBar. */
 .mapbar, .mapscale, #map .leaflet-bottom.leaflet-right { transition: opacity .15s, visibility 0s; }
