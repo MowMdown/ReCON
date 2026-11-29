@@ -266,6 +266,24 @@ func TestFlowExportPicks(t *testing.T) {
 	if code, _ := export("?ids=x"); code != http.StatusBadRequest {
 		t.Fatalf("bad ids: %d", code)
 	}
+	// Chat commands only: no flows, the settings included.
+	rec := httptest.NewRecorder()
+	buildWebRoutes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/flows/export?ids=&chat=1", nil))
+	var f flowFile
+	json.Unmarshal(rec.Body.Bytes(), &f)
+	if rec.Code != 200 || len(f.Flows) != 0 || len(f.ChatCommands) == 0 {
+		t.Fatalf("chat only = %d, %d flows, %d commands", rec.Code, len(f.Flows), len(f.ChatCommands))
+	}
+	if code, names := export("?ids=1"); code != 200 || strings.Join(names, ",") != "B" {
+		t.Fatalf("no chat unless asked = %d %v", code, names)
+	}
+	// Import of chat commands alone works and replaces the settings.
+	body, _ := json.Marshal(flowFile{ChatCommands: f.ChatCommands})
+	rec = httptest.NewRecorder()
+	buildWebRoutes().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/flows/import", strings.NewReader(string(body))))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"chat":true`) {
+		t.Fatalf("chat import = %d %s", rec.Code, rec.Body.String())
+	}
 }
 
 // TestBanTransferRoutes checks the ban export and import routes: the

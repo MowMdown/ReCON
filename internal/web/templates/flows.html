@@ -359,7 +359,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 <div id="exportModal" class="modal" onclick="if (event.target === this) closeExport()">
 	<div class="box importbox" role="dialog" aria-labelledby="exportTitle">
 		<h2 id="exportTitle">Export flows</h2>
-		<p class="intro">Picked flows are saved to flows.json, in list order. Whether a flow is enabled is not saved.</p>
+		<p class="intro">Picked flows are saved to flows.json, in list order, with the chat commands if picked. Whether a flow is enabled is not saved.</p>
 		<label class="pick all"><input type="checkbox" id="exportAll" onchange="exportSelectAll(this.checked)"><span class="nm">Select all</span></label>
 		<div class="importlist" id="exportList"></div>
 		<div class="buttons">
@@ -760,10 +760,29 @@ async function sendQuick(cmd) {
 
 // Export: a list of every flow, each with a checkbox (all ticked to start
 // with), so only the ones picked go into flows.json.
+// chatPickRow is the Chat commands row of the Export and Import lists.
+function chatPickRow(onchange, info) {
+	let row = document.createElement('label');
+	row.className = 'pick';
+	let box = document.createElement('input');
+	box.type = 'checkbox';
+	box.checked = true;
+	box.setAttribute('data-chat', '1');
+	box.onchange = onchange;
+	let nm = document.createElement('span');
+	nm.className = 'nm';
+	nm.textContent = 'Chat commands';
+	let i = document.createElement('span');
+	i.className = 'info';
+	i.textContent = info;
+	row.append(box, nm, i);
+	return row;
+}
+
 function exportFlows() {
-	if (!flows.length) { showMessage('Export', 'There are no flows to export yet.'); return; }
 	let list = document.getElementById('exportList');
 	list.textContent = '';
+	list.append(chatPickRow(updateExportPicks, 'Every command\'s settings and checkboxes'));
 	flows.forEach(function(f) {
 		let row = document.createElement('label');
 		row.className = 'pick';
@@ -788,6 +807,17 @@ function exportFlows() {
 
 function exportBoxes() { return Array.prototype.slice.call(document.querySelectorAll('#exportList input[type=checkbox]')); }
 
+// picksLabel is the Export/Import button's text, e.g. "Export 2 flows +
+// chat commands".
+function picksLabel(verb, boxes) {
+	let on = boxes.filter(function(b) { return b.checked; });
+	let chat = on.some(function(b) { return b.hasAttribute('data-chat'); }), n = on.length - (chat ? 1 : 0);
+	let parts = [];
+	if (n) parts.push(n + ' flow' + (n === 1 ? '' : 's'));
+	if (chat) parts.push('chat commands');
+	return parts.length ? verb + ' ' + parts.join(' + ') : verb;
+}
+
 function exportSelectAll(on) {
 	exportBoxes().forEach(function(b) { b.checked = on; });
 	updateExportPicks();
@@ -802,16 +832,18 @@ function updateExportPicks() {
 	all.indeterminate = n > 0 && n < boxes.length;
 	let go = document.getElementById('exportGo');
 	go.disabled = n === 0;
-	go.textContent = n ? 'Export ' + n + ' flow' + (n === 1 ? '' : 's') : 'Export';
+	go.textContent = picksLabel('Export', boxes);
 }
 
 function closeExport() { document.getElementById('exportModal').style.display = 'none'; }
 
 function exportChosen() {
-	let ids = exportBoxes().filter(function(b) { return b.checked; }).map(function(b) { return b.getAttribute('data-id'); });
-	if (!ids.length) return;
+	let on = exportBoxes().filter(function(b) { return b.checked; });
+	if (!on.length) return;
+	let ids = on.filter(function(b) { return b.hasAttribute('data-id'); }).map(function(b) { return b.getAttribute('data-id'); });
+	let chat = on.some(function(b) { return b.hasAttribute('data-chat'); });
 	closeExport();
-	downloadFile('/api/flows/export?ids=' + ids.join(','));
+	downloadFile('/api/flows/export?ids=' + ids.join(',') + (chat ? '&chat=1' : ''));
 }
 
 // downloadFile saves what url serves (an export) as a file.
@@ -820,6 +852,7 @@ function downloadFile(url) { location.href = url; }
 // Import: reading the file opens a list of its flows, each with a checkbox,
 // so only the ones picked are imported (all are picked to start with).
 let importing = []; // the flows in the chosen file
+let importingChat = null; // its chat commands, if it has them
 
 async function importFlows(input) {
 	let file = input.files[0];
@@ -827,12 +860,15 @@ async function importFlows(input) {
 	if (!file) return;
 	let data;
 	try { data = JSON.parse(await file.text()); } catch(e) { showMessage('Import failed', 'That file is not valid JSON.'); return; }
-	if (!data || !Array.isArray(data.flows) || !data.flows.length) { showMessage('Import failed', 'No flows in that file.'); return; }
-	importing = data.flows;
+	let hasChat = !!(data && data.chatCommands && typeof data.chatCommands === 'object');
+	if (!data || ((!Array.isArray(data.flows) || !data.flows.length) && !hasChat)) { showMessage('Import failed', 'No flows or chat commands in that file.'); return; }
+	importing = Array.isArray(data.flows) ? data.flows : [];
+	importingChat = hasChat ? data.chatCommands : null;
 	let taken = {};
 	flows.forEach(function(f) { taken[String(f.name).toLowerCase()] = true; });
 	let list = document.getElementById('importList');
 	list.textContent = '';
+	if (importingChat) list.append(chatPickRow(updateImportPicks, 'Replaces the current settings'));
 	let span = function(cls, text, title) {
 		let e = document.createElement('span');
 		e.className = cls;
@@ -854,7 +890,7 @@ async function importFlows(input) {
 		row.append(span('info', importSummary(f)));
 		list.append(row);
 	});
-	document.getElementById('importIntro').textContent = file.name + ': ' + importing.length + ' flow(s). Picked flows are added at the bottom of the list, disabled.';
+	document.getElementById('importIntro').textContent = file.name + ': ' + importing.length + ' flow(s)' + (importingChat ? ' and chat commands' : '') + '. Picked flows are added at the bottom of the list, disabled.';
 	updateImportPicks();
 	document.getElementById('importModal').style.display = 'flex';
 }
@@ -897,21 +933,26 @@ function updateImportPicks() {
 	all.indeterminate = n > 0 && n < boxes.length;
 	let go = document.getElementById('importGo');
 	go.disabled = n === 0;
-	go.textContent = n ? 'Import ' + n + ' flow' + (n === 1 ? '' : 's') : 'Import';
+	go.textContent = picksLabel('Import', boxes);
 }
 
-function closeImport() { document.getElementById('importModal').style.display = 'none'; importing = []; }
+function closeImport() { document.getElementById('importModal').style.display = 'none'; importing = []; importingChat = null; }
 
 async function importChosen() {
-	let picked = importBoxes().filter(function(b) { return b.checked; }).map(function(b) { return importing[+b.getAttribute('data-i')]; });
-	if (!picked.length) return;
+	let on = importBoxes().filter(function(b) { return b.checked; });
+	let picked = on.filter(function(b) { return b.hasAttribute('data-i'); }).map(function(b) { return importing[+b.getAttribute('data-i')]; });
+	let chat = on.some(function(b) { return b.hasAttribute('data-chat'); }) ? importingChat : null;
+	if (!picked.length && !chat) return;
 	let go = document.getElementById('importGo');
 	go.disabled = true;
 	let d;
-	try { d = await post('/api/flows/import', { flows: picked }); } catch(e) { d = { ok: false, error: 'ReCON could not be reached; nothing was imported.' }; }
+	let body = { flows: picked };
+	if (chat) body.chatCommands = chat;
+	try { d = await post('/api/flows/import', body); } catch(e) { d = { ok: false, error: 'ReCON could not be reached; nothing was imported.' }; }
 	closeImport();
 	if (!d.ok) { showMessage('Import failed', d.error || 'Import failed'); return; }
-	let msg = 'Imported ' + d.added + ' flow(s) at the bottom of the list. They start disabled.';
+	let msg = picked.length ? 'Imported ' + d.added + ' flow(s) at the bottom of the list. They start disabled.' : '';
+	if (d.chat) msg += (msg ? '\n\n' : '') + 'Chat commands imported.';
 	if (d.skipped && d.skipped.length) msg += '\n\nSkipped:\n' + d.skipped.join('\n');
 	showMessage('Import', msg);
 	refresh();

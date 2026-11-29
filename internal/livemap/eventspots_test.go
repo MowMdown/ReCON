@@ -107,6 +107,11 @@ func TestTakeSpots(t *testing.T) {
 		t.Fatalf("third ask = %v", w)
 	}
 	req.MissionFiles = []MissionFile{{Name: "cfgeventgroups.xml", Found: false}}
+	w, _, _ = takeSpots(req, now.Add(4*time.Second))
+	if len(w) != 1 || w[0] != "cfglimitsdefinition.xml" {
+		t.Fatalf("fourth ask = %v", w)
+	}
+	req.MissionFiles = []MissionFile{{Name: "cfglimitsdefinition.xml", Found: true, Text: `<lists><valueflags><value name="Tier1"/><value name="Unique"/></valueflags></lists>`}}
 	w, set, checks := takeSpots(req, now.Add(4*time.Second))
 	if w != nil || !set || len(checks) != 2 {
 		t.Fatalf("after the files: want=%v set=%v checks=%v (no groups file: the convoy has no classes)", w, set, checks)
@@ -183,5 +188,27 @@ func TestGasSpotRadiusAndStatic(t *testing.T) {
 	list, _ = EventSpots(now)
 	if list[0].On || list[0].Radius != 120 {
 		t.Fatalf("down again: %+v, want the 120 m it had", list[0])
+	}
+}
+
+// Every Static event the vanilla maps, Deer Isle and Namalsk spawn.
+func TestSpotCategory(t *testing.T) {
+	for name, want := range map[string]string{
+		"StaticHeliCrash": "heli", "StaticHeliCrashBig": "heli",
+		"StaticMilitaryConvoy": "convoy", "StaticConvoys": "convoy",
+		"StaticPoliceCar": "police", "StaticPoliceSituation": "police", "StaticPoliceCheckpoints": "police",
+		"StaticAmbulance": "medical", "StaticVanAmbulance": "medical", "StaticMedDrop": "medical",
+		"StaticContaminatedArea": "gas",
+		"StaticTrain":            "wrecks", "StaticWreckedTrains": "wrecks", "StaticAirplaneCrate": "wrecks",
+		"StaticWaterTruck": "wrecks", "StaticVanPinkies": "wrecks",
+		"StaticBoatFishing": "boats", "StaticBoatMilitary": "boats", "StaticBoatSubmarine": "boats", "StaticLifeboat": "boats",
+		"StaticContainerLocked": "containers",
+		"StaticSurvivorCamps":   "camps", "StaticScientist": "camps", "StaticSkeletonEventspawn": "camps",
+		"StaticSantaCrash": "seasonal", "StaticChristmasTree": "seasonal", "StaticBonfire": "seasonal",
+		"StaticSomethingNew": "other", "StaticPlantFernA": "", "VehicleBoat": "",
+	} {
+		if got := spotCategory(name); got != want {
+			t.Errorf("spotCategory(%q) = %q, want %q", name, got, want)
+		}
 	}
 }

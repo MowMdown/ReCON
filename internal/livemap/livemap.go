@@ -90,14 +90,15 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/mod/placed/details", handleModPlacedDetails)              // several, with what is in them (?ids=1,2&ask=1)
 	h.AddRoute("GET /api/mod/placed/{id}", handleModPlacedOne)                     // one, with what is in it (?ask=1)
 	h.AddRoute("GET /api/mod/predators", handleModPredators)                       // bears, wolves and guard dogs
-	h.AddRoute("GET /api/mod/places", handleModPlaces)                             // the map's place names
-	h.AddRoute("GET /api/mod/deaths", handleModDeaths)                             // every death in the last ?hours=
-	h.AddRoute("GET /api/mod/vehicles/{id}", handleModVehicle)                     // one, with its damage zones, parts and cargo
-	h.AddRoute("GET /api/mod/items", handleModItems)                               // every item the server can spawn
-	h.AddRoute("GET /api/mod/players", handleModPlayers)                           // every online player's live state, the weather
-	h.AddRoute("GET /api/mod/players/{guid}", handleModPlayer)                     // one player's live state, kills, commands
-	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction)           // Actions
-	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)                     // WorldActions
+	h.AddRoute("GET /api/mod/tiers", handleModTiers)
+	h.AddRoute("GET /api/mod/places", handleModPlaces)                   // the map's place names
+	h.AddRoute("GET /api/mod/deaths", handleModDeaths)                   // every death in the last ?hours=
+	h.AddRoute("GET /api/mod/vehicles/{id}", handleModVehicle)           // one, with its damage zones, parts and cargo
+	h.AddRoute("GET /api/mod/items", handleModItems)                     // every item the server can spawn
+	h.AddRoute("GET /api/mod/players", handleModPlayers)                 // every online player's live state, the weather
+	h.AddRoute("GET /api/mod/players/{guid}", handleModPlayer)           // one player's live state, kills, commands
+	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction) // Actions
+	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)           // WorldActions
 	if h.AddNavLink != nil {
 		h.AddNavLink("live", "Live Map", "/live")
 	}

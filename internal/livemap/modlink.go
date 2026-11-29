@@ -30,7 +30,7 @@ import (
 const Protocol = 1
 
 // MinMod is the oldest recon-mod this ReCON takes syncs from.
-const MinMod = "1.0.3"
+const MinMod = "1.0.5"
 
 // modAtLeast says whether the mod's version v is at least want (both
 // "1.0.3"; a version with a suffix, "1.0.3-dev", counts as its numbers).
@@ -120,8 +120,11 @@ type SyncRequest struct {
 	PredatorsSent Flag       `json:"predatorsSent"`
 	Predators     []Predator `json:"predators"`
 	// The map's place names, when the reply asked for them (WantPlaces).
-	PlacesSent Flag    `json:"placesSent"`
-	Places     []Place `json:"places"`
+	// The loot tier grid from areaflags.map, when the reply asked (WantTiers).
+	TiersSent  Flag      `json:"tiersSent"`
+	Tiers      *ModTiers `json:"tiers"`
+	PlacesSent Flag      `json:"placesSent"`
+	Places     []Place   `json:"places"`
 	// The vehicles with someone in them, every sync (CrewSent), plus each
 	// once more after its last player got out.
 	CrewSent     Flag      `json:"crewSent"`
@@ -146,14 +149,13 @@ type WorldEvent struct {
 
 // Predator is a bear, wolf or guard dog (ReCON_Predator).
 type Predator struct {
-	ID      int     `json:"id"`
-	Type    string  `json:"type"`
-	Kind    string  `json:"kind"` // bear, wolf or dog
-	X       float64 `json:"x"`
-	Z       float64 `json:"z"`
-	Heading float64 `json:"heading"` // degrees, 0 = north, clockwise
-	Health    *float64 `json:"health,omitempty"`
-	Attacking Flag     `json:"attacking"`
+	ID      int      `json:"id"`
+	Type    string   `json:"type"`
+	Kind    string   `json:"kind"` // bear, wolf or dog
+	X       float64  `json:"x"`
+	Z       float64  `json:"z"`
+	Heading float64  `json:"heading"`          // degrees, 0 = north, clockwise
+	Health  *float64 `json:"health,omitempty"` // 0-1
 }
 
 // Place is one of the map's place names (ReCON_Place).
@@ -375,6 +377,8 @@ type SyncReply struct {
 	WatchPlaced []int `json:"watchPlaced,omitempty"`
 	// WantPlaces asks for the map's place names (once a connection).
 	WantPlaces bool `json:"wantPlaces,omitempty"`
+	// WantTiers asks for the loot tier grid from areaflags.map (once a connection).
+	WantTiers bool `json:"wantTiers,omitempty"`
 	// CatalogNext is 1 + the first catalog entry wanted next (0: none).
 	CatalogNext int `json:"catalogNext"`
 	// Mission files to send, and the event spots to check (SpotsSet:
@@ -459,6 +463,8 @@ var state struct {
 	// The map's place names, and the world they are of (asked for once a connection).
 	places    []Place
 	placesFor string
+	tiers     *TierGrid // from the mod; nil: it couldn't, or hasn't yet
+	tiersFor  string    // the world the mod last answered WantTiers for
 	nextID    int
 	commands  []*CommandStatus // oldest first: queued and sent ones, then the last keepResults finished
 	// SteamIDs saved to the players table this run (one write per player).
@@ -514,6 +520,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		// The server may have restarted with other mods: fetch the item list again.
 		state.catalog, state.catalogTotal, state.catalogTypes = nil, 0, nil
 		state.places, state.placesFor = nil, ""
+		state.tiers, state.tiersFor = nil, ""
 		state.predators, state.vehFileFor = nil, ""
 		state.crewSent = false
 		resetSpots()
@@ -545,8 +552,11 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 			state.predators = []Predator{}
 		}
 	}
+	takeTiers(req)
+	var gotPlaces []Place // written to locations.json after the lock, if the map has none
 	if req.PlacesSent {
-		state.places, state.placesFor = latinPlaces(req.Places), strings.ToLower(req.World)
+		state.places, state.placesFor = tidyPlaces(latinPlaces(req.Places)), strings.ToLower(req.World)
+		gotPlaces = state.places
 		if state.places == nil {
 			state.places = []Place{}
 		}
@@ -644,6 +654,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	}
 	sort.Ints(reply.WatchVehicles)
 	reply.WantPlaces = state.placesFor != strings.ToLower(req.World)
+	reply.WantTiers = state.tiersFor != strings.ToLower(req.World)
 	for g, until := range state.watch {
 		if now.After(until) {
 			delete(state.watch, g)
@@ -694,6 +705,9 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	keepChatCars(chatCars, now)
 	for _, g := range forgetCars {
 		forgetChatCar(g)
+	}
+	if gotPlaces != nil {
+		maybeWriteLocations(req.World, gotPlaces)
 	}
 	if saveWorld != "" {
 		saveLastWorld(saveWorld)
@@ -816,13 +830,23 @@ func WorldEvents(now time.Time) (es []WorldEvent, sent bool) {
 
 // Places is the map's place names, and the world they are of (sent false:
 // none yet, or the mod isn't connected).
+// The map's locations.json, when it has one, is shown in place of the
+// game's names, even while the mod is away (for the last map it ran).
 func Places(now time.Time) (ps []Place, world string, sent bool) {
 	state.Lock()
-	defer state.Unlock()
-	if !connected(now) || state.places == nil {
+	on := connected(now) && state.places != nil
+	ps, world = state.places, state.placesFor
+	if !on {
+		world = state.lastWorld
+	}
+	state.Unlock()
+	if file, ok := loadLocations(world); ok {
+		return file, world, true
+	}
+	if !on {
 		return []Place{}, "", false
 	}
-	return state.places, state.placesFor, true
+	return ps, world, true
 }
 
 // logRefusal logs why a sync was refused, once until the reason (key)

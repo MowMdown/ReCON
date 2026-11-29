@@ -697,8 +697,8 @@ func (x *job) fillPlaceholders(text string) string {
 	}))
 }
 
-// sendChatMessage sends a message to everyone, or to the player. A private message is
-// added to the player's chat history, as the Message dialog does.
+// sendChatMessage sends a message to everyone, or to the player. It shows in
+// the run log on the Flows page, not in the player's chat history.
 func (x *job) sendChatMessage(to, text string) {
 	if text == "" {
 		return
@@ -714,10 +714,10 @@ func (x *job) sendChatMessage(to, text string) {
 	}
 	cmd := fmt.Sprintf("say %d %s", id, text)
 	sendCommand(x.run, cmd)
-	recordSentMessage(x.p.GUID, cmd)
 }
 
-// recordSentMessage adds a private message ReCON sent to a player's chat history.
+// recordSentMessage adds a private message ReCON sent to a player's chat
+// history (chat-command replies; a flow's messages show in its run log).
 func recordSentMessage(guid, cmd string) {
 	if database == nil || guid == "" {
 		return

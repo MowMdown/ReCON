@@ -51,7 +51,7 @@ type EventSpot struct {
 	ID       int     `json:"id"`
 	Event    string  `json:"event"`    // the mission's name: StaticHeliCrash
 	Name     string  `json:"name"`     // Heli crash
-	Category string  `json:"category"` // heli, convoy, police, medical, gas, other
+	Category string  `json:"category"` // heli, convoy, police, medical, gas, wrecks, boats, containers, camps, seasonal, other
 	X        float64 `json:"x"`
 	Z        float64 `json:"z"`
 	On       bool    `json:"on"`
@@ -61,8 +61,9 @@ type EventSpot struct {
 	Hot      bool    `json:"hot,omitempty"`    // a hot (not toxic) zone: Sakhal's geysers
 }
 
-// missionFiles are the files asked for, in order.
-var missionFiles = []string{"db/events.xml", "cfgeventspawns.xml", "cfgeventgroups.xml"}
+// missionFiles are the files asked for, in order (cfglimitsdefinition.xml
+// names the loot tiers: tiers.go).
+var missionFiles = []string{"db/events.xml", "cfgeventspawns.xml", "cfgeventgroups.xml", "cfglimitsdefinition.xml"}
 
 const (
 	spotRadius      = 30.0  // how near a single-object event's objects must be
@@ -261,16 +262,27 @@ type xmlGroups struct {
 	} `xml:"group"`
 }
 
-// parseXML reads a mission file leniently (they are hand edited).
-func parseXML(text string, v any) {
+// parseXML reads a mission file leniently (they are hand edited); what
+// doesn't parse is left out.
+func parseXML(text string, v any) error {
 	if strings.TrimSpace(text) == "" {
-		return
+		return nil
 	}
 	d := xml.NewDecoder(strings.NewReader(text))
 	d.Strict = false
 	d.AutoClose = xml.HTMLAutoClose
 	d.Entity = xml.HTMLEntity
-	_ = d.Decode(v)
+	return d.Decode(v)
+}
+
+// parseMissionXML parses a mission file the mod sent, logging (once) when it
+// doesn't parse; whatever was read before the error is kept.
+func parseMissionXML(name, text string, v any) {
+	if err := parseXML(text, v); err != nil {
+		logBadFile("mission file "+name, err)
+	} else {
+		fileOK("mission file " + name)
+	}
 }
 
 // spotCategory sorts an event by its name; "" leaves it out.
@@ -279,23 +291,41 @@ func spotCategory(name string) string {
 		return ""
 	}
 	n := strings.ToLower(name)
+	has := func(parts ...string) bool {
+		for _, p := range parts {
+			if strings.Contains(n, p) {
+				return true
+			}
+		}
+		return false
+	}
 	switch {
-	case strings.Contains(n, "helicrash"), strings.Contains(n, "santacrash"):
-		return "heli"
-	case strings.Contains(n, "convoy"):
-		return "convoy"
-	case strings.Contains(n, "police"):
-		return "police"
-	case strings.Contains(n, "ambulance"), strings.Contains(n, "medic"):
-		return "medical"
-	case strings.Contains(n, "contaminated"):
+	case has("contaminated"):
 		return "gas"
+	case has("santa", "christmas", "xmas", "bonfire"):
+		return "seasonal"
+	case has("helicrash"):
+		return "heli"
+	case has("convoy"):
+		return "convoy"
+	case has("police"):
+		return "police"
+	case has("ambulance", "medic", "meddrop"):
+		return "medical"
+	case has("boat", "submarine"):
+		return "boats"
+	case has("train", "airplane", "plane", "watertruck", "pinkies", "wreck"):
+		return "wrecks"
+	case has("container"):
+		return "containers"
+	case has("camp", "scientist", "skeleton"):
+		return "camps"
 	}
 	return "other"
 }
 
-// spotNames are the names of the events the vanilla maps and Deer Isle
-// have; any other is its name split into words ("StaticWaterTruck": Water
+// spotNames are the names of the events the vanilla maps, Deer Isle and
+// Namalsk have; any other is its name split into words ("StaticWaterTruck": Water
 // Truck).
 var spotNames = map[string]string{
 	"StaticHeliCrash": "Heli crash", "StaticHeliCrashBig": "Heli crash (big)", "StaticSantaCrash": "Santa's sleigh",
@@ -310,6 +340,7 @@ var spotNames = map[string]string{
 	"StaticSurvivorCamps": "Survivor camp", "StaticScientist": "Frozen scientist",
 	"StaticVanPinkies": "Pinkies van", "StaticSkeletonEventspawn": "Skeletons",
 	"StaticBonfire": "Bonfire", "StaticChristmasTree": "Christmas tree",
+	"StaticMedDrop": "Med drop", "StaticLifeboat": "Lifeboat",
 }
 
 func spotName(event string) string {
@@ -334,9 +365,9 @@ func buildSpots(eventsXML, spawnsXML, groupsXML string) ([]EventSpot, []SpotChec
 	var ev xmlEvents
 	var sp xmlSpawns
 	var gr xmlGroups
-	parseXML(eventsXML, &ev)
-	parseXML(spawnsXML, &sp)
-	parseXML(groupsXML, &gr)
+	parseMissionXML("db/events.xml", eventsXML, &ev)
+	parseMissionXML("cfgeventspawns.xml", spawnsXML, &sp)
+	parseMissionXML("cfgeventgroups.xml", groupsXML, &gr)
 	children := map[string][]string{}
 	active := map[string]bool{}
 	for _, e := range ev.Events {

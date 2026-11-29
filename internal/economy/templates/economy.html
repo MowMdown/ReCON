@@ -1,0 +1,1596 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DayZ Economy</title>
+{{template "icons" .}}
+{{template "style" .}}
+<style>
+.eco-info { display: flex; flex-direction: column; gap: 2px; margin-bottom: 16px; font-size: 13px; color: #aaa; }
+.eco-info b { color: var(--color-text, #eee); font-weight: 600; }
+.eco-info .warn { color: #fdd663; } .eco-info .bad { color: #f28b82; } .eco-info .good { color: #81c995; }
+#modeBtn { min-width: 5.5em; }
+.eco-side button, .eco-side button span { text-transform: none !important; }
+.eco-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.eco-side { flex: 1 1 200px; max-width: 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+	position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.eco-side .tkids { display: flex; flex-direction: column; gap: 2px; padding-left: 14px; margin-bottom: 4px; }
+.eco-side .tkids button { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+.eco-side .tnode .tw { width: 12px; flex: none; color: #888; font-size: 11px; }
+.eco-side .tnode span:nth-child(2) { flex: 1; text-align: left; }
+.eco-side .none { font-size: 12px; color: #777; padding: 2px 10px 6px; }
+.eco-side .label { font-size: 13px; color: #aaa; padding: 0 12px 6px; }
+.eco-side button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; margin: 0; min-height: 40px; padding: 8px 12px;
+	text-align: left; background: transparent; color: #ccc; border: 0; border-radius: 6px; cursor: pointer; font: inherit; font-size: 14px; }
+.eco-side button:hover { background: #1b1b1b; }
+.eco-side button.on { background: var(--color-surface, #222); color: var(--color-text, #eee); font-weight: 600; }
+.eco-side button small { color: #aaa; font-weight: 400; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eco-side button .ed { color: #8ab4f8; font-size: 12px; font-weight: 400; }
+.eco-side .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: normal; }
+.eco-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.eco-detail { box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.entry-dlg { width: min(760px, 96vw); max-height: 90vh; box-sizing: border-box; padding: 0; overflow-y: auto; border: 1px solid #555; border-radius: 8px;
+	background: var(--color-surface, #222); color: var(--color-text, #eee); }
+.entry-dlg::backdrop { background: #0009; }
+.eco-empty { padding: 24px; border: 1px dashed #555; border-radius: 8px; color: #aaa; line-height: 1.5; }
+.eco-main input[type=search], .eco-detail input[type=number] { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { margin: 0; min-height: 32px; padding: 4px 12px; border-radius: 16px; border: 1px solid #555; background: transparent; color: #ccc; cursor: pointer; font: inherit; font-size: 13px; }
+.chip:hover { border-color: #8ab4f8; }
+.chip.on { background: #8ab4f8; border-color: #8ab4f8; color: #111; }
+/* Default theme: plain buttons, white with black text; the picked one gray. */
+html[data-theme="default"] .chip { background: #fff; color: #000; border-color: #767676; }
+html[data-theme="default"] .chip:hover { border-color: #000; }
+html[data-theme="default"] .chip.on { background: #c8c8c8; border-color: #000; color: #000; font-weight: 600; }
+/* Buttons sized as on the Flows page: their own padding, in a flex row
+   that stretches each to the row's height (with or without a theme icon). */
+.top > div { display: flex; align-items: stretch; flex-wrap: wrap; gap: 5px; }
+.askpair { display: inline-flex; align-items: stretch; gap: 5px; }
+.pro-tools { align-items: stretch !important; }
+/* Dropdowns as tall as the number fields. */
+.eco-detail select { box-sizing: border-box; padding: 8px; font: inherit; font-size: 14px; }
+/* The item's spawn places and tiers: 4 to a row, fixed in place when clicked. */
+.chip:disabled { opacity: .35; cursor: default; }
+.chips.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips.grid4 .chip { padding: 4px 6px; min-height: 40px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.eco-table { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
+.eco-table table { min-width: 620px; table-layout: auto; }
+.eco-table tbody tr { cursor: pointer; }
+#itemRows tr { cursor: default; }
+.eco-table tbody tr:hover td { background: #1b1b1b; }
+.eco-table tr.sel td { background: #1d2533; }
+.eco-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.eco-table .cls { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.badge.ed { border: 1px solid #8ab4f8; color: #8ab4f8; } .badge.chk { border: 1px solid #fdd663; color: #fdd663; }
+.eco-more { font-size: 13px; color: #aaa; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.eco-detail h2 { margin: 0; font-size: 18px; font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+.eco-detail .sub { font-size: 13px; color: #aaa; }
+.eco-detail .summary { margin: 0; padding: 10px 12px; background: var(--color-bg, #111); border-radius: 6px; font-size: 13px; line-height: 20px;
+	display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; }
+.eco-detail .summary dt { color: #aaa; }
+.eco-detail .summary dd { margin: 0; color: var(--color-text, #eee); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eco-detail .warnline { margin: 0; font-size: 13px; color: #fdd663; }
+.eco-detail .warnline:empty { display: none; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #ccc; }
+.fields label small { font-size: 12px; color: #aaa; }
+.eco-detail fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.eco-detail legend, .eco-detail .sublabel { font-size: 13px; color: #ccc; padding: 0; margin-bottom: 8px; }
+.eco-detail .sublabel { margin: 8px 0 0; }
+.eco-detail .check { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; font-size: 14px; }
+.eco-detail .check input { width: 18px; height: 18px; margin: 0; accent-color: #8ab4f8; }
+.eco-detail .acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.eco-detail .acts button { margin: 0; }
+.eco-detail .acts { position: sticky; bottom: 0; margin: 0 -20px -20px; padding: 12px 20px; background: var(--color-surface, #222); border-top: 1px solid #333; }
+.eco-detail .checks2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+@media (max-width: 600px) {
+	.eco-detail .checks2 { grid-template-columns: 1fr; }
+	.entry-dlg { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border: 0; border-radius: 0; }
+}
+.eco-detail .spots { display: flex; flex-direction: column; gap: 6px; }
+.eco-detail .spot { display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 32px; gap: 8px; align-items: center; font-size: 13px; }
+.eco-detail .spot input { margin: 0; padding: 6px 8px; text-align: left; }
+.eco-detail .spot.head { color: #aaa; }
+.eco-detail .sg-group { border: 1px solid #333; border-radius: 6px; padding: 12px; gap: 8px; }
+.eco-detail .sg-group legend { padding: 0 6px; margin: 0; }
+.eco-detail .sg-items { display: flex; flex-direction: column; gap: 6px; }
+.eco-detail .sg-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ccc; }
+.eco-detail .sg-row input { margin: 0; padding: 6px 8px; min-width: 0; }
+.eco-detail .sg-row button { margin: 0; }
+.eco-detail input.pct { width: 88px; flex: none; text-align: right; }
+.eco-detail .ev-child input[type=number] { width: 88px; flex: none; text-align: right; }
+.eco-detail .ev-child input[type=text] { flex: 1; min-width: 120px; }
+.eco-detail input.cls, .cls { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.x { margin: 0; width: 32px; height: 32px; padding: 0; flex: none; }
+.gl-group { border: 1px solid #333; border-radius: 6px; background: #161616; }
+.gl-group h2 { margin: 0; padding: 12px 16px; font-size: 15px; }
+.gl-row { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: 4px 16px; align-items: center; padding: 12px 16px; border-top: 1px solid #333; }
+.gl-row > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+.gl-row code { font-size: 12px; color: #aaa; font-weight: 400; }
+.gl-row small { font-size: 13px; color: #aaa; }
+.gl-in { display: flex; align-items: center; gap: 6px; }
+.gl-in input { margin: 0; }
+.gl-in span { font-size: 13px; color: #aaa; min-width: 28px; }
+.gl-was { grid-column: 2; color: #8ab4f8 !important; font-size: 12px !important; }
+.gl-was:empty { display: none; }
+.pro { border: 1px solid #333; border-radius: 6px; background: #161616; display: flex; flex-direction: column; min-width: 0; }
+.pro-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 12px; border-bottom: 1px solid #333; }
+.tabs { display: flex; }
+.tab { margin: 0; min-height: 40px; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #aaa; cursor: pointer; font: inherit; font-size: 14px; }
+.tab.on { color: var(--color-text, #eee); border-bottom-color: #8ab4f8; font-weight: 600; }
+.pro-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 0; }
+.pro-tools input { width: 200px; max-width: 100%; margin: 0; padding: 6px 8px; }
+.code { display: flex; height: 62vh; min-height: 320px; font: 13px/20px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.code pre { margin: 0; padding: 8px 12px 8px 0; width: 56px; flex: none; text-align: right; color: #666; overflow: hidden; user-select: none; background: #141414; }
+.code textarea { flex: 1; margin: 0; border: 0; padding: 8px 12px; resize: none; background: transparent; color: var(--color-text, #eee); font: inherit; white-space: pre; overflow: auto; tab-size: 4; }
+.diff { height: 62vh; min-height: 320px; overflow: auto; font: 13px/20px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.diff div { white-space: pre; padding: 0 12px; }
+.diff .add { background: #1b3324; color: #81c995; } .diff .del { background: #3a1f1e; color: #f28b82; } .diff .ctx { color: #aaa; }
+.diff .ln { display: inline-block; width: 6ch; margin-right: 1ch; text-align: right; color: #777; user-select: none; }
+.diff .gap { color: #666; padding: 4px 12px; font-family: system-ui, sans-serif; }
+.problems { min-height: 120px; }
+.problems button { display: flex; gap: 10px; align-items: baseline; width: 100%; margin: 0; min-height: 36px; padding: 8px 12px; text-align: left;
+	border: 0; border-bottom: 1px solid #333; background: transparent; color: #ccc; cursor: pointer; font: inherit; font-size: 13px; }
+.problems button:hover { background: #1b1b1b; }
+.problems .sev { font-weight: 600; white-space: nowrap; } .problems .sev.error { color: #f28b82; } .problems .sev.warning { color: #fdd663; } .problems .sev.info { color: #8ab4f8; }
+.problems .where { color: #aaa; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+.problems p { margin: 0; padding: 16px 12px; color: #aaa; }
+.pro-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid #333; font-size: 12px; color: #aaa; }
+.dropzone { position: fixed; inset: 12px; z-index: 2000; display: flex; align-items: center; justify-content: center; pointer-events: none;
+	border: 3px dashed #8ab4f8; border-radius: 12px; background: #111d; }
+.dropzone[hidden] { display: none; }
+.dropzone div { display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 22px; font-weight: 600; color: var(--color-text, #eee); }
+.dropzone small { font-size: 14px; font-weight: 400; color: #aaa; }
+#helpDlg { width: min(680px, 94vw); max-height: 86vh; box-sizing: border-box; padding: 0; border: 1px solid #555; border-radius: 8px;
+	background: var(--color-surface, #222); color: var(--color-text, #eee); }
+#helpDlg::backdrop { background: #0009; }
+#helpDlg .hd { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px;
+	background: var(--color-surface, #222); border-bottom: 1px solid #333; }
+#helpDlg .hd h2 { margin: 0; font-size: 18px; }
+#helpDlg .htabs { position: sticky; top: 55px; z-index: 1; overflow-x: auto; padding: 0 12px; background: var(--color-surface, #222); border-bottom: 1px solid #333; }
+#helpDlg .htabs .tab { white-space: nowrap; }
+#helpDlg .hd { border-bottom: 0; }
+#helpDlg .hb { padding: 16px 20px 20px; font-size: 14px; line-height: 1.5; }
+#helpDlg h3 { margin: 20px 0 8px; font-size: 15px; }
+#helpDlg dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
+#helpDlg dt { font-weight: 600; }
+#helpDlg dt code, #helpDlg p code { font-weight: 400; color: #aaa; font-size: 12px; }
+#helpDlg dd { margin: 0; color: #ccc; }
+#helpDlg ol { margin: 0; padding-left: 20px; color: #ccc; }
+#helpDlg p { margin: 0 0 8px; color: #ccc; }
+@media (max-width: 600px) {
+	#helpDlg { width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; border: 0; }
+	#helpDlg dl { grid-template-columns: 1fr; gap: 2px; }
+	#helpDlg dd { margin-bottom: 8px; }
+}
+</style>
+{{template "theme" .}}
+</head>
+<body>
+<nav>{{template "navlinks" "economy"}}</nav>
+{{template "statusbar" .}}
+<div class="top">
+	<h1>Economy</h1>
+	<div>
+		<button type="button" id="modeBtn" title="Switch between Easy and Pro (raw XML)">Easy</button>
+		<button type="button" id="importBtn">Import</button>
+		<input id="importFiles" type="file" accept=".xml,.zip,application/xml,application/zip" multiple hidden>
+		<button type="button" id="downloadBtn" title="A ZIP of the changed files to copy into the server's mission folder">Export</button>
+		<button type="button" id="unloadBtn" title="Remove the imported files from ReCON">Unload</button>
+		<button type="button" id="helpBtn" aria-haspopup="dialog">Help</button>
+	</div>
+</div>
+<div class="eco-info">
+	<span id="wsLine">Loading the economy workspace…</span>
+	<span id="msgLine" aria-live="polite"></span>
+</div>
+<div id="dropZone" class="dropzone" hidden><div>Drop to import<small>XML files, a ZIP, or the mission folder</small></div></div>
+<div class="eco-layout">
+	<aside class="eco-side" id="side"></aside>
+	<main class="eco-main" id="main"></main>
+</div>
+<dialog id="entryDlg" class="entry-dlg" aria-label="Details"><div class="eco-detail" id="detail"></div></dialog>
+<dialog id="helpDlg" aria-labelledby="helpTitle">
+	<div class="hd"><h2 id="helpTitle">How the economy works</h2><button type="button" id="helpClose">Close</button></div>
+	<div class="tabs htabs" role="tablist" aria-label="Help topics">
+		<button type="button" role="tab" class="tab on" id="htab-start" aria-controls="hpan-start" aria-selected="true" data-help="start">Getting started</button>
+		<button type="button" role="tab" class="tab" id="htab-items" aria-controls="hpan-items" aria-selected="false" data-help="items">Items</button>
+		<button type="button" role="tab" class="tab" id="htab-events" aria-controls="hpan-events" aria-selected="false" data-help="events">Events</button>
+		<button type="button" role="tab" class="tab" id="htab-spawn" aria-controls="hpan-spawn" aria-selected="false" data-help="spawn">Spawn gear</button>
+		<button type="button" role="tab" class="tab" id="htab-world" aria-controls="hpan-world" aria-selected="false" data-help="world">World settings</button>
+		<button type="button" role="tab" class="tab" id="htab-areas" aria-controls="hpan-areas" aria-selected="false" data-help="areas">Map areas</button>
+	</div>
+	<div class="hb">
+		<div role="tabpanel" id="hpan-start" aria-labelledby="htab-start">
+			<p>DayZ's Central Economy (CE) keeps the world stocked: it counts every item and spawns more when there are too few. These files tell it what, how many and where.</p>
+			<ol>
+				<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder. A whole mission replaces the files loaded before; single files replace just those. <b>Unload</b> removes them all.</li>
+				<li><b>Edit</b> in Easy (forms) or Pro (the raw XML). Both change the same files.</li>
+				<li>Press <b>Save</b> to keep your edits in ReCON. Nothing on the server changes.</li>
+				<li><b>Export</b> gives you a ZIP of the changed files, in their mission folders.</li>
+				<li><b>Copy them into the server's mission folder</b>, replacing the old ones. Keep a copy of the old files if you might want them back.</li>
+				<li><b>Restart the server.</b> DayZ reads these files only when it starts.</li>
+			</ol>
+		</div>
+		<div role="tabpanel" id="hpan-items" aria-labelledby="htab-items" hidden>
+			<p>Every item the CE spawns, from <code>types.xml</code>.</p>
+			<dl>
+				<dt>Amount on the map <code>nominal</code></dt><dd>How many the CE aims to keep in the world. 0 means it never spawns on its own.</dd>
+				<dt>Respawn when below <code>min</code></dt><dd>When fewer are counted, more spawn, up to the amount on the map. Keep it below the amount on the map.</dd>
+				<dt>Despawn after <code>lifetime</code></dt><dd>How long one lies untouched before it's cleaned up. The file stores seconds.</dd>
+				<dt>Restock wait <code>restock</code></dt><dd>How long to wait before respawning. 0 means as soon as it can. The file stores seconds.</dd>
+				<dt>Spawn priority <code>cost</code></dt><dd>Its place in the spawn queue. 100 is normal; leave it unless you have a reason.</dd>
+				<dt>Quantity <code>quantmin / quantmax</code></dt><dd>How full it spawns, in percent: rounds in a magazine, water in a bottle. -1 uses the default.</dd>
+				<dt>Category <code>category</code></dt><dd>The kind of item. Spawn points in buildings take only some categories.</dd>
+				<dt>Spawn places <code>usage</code></dt><dd>Kinds of buildings and areas it appears in: Military, Police, Town… None means any.</dd>
+				<dt>Loot Tiers <code>value</code></dt><dd>Map zones, usually Tier 1 on the coast up to Tier 4 inland. None means any. Some maps have more; see them on the Live Map under Layers › Loot Tiers.</dd>
+				<dt>Lying on the map <code>count_in_map</code></dt><dd>Items on the ground or in buildings count toward the amount.</dd>
+				<dt>Inside containers <code>count_in_cargo</code></dt><dd>Items inside bags, cars and crates count.</dd>
+				<dt>In tents and stashes <code>count_in_hoarder</code></dt><dd>Items players stored count, so hoarding means fewer new spawns.</dd>
+				<dt>On players <code>count_in_player</code></dt><dd>Items players carry count.</dd>
+				<dt>Crafted only <code>crafted</code></dt><dd>Players make it; the CE never spawns it.</dd>
+				<dt>Dynamic event loot only <code>deloot</code></dt><dd>It spawns only at events such as heli crashes.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" id="hpan-events" aria-labelledby="htab-events" hidden>
+			<p>Wrecks, convoys, vehicles, animals and infected, from <code>events.xml</code>.</p>
+			<dl>
+				<dt>On <code>active</code></dt><dd>Off means the event never spawns.</dd>
+				<dt>How many to aim for <code>nominal</code></dt><dd>How many of this event the CE keeps going.</dd>
+				<dt>Respawn when below <code>min</code></dt><dd>When fewer are up, new ones spawn.</dd>
+				<dt>Most at once <code>max</code></dt><dd>Never more than this at the same time.</dd>
+				<dt>Lasts <code>lifetime</code></dt><dd>How long one stays before it's removed.</dd>
+				<dt>Keep players away <code>saferadius</code></dt><dd>It won't spawn this close to a player.</dd>
+				<dt>Space between <code>distanceradius</code></dt><dd>Two of them won't spawn closer than this.</dd>
+				<dt>Clean up within <code>cleanupradius</code></dt><dd>How far around it is cleared when it's removed.</dd>
+				<dt>Where it spawns <code>position</code></dt><dd>At fixed spots (set in Map areas) or near players.</dd>
+				<dt>What spawns <code>child</code></dt><dd>The objects it puts down, how many, and how much loot with each.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" id="hpan-spawn" aria-labelledby="htab-spawn" hidden>
+			<p>What items spawn with, from <code>cfgspawnabletypes.xml</code>.</p>
+			<dl>
+				<dt>Condition <code>damage</code></dt><dd>How worn it spawns, from pristine to badly damaged.</dd>
+				<dt>Attachment group <code>attachments</code></dt><dd>Things fitted to it, like a stock or a scope.</dd>
+				<dt>Cargo group <code>cargo</code></dt><dd>Things inside it, like a magazine in a bag.</dd>
+				<dt>Group chance <code>chance</code></dt><dd>How likely the group spawns at all.</dd>
+				<dt>Item chance <code>item chance</code></dt><dd>One item is picked from each group that spawns, by these chances.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" id="hpan-world" aria-labelledby="htab-world" hidden>
+			<p>Server-wide values, from <code>globals.xml</code>.</p>
+			<dl>
+				<dt>Cleanup <code>CleanupLifetime…</code></dt><dd>How long bodies and ruined items stay before they're removed.</dd>
+				<dt>Limits <code>ZombieMaxCount, AnimalMaxCount</code></dt><dd>How many infected and animals can be alive at once.</dd>
+				<dt>Loot <code>LootDamageMin/Max</code></dt><dd>How worn loot spawns, and how close to players it can appear.</dd>
+				<dt>Players <code>TimeLogin, TimeLogout</code></dt><dd>Login, logout and server-hop wait times.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" id="hpan-areas" aria-labelledby="htab-areas" hidden>
+			<p>Where on the map each event can spawn, from <code>cfgeventspawns.xml</code>.</p>
+			<dl>
+				<dt>Spots <code>pos</code></dt><dd>Each spot is a place on the map: meters east and north, and which way it faces.</dd>
+				<dt>Editing</dt><dd>Click an event to list its spots: change east, north and facing, add a spot or remove one.</dd>
+			</dl>
+			<p>An event spawns only at its spots when it's set to fixed spots in Events.</p>
+		</div>
+	</div>
+</dialog>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('eco.' + k); localStorage.setItem('eco.' + k, v); } catch (e) { return null; } };
+async function api(method, url, body) {
+	const opt = { method, headers: {} };
+	if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+	const r = await fetch(url, opt);
+	let d = {};
+	try { d = await r.json(); } catch (e) { }
+	if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
+	return d;
+}
+function msg(text, kind) { const el = $('msgLine'); el.textContent = text || ''; el.className = kind || ''; }
+
+// ---- State ----------------------------------------------------------------
+// docs: path -> { source, text, sourceHash, dirty (unsaved edits here), dom,
+// stale (dom changed since text), orig (item name -> its XML as last imported or exported), ver (bumped
+// on each edit, so a save that raced an edit leaves it unsaved) }.
+const S = {
+	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
+	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
+	sel: null, cat: 'all', letter: '', q: '', shown: 200, problems: [], downloaded: false,
+	sec: {}, ev: { sel: null, kind: 'All', q: '' }, sg: { sel: null, q: '', shown: 200, cat: 'all', letter: '' }, gl: { tab: 'all' }, ma: { sel: null, q: '' },
+	fileFilter: null, focus: null, jumpTo: null, closedDirs: new Set((store('closedDirs') || '').split('|').filter(Boolean)),
+};
+const SECTIONS = [
+	['items', 'Items', 'types.xml'], ['events', 'Events', 'events.xml'], ['spawn', 'Spawn gear', 'cfgspawnabletypes'],
+	['globals', 'World settings', 'globals.xml'], ['areas', 'Map areas', 'cfgeventspawns'],
+];
+const has = p => S.files.some(f => f.path === p);
+// resetCaches drops what the Easy sections read, to read the files again.
+function resetCaches() { S.itemsCache = null; S.sec = {}; S.secFiles = null; }
+const anyDirty = () => Object.values(S.docs).some(d => d.dirty);
+
+// ---- XML documents, edited in place ----------------------------------------
+// The text is parsed in the browser and only the parts edited change; the
+// declaration, comments, order and unknown entries are kept as they are.
+function parseDoc(text) {
+	const bom = text.charCodeAt(0) === 0xfeff ? '﻿' : '';
+	const body = bom ? text.slice(1) : text;
+	const decl = (body.match(/^\s*<\?xml[^>]*\?>[ \t]*\r?\n?/) || [''])[0];
+	const tail = (body.match(/\s*$/) || [''])[0];
+	const dom = new DOMParser().parseFromString(body, 'application/xml');
+	const err = dom.getElementsByTagName('parsererror')[0];
+	if (err) throw new Error((err.textContent || 'not valid XML').split('\n').filter(Boolean).slice(0, 2).join(' '));
+	return { dom, bom, decl, tail };
+}
+function serializeDoc(p) {
+	let s = new XMLSerializer().serializeToString(p.dom).replace(/^<\?xml[^>]*\?>\s*/, '');
+	return p.bom + p.decl + s.replace(/\s*$/, '') + p.tail;
+}
+const kids = (el, tag) => Array.from(el.children).filter(c => c.tagName === tag);
+const kid = (el, tag) => kids(el, tag)[0];
+function indentOf(el) {
+	const t = el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild.nodeValue : '';
+	const m = t.match(/\n([ \t]*)$/);
+	return m ? m[1] : '    ';
+}
+// addKid puts a new child last, indented like its siblings.
+function addKid(el, tag, attrs, text) {
+	const doc = el.ownerDocument, c = doc.createElement(tag);
+	for (const k in attrs || {}) c.setAttribute(k, attrs[k]);
+	if (text != null) c.textContent = text;
+	const ind = indentOf(el), last = el.lastChild;
+	const closing = last && last.nodeType === 3 && /^\s*$/.test(last.nodeValue) ? last : null;
+	const closeWs = closing ? closing.nodeValue : '\n' + ind.slice(0, Math.max(0, ind.length - 4));
+	if (closing) closing.nodeValue = '\n' + ind; else el.appendChild(doc.createTextNode('\n' + ind));
+	el.appendChild(c);
+	el.appendChild(doc.createTextNode(closeWs));
+	return c;
+}
+function removeKid(c) {
+	const prev = c.previousSibling;
+	if (prev && prev.nodeType === 3 && /^\s*$/.test(prev.nodeValue)) prev.remove();
+	c.remove();
+}
+function setKidText(el, tag, value) { (kid(el, tag) || addKid(el, tag, null, '')).textContent = String(value); }
+const outer = el => new XMLSerializer().serializeToString(el).replace(/ xmlns="[^"]*"/, '');
+
+async function getDoc(path) {
+	if (S.docs[path]) return S.docs[path];
+	const d = await api('GET', '/api/economy/file?path=' + encodeURIComponent(path));
+	S.docs[path] = { source: d.source, text: d.xml, sourceHash: d.sourceHash, dirty: false, dom: null, stale: false, orig: null, crlf: /\r\n/.test(d.xml) };
+	return S.docs[path];
+}
+function docTree(path) {
+	const d = S.docs[path];
+	if (!d.dom) d.dom = parseDoc(d.text);
+	return d.dom;
+}
+// docText is the file's text with the edits made in Easy mode. Only the
+// entries edited are rewritten, in the file's own style (" />" or "/>"), so
+// the rest of the file stays as it was, byte for byte.
+function docText(path) {
+	const d = S.docs[path];
+	if (d.stale) {
+		let t = d.edited && d.edited.size ? spliceEdits(d.text, d.edited) : null;
+		d.text = t != null ? t : withEol(serializeDoc(d.dom), d);
+		d.stale = false; d.edited = null;
+	}
+	return d.text;
+}
+// withEol gives text the file's line endings (the browser's XML reader and
+// text box both turn Windows CRLF into plain newlines).
+const withEol = (x, d) => d && d.crlf ? x.replace(/\r?\n/g, '\r\n') : x;
+const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// entryRange is where the ord-th <tag name="name"> sits in text: [start, end].
+function entryRange(t, tag, name, ord) {
+	const re = new RegExp('<' + tag + '\\s+name="' + reEsc(name.replace(/&/g, '&amp;').replace(/"/g, '&quot;')) + '"', 'g');
+	let m, k = 0;
+	while ((m = re.exec(t))) {
+		if (k++ !== ord) continue;
+		const gt = t.indexOf('>', m.index);
+		if (gt < 0) return null;
+		if (t[gt - 1] === '/') return [m.index, gt + 1];
+		const close = t.indexOf('</' + tag + '>', gt);
+		return close < 0 ? null : [m.index, close + tag.length + 3];
+	}
+	return null;
+}
+function spliceEdits(t, edited) {
+	if (edited.has('\u0000whole')) return null;
+	const crlf = t.includes('\r\n');
+	const spaced = (t.match(/" \/>/g) || []).length > (t.match(/"\/>/g) || []).length;
+	for (const it of edited.values()) {
+		const r = entryRange(t, it.tag, it.name, it.ord);
+		if (!r) return null;
+		let x = outer(it.el);
+		if (spaced) x = x.replace(/"\/>/g, '" />');
+		if (crlf) x = x.replace(/\r?\n/g, '\r\n');
+		t = t.slice(0, r[0]) + x + t.slice(r[1]);
+	}
+	return t;
+}
+function touched(path, it) {
+	const d = S.docs[path];
+	d.dirty = true; d.stale = true; d.ver = (d.ver || 0) + 1;
+	if (it && it.tag) (d.edited || (d.edited = new Map())).set(it.tag + '\u0000' + it.name + '\u0000' + it.ord, it);
+	else if (d.edited) d.edited.set('\u0000whole', null);
+	renderTop();
+}
+
+// ---- Workspace status and the top buttons -----------------------------------
+async function loadStatus() {
+	const d = await api('GET', '/api/economy/status');
+	S.files = d.files || [];
+	renderTop();
+}
+function changedCount() {
+	const set = new Set(S.files.filter(f => f.hasChanges).map(f => f.path));
+	for (const p in S.docs) if (S.docs[p].dirty) set.add(p);
+	return set.size;
+}
+function renderTop() {
+	$('modeBtn').textContent = S.mode === 'pro' ? 'Pro' : 'Easy';
+	$('modeBtn').title = S.mode === 'pro' ? 'Pro mode: raw XML. Click for Easy mode' : 'Easy mode. Click for Pro mode (raw XML)';
+	const n = changedCount(), dirty = anyDirty();
+	$('downloadBtn').disabled = !n;
+	$('unloadBtn').disabled = !S.files.length;
+	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · <span class="warn">not saved</span>' : '') +
+		' · Save to keep edits in ReCON; Export to get the files' : 'No mission files yet. <b>Import</b> or drop your mission\'s XML files, a ZIP or the mission folder here.';
+	if (S.downloaded) line += '<br><span class="warn">Copy the exported files into the mission folder, then restart the server</span> · DayZ reads them only when it starts';
+	$('wsLine').innerHTML = line;
+	for (const b of document.querySelectorAll('[data-save]')) b.disabled = !dirty;
+}
+
+// ---- Layout: side list and main area ----------------------------------------
+function render() {
+	renderTop();
+	renderSide();
+	closeSheet();
+	if (!S.files.length) { $('main').innerHTML = '<div class="eco-empty">Import your mission\'s economy files to start: the XML files from <b>db/</b> and the mission folder, or a ZIP of the whole mission folder. XML files over 100 MiB are skipped.</div>'; return; }
+	if (S.mode === 'pro') return renderPro();
+	if (S.section === 'events') return renderEvents();
+	if (S.section === 'spawn') return renderSpawn();
+	if (S.section === 'globals') return renderGlobals();
+	if (S.section === 'areas') return renderAreas();
+	return renderItems();
+}
+// renderSide draws the tree on the left: in Easy the sections with their
+// files (a file shows only its entries), in Pro the mission's folders.
+function renderSide() {
+	const side = $('side'), edited = p => S.files.some(f => f.path === p && f.hasChanges) || (S.docs[p] && S.docs[p].dirty);
+	const file = (p, label, attrs, on) => '<button type="button" class="mono' + (on ? ' on' : '') + '" ' + attrs + ' title="' + esc(p) + '"><span>' + esc(label) + '</span>' +
+		(edited(p) ? '<span class="ed">Edited</span>' : '') + '</button>';
+	if (S.mode === 'easy') {
+		const sf = S.secFiles || {};
+		side.innerHTML = '<span class="label">Sections</span>' + SECTIONS.map(([k, label]) => {
+			const files = sf[k] || [], on = S.section === k;
+			return '<button type="button" class="tnode' + (on && !S.fileFilter ? ' on' : '') + '" data-sec="' + k + '"><span class="tw">▾</span><span>' + esc(label) + '</span></button>' +
+				'<div class="tkids">' + (files.length ? files.map(p => file(p, p, 'data-sec="' + k + '" data-ff="' + esc(p) + '"', on && S.fileFilter === p)).join('') :
+					'<span class="none">' + (S.secFiles ? 'Not imported' : '…') + '</span>') + '</div>';
+		}).join('');
+		if (!S.secFiles) sectionFiles().then(() => { if (S.mode === 'easy') renderSide(); });
+		return;
+	}
+	if (!S.files.length) { side.innerHTML = '<span class="label">Mission files</span><span class="none">None yet</span>'; return; }
+	const dirs = {};
+	for (const f of S.files) { const i = f.path.lastIndexOf('/'), d = i < 0 ? '' : f.path.slice(0, i); (dirs[d] = dirs[d] || []).push(f.path); }
+	const closed = S.closedDirs;
+	side.innerHTML = '<span class="label">Mission files</span>' + Object.keys(dirs).filter(Boolean).sort().map(d =>
+		'<button type="button" class="tnode" data-dir="' + esc(d) + '" aria-expanded="' + !closed.has(d) + '"><span class="tw">' + (closed.has(d) ? '▸' : '▾') + '</span><span>' + esc(d) + '/</span></button>' +
+		(closed.has(d) ? '' : '<div class="tkids">' + dirs[d].map(p => file(p, p.slice(d.length + 1), 'data-file="' + esc(p) + '"', S.proFile === p)).join('') + '</div>')).join('') +
+		(dirs[''] || []).map(p => file(p, p, 'data-file="' + esc(p) + '"', S.proFile === p)).join('');
+}
+async function sectionFiles() {
+	if (S.secFiles) return S.secFiles;
+	const sf = {
+		items: await typeFiles(), events: await ceFilesOfType('events', ['db/events.xml']), spawn: await ceFilesOfType('spawnabletypes', ['cfgspawnabletypes.xml']),
+		globals: ['db/globals.xml'].filter(has), areas: ['cfgeventspawns.xml'].filter(has),
+	};
+	S.secFiles = sf;
+	return sf;
+}
+$('side').addEventListener('click', e => {
+	const b = e.target.closest('button');
+	if (!b) return;
+	if (b.dataset.dir) { const d = b.dataset.dir; if (S.closedDirs.has(d)) S.closedDirs.delete(d); else S.closedDirs.add(d); store('closedDirs', [...S.closedDirs].join('|')); renderSide(); return; }
+	if (b.dataset.sec) { S.section = b.dataset.sec; S.fileFilter = b.dataset.ff || null; store('section', S.section); render(); }
+	if (b.dataset.file) { syncProText(); S.proFile = b.dataset.file; store('proFile', S.proFile); S.problems = []; render(); }
+});
+
+async function setMode(m) {
+	if (m === S.mode) return;
+	if (m === 'easy') {
+		syncProText();
+		// Edits made as text must parse before Easy mode can show them.
+		for (const p in S.docs) {
+			const d = S.docs[p];
+			if (!d.dom) continue;
+			try { d.dom = parseDoc(d.text); d.stale = false; }
+			catch (e) { msg(p + ' isn\'t valid XML, so Easy mode can\'t show it: ' + e.message, 'bad'); return; }
+		}
+		resetCaches();
+	} else {
+		for (const p in S.docs) docText(p);
+		if (S.focus && has(S.focus.file)) { S.proFile = S.focus.file; store('proFile', S.proFile); S.proTab = 'editor'; S.jumpTo = S.focus; }
+	}
+	S.mode = m; store('mode', m); msg('');
+	render();
+}
+$('modeBtn').onclick = () => setMode(S.mode === 'pro' ? 'easy' : 'pro');
+
+// ---- Easy: Items (types.xml and the files cfgeconomycore.xml adds) ------------
+const FLAGS = [['count_in_map', 'Lying on the map'], ['count_in_cargo', 'Inside containers'], ['count_in_hoarder', 'In tents and stashes'],
+	['count_in_player', 'On players'], ['crafted', 'Crafted only'], ['deloot', 'Dynamic event loot only']];
+const num = (el, tag, d) => { const k = kid(el, tag); const v = k ? parseFloat(k.textContent) : NaN; return isNaN(v) ? d : v; };
+const names = (el, tag) => kids(el, tag).map(c => c.getAttribute('name') || '').filter(Boolean);
+
+async function typeFiles() {
+	const out = has('db/types.xml') ? ['db/types.xml'] : [];
+	if (has('cfgeconomycore.xml')) {
+		try {
+			await getDoc('cfgeconomycore.xml');
+			const core = docTree('cfgeconomycore.xml').dom;
+			for (const ce of core.getElementsByTagName('ce')) for (const f of kids(ce, 'file'))
+				if ((f.getAttribute('type') || '') === 'types') {
+					const p = (ce.getAttribute('folder') || '').replace(/\/+$/, '') + '/' + f.getAttribute('name');
+					if (has(p) && !out.includes(p)) out.push(p);
+				}
+		} catch (e) { msg('cfgeconomycore.xml couldn\'t be read: ' + e.message, 'warn'); }
+	}
+	return out;
+}
+// limits is the spawn places, tiers and categories (cfglimitsdefinition.xml)
+// and the named groups of them (cfglimitsdefinitionuser.xml: Tier12 is
+// Tier1 + Tier2), which items name as <value user="Tier12"/>.
+async function limits() {
+	const L = { usage: [], value: [], category: [], usageUser: [], valueUser: [] };
+	const read = async p => { if (!has(p)) return null; try { await getDoc(p); return docTree(p).dom; } catch (e) { return null; } };
+	const base = await read('cfglimitsdefinition.xml');
+	if (base) for (const [list, tag] of [['usage', 'usageflags'], ['value', 'valueflags'], ['category', 'categories']])
+		for (const g of base.getElementsByTagName(tag)) for (const c of g.children) { const n = c.getAttribute('name'); if (n && !L[list].includes(n)) L[list].push(n); }
+	const user = await read('cfglimitsdefinitionuser.xml');
+	if (user) for (const [list, tag, member] of [['usageUser', 'usageflags', 'usage'], ['valueUser', 'valueflags', 'value']])
+		for (const g of user.getElementsByTagName(tag)) for (const u of kids(g, 'user')) {
+			const n = u.getAttribute('name');
+			if (n && !L[list].some(x => x.name === n)) L[list].push({ name: n, members: names(u, member) });
+		}
+	return L;
+}
+const userNames = (el, tag) => kids(el, tag).map(c => c.getAttribute('user') || '').filter(Boolean);
+// expanded is an item's places or tiers, with the groups it names
+// (user="Tier12") opened into their members (Tier1, Tier2).
+function expanded(el, tag, groups) {
+	const out = names(el, tag);
+	for (const n of userNames(el, tag)) {
+		const g = groups.find(x => x.name === n);
+		for (const m of g ? g.members : []) if (!out.includes(m)) out.push(m);
+	}
+	return out;
+}
+// ungroup writes an item's groups out as single entries, so one of them
+// can be turned off on its own.
+function ungroup(el, tag, groups) {
+	for (const c of kids(el, tag).filter(x => x.getAttribute('user'))) {
+		const g = groups.find(x => x.name === c.getAttribute('user'));
+		removeKid(c);
+		for (const m of g ? g.members : []) if (!kids(el, tag).some(x => x.getAttribute('name') === m)) addKid(el, tag, { name: m });
+	}
+}
+// setTier turns one tier on or off and writes the item's tiers back in
+// ascending order, in its file's style: one group (<value user="Tier124"/>,
+// as Namalsk does) when the file uses groups, else one line per tier
+// (<value name="Tier1"/>). It returns whether the tier is now on.
+const tierNo = v => +v.slice(4);
+function setTier(it, L, val) {
+	const el = it.el, cur = expanded(el, 'value', L.valueUser), on = !cur.includes(val);
+	const want = on ? [...cur, val] : cur.filter(v => v !== val);
+	const isTier = v => /^Tier\d+$/.test(v);
+	const tiers = want.filter(isTier).sort((a, b) => tierNo(a) - tierNo(b)), other = want.filter(v => !isTier(v));
+	const out = other.map(n => ({ name: n }));
+	if (fileUsesTierGroups(it.file) && tiers.length > 1) {
+		const same = g => g.members.length === tiers.length && tiers.every(t => g.members.includes(t));
+		const g = L.valueUser.find(same) || addTierGroup(L, 'Tier' + tiers.map(tierNo).join(''), tiers);
+		if (g) out.push({ user: g.name }); else out.push(...tiers.map(n => ({ name: n })));
+	} else out.push(...tiers.map(n => ({ name: n })));
+	replaceKids(el, 'value', out);
+	return on;
+}
+// fileUsesTierGroups says whether any item in the file names a tier group.
+function fileUsesTierGroups(file) {
+	const c = S.itemsCache, m = c.tierGroups || (c.tierGroups = {});
+	if (!(file in m)) m[file] = c.items.some(x => x.file === file && userNames(x.el, 'value').length > 0);
+	return m[file];
+}
+// addTierGroup adds <user name="Tier124"> to cfglimitsdefinitionuser.xml so
+// an item can name it. Without that file it returns null.
+function addTierGroup(L, name, tiers) {
+	const p = 'cfglimitsdefinitionuser.xml';
+	if (!has(p) || !S.docs[p]) return null;
+	let root;
+	try { root = docTree(p).dom.documentElement; } catch (e) { return null; }
+	const vf = kid(root, 'valueflags') || addKid(root, 'valueflags');
+	const u = addKid(vf, 'user', { name }), doc = u.ownerDocument, ind = indentOf(vf), inner = ind + '    ';
+	for (const t of tiers) { u.appendChild(doc.createTextNode('\n' + inner)); u.appendChild(doc.createElement('value')).setAttribute('name', t); }
+	u.appendChild(doc.createTextNode('\n' + ind));
+	const g = { name, members: tiers.slice() };
+	L.valueUser.push(g);
+	touched(p);
+	return g;
+}
+// replaceKids swaps an element's <tag> children for new ones, where the
+// first old one was (or last, if there were none).
+function replaceKids(el, tag, list) {
+	const old = kids(el, tag), doc = el.ownerDocument;
+	if (!old.length) { for (const a of list) addKid(el, tag, a); return; }
+	const anchor = old[0], ws = anchor.previousSibling && anchor.previousSibling.nodeType === 3 ? anchor.previousSibling.nodeValue : '\n' + indentOf(el);
+	for (const a of list) {
+		const c = doc.createElement(tag);
+		for (const k in a) c.setAttribute(k, a[k]);
+		el.insertBefore(c, anchor);
+		el.insertBefore(doc.createTextNode(ws), anchor);
+	}
+	for (const c of old) removeKid(c);
+}
+// groupLabel says what a group covers: Tiers 1+2, Town + Village.
+function groupLabel(g, tiers) {
+	if (!g.members.length) return g.name;
+	if (tiers && g.members.every(m => /^Tier\d+$/.test(m))) return 'Tiers ' + g.members.map(m => m.slice(4)).join('+');
+	return g.members.join(' + ');
+}
+// loadItems reads every item from the types files (once per mode switch).
+async function loadItems() {
+	if (S.itemsCache) return S.itemsCache;
+	const files = await typeFiles(), items = [];
+	for (const p of files) {
+		const d = await getDoc(p);
+		let tree;
+		try { tree = docTree(p); } catch (e) { msg(p + ' isn\'t valid XML: ' + e.message + '. Fix it in Pro mode.', 'bad'); continue; }
+		origOf(d, 'type');
+		const seen = {};
+		for (const el of kids(tree.dom.documentElement, 'type')) { const name = el.getAttribute('name') || ''; seen[name] = (seen[name] || 0) + 1; items.push({ el, file: p, name, tag: 'type', ord: seen[name] - 1 }); }
+	}
+	const L = await limits();
+	const seen = { usage: new Set(L.usage), value: new Set(L.value), category: new Set(L.category) };
+	for (const it of items) {
+		for (const u of names(it.el, 'usage')) if (!seen.usage.has(u)) { seen.usage.add(u); L.usage.push(u); }
+		for (const v of names(it.el, 'value')) if (!seen.value.has(v)) { seen.value.add(v); L.value.push(v); }
+		for (const [list, tag] of [['usageUser', 'usage'], ['valueUser', 'value']])
+			for (const n of userNames(it.el, tag)) if (!L[list].some(x => x.name === n)) L[list].push({ name: n, members: [] });
+		const c = (kid(it.el, 'category') || { getAttribute: () => '' }).getAttribute('name');
+		if (c && !seen.category.has(c)) { seen.category.add(c); L.category.push(c); }
+	}
+	S.itemsCache = { files, items, L };
+	return S.itemsCache;
+}
+const itemCat = it => { const c = kid(it.el, 'category'); return c ? c.getAttribute('name') || '' : ''; };
+const itemEdited = it => { const x = origText(it); return x == null || x !== outer(it.el); };
+function itemBadge(it) {
+	if (num(it.el, 'min', 0) > num(it.el, 'nominal', 0)) return '<span class="badge chk">Check</span>';
+	return itemEdited(it) ? '<span class="badge ed">Edited</span>' : '';
+}
+const hours = s => { const h = s / 3600; return (Math.round(h * 10) / 10) + ' h'; };
+const catLabel = c => c ? c.charAt(0).toUpperCase() + c.slice(1) : 'None';
+
+async function renderItems() {
+	const main = $('main');
+	if (!S.itemsCache) main.innerHTML = '<div class="eco-empty">Reading the item files…</div>';
+	let data;
+	try { data = await loadItems(); } catch (e) { main.innerHTML = '<div class="eco-empty">' + esc(e.message) + '</div>'; return; }
+	if (S.mode !== 'easy' || S.section !== 'items') return;
+	if (!data.items.length) { main.innerHTML = '<div class="eco-empty">Import <b>db/types.xml</b> to edit items.</div>'; return; }
+	const cats = ['all'].concat(data.L.category);
+	main.innerHTML =
+		'<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#aaa">Find an item</span>' +
+		'<input id="itemQ" type="search" placeholder="Search by class name, e.g. AKM" value="' + esc(S.q) + '" autocomplete="off"></label>' +
+		'<div class="chips" id="catChips" role="group" aria-label="Category">' + cats.map(c =>
+			'<button type="button" class="chip' + (S.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c === 'all' ? 'All' : catLabel(c)) + '</button>').join('') + '</div>' +
+		letterChips('letterChips', S.letter) +
+		'<div class="eco-table"><table><thead><tr><th>Item</th><th>Category</th><th class="num">On map</th><th class="num">Respawn below</th><th class="num">Despawn</th><th>Status</th><th></th></tr></thead>' +
+		'<tbody id="itemRows"></tbody></table></div><div class="eco-more" id="itemMore"></div>';
+	$('itemQ').addEventListener('input', e => { S.q = e.target.value; S.shown = 200; renderRows(); });
+	$('catChips').addEventListener('click', e => {
+		const b = e.target.closest('button'); if (!b) return;
+		S.cat = b.dataset.cat; S.shown = 200;
+		for (const c of $('catChips').children) c.classList.toggle('on', c === b);
+		renderRows();
+	});
+	wireLetters('letterChips', l => { S.letter = l; S.shown = 200; renderRows(); });
+	$('itemRows').addEventListener('click', e => { const b = e.target.closest('button[data-edit]'); if (b) selectItem(+b.dataset.edit); });
+	renderRows();
+	if (S.sel != null && data.items[S.sel] && $('entryDlg').open) renderDetail();
+}
+// startsWith says whether a class name begins with the letter picked
+// ('' is any, '#' is a digit or symbol).
+function startsWith(name, l) {
+	if (!l) return true;
+	const c = name.charAt(0).toUpperCase();
+	return l === '#' ? !/[A-Z]/.test(c) : c === l;
+}
+function filteredItems() {
+	const { items } = S.itemsCache, q = S.q.trim().toLowerCase();
+	const out = [];
+	const firsts = new Set();
+	items.forEach((it, i) => {
+		if ((S.fileFilter && it.file !== S.fileFilter) || (S.cat !== 'all' && itemCat(it) !== S.cat) || (q && !it.name.toLowerCase().includes(q))) return;
+		firsts.add(firstLetter(it.name));
+		if (startsWith(it.name, S.letter)) out.push(i);
+	});
+	markLetters('letterChips', firsts, S.letter);
+	return out;
+}
+// markLetters grays out the letters no item matches (the one picked stays on).
+function markLetters(id, firsts, cur) {
+	const row = $(id); if (!row) return;
+	for (const b of row.children) { const l = b.dataset.l; b.disabled = !!l && l !== cur && !firsts.has(l); }
+}
+// letterChips is the All / # / A-Z row under the categories.
+const letterChips = (id, cur) => '<div class="chips" id="' + id + '" role="group" aria-label="First letter">' + ['', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l =>
+	'<button type="button" class="chip' + (cur === l ? ' on' : '') + '" data-l="' + l + '">' + (l || 'All') + '</button>').join('') + '</div>';
+function wireLetters(id, pick) {
+	$(id).addEventListener('click', e => {
+		const b = e.target.closest('button'); if (!b || b.disabled) return;
+		for (const c of $(id).children) c.classList.toggle('on', c === b);
+		pick(b.dataset.l);
+	});
+}
+const firstLetter = name => { const c = name.charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; };
+function rowHTML(i) {
+	const it = S.itemsCache.items[i];
+	return '<tr data-i="' + i + '" class="' + (S.sel === i ? 'sel' : '') + '"><td class="cls">' + esc(it.name) + '</td><td>' + esc(catLabel(itemCat(it))) + '</td>' +
+		'<td class="num">' + num(it.el, 'nominal', 0) + '</td><td class="num">' + num(it.el, 'min', 0) + '</td><td class="num">' + hours(num(it.el, 'lifetime', 0)) + '</td>' +
+		'<td>' + itemBadge(it) + '</td><td><button type="button" data-edit="' + i + '" aria-label="Edit ' + esc(it.name) + '">Edit</button></td></tr>';
+}
+function renderRows() {
+	const list = filteredItems(), shown = list.slice(0, S.shown);
+	$('itemRows').innerHTML = shown.map(rowHTML).join('') || '<tr><td colspan="7" style="color:#aaa">No items match.</td></tr>';
+	$('itemMore').innerHTML = 'Showing ' + shown.length + ' of ' + list.length + ' items' +
+		(list.length > shown.length ? ' <button type="button" id="moreBtn">Show more</button>' : '') + ' · press Edit to change an item';
+	const m = $('moreBtn'); if (m) m.onclick = () => { S.shown += 400; renderRows(); };
+}
+function patchRow(i) {
+	const tr = document.querySelector('#itemRows tr[data-i="' + i + '"]');
+	if (tr) tr.outerHTML = rowHTML(i);
+}
+function selectItem(i) {
+	const prev = S.sel; S.sel = i;
+	if (prev != null) patchRow(prev);
+	patchRow(i);
+	renderDetail();
+}
+// itemSummary is the item in five fixed lines (long ones are cut, full on hover).
+function itemSummary(it, L) {
+	L = L || S.itemsCache.L;
+	const grp = (list, n) => L[list].find(x => x.name === n) || { name: n, members: [] };
+	const where = expanded(it.el, 'usage', L.usageUser), tiers = expanded(it.el, 'value', L.valueUser).map(v => v.replace(/^Tier(\d+)$/, '$1'));
+	const rows = [['On the map', 'up to ' + num(it.el, 'nominal', 0)], ['Respawns below', String(num(it.el, 'min', 0))],
+		['Despawns after', hours(num(it.el, 'lifetime', 0))], ['Spawns in', where.length ? where.join(', ') : 'Any area'],
+		['Tiers', tiers.length ? tiers.join(', ') : 'Any']];
+	return rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd title="' + esc(v) + '">' + esc(v) + '</dd>').join('');
+}
+function itemWarn(it) {
+	const n = num(it.el, 'nominal', 0), m = num(it.el, 'min', 0);
+	if (m > n) return 'Respawn amount is higher than the map amount, so this item keeps respawning.';
+	if (n === 0) return 'Map amount is 0, so this item doesn\'t spawn on its own.';
+	return '';
+}
+const ITEM_FIELDS = [
+	['nominal', 'Amount on the map', 1, 'nominal'], ['min', 'Respawn when below', 1, 'min'],
+	['lifetime', 'Despawn after (hours)', 3600, 'lifetime'], ['restock', 'Restock wait (minutes)', 60, 'restock'],
+	['cost', 'Spawn priority', 1, 'cost · 100 is normal'], ['quantmin', 'Quantity min (%)', 1, 'quantmin · -1 default'],
+	['quantmax', 'Quantity max (%)', 1, 'quantmax · -1 default'],
+];
+function origEl(it) {
+	const x = origText(it);
+	if (!x) return null;
+	try { return new DOMParser().parseFromString(x, 'application/xml').documentElement; } catch (e) { return null; }
+}
+function renderDetail(it0, L0, after) {
+	const it = it0 || S.itemsCache.items[S.sel], el = it.el, L = L0 || S.itemsCache.L, o = origEl(it), det = $('detail');
+	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
+	const usage = expanded(el, 'usage', L.usageUser), value = expanded(el, 'value', L.valueUser), flags = kid(el, 'flags');
+	const chip = (on, data, val, label) => '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" ' + data + '="' + esc(val) + '" title="' + esc(label) + '">' + esc(label) + '</button>';
+	focusOn(it);
+	openSheet(
+		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
+		'<h2>' + esc(it.name) + '</h2><span class="sub">' + esc(catLabel(itemCat(it))) + ' · ' + esc(it.file) + '</span></div><span id="detBadge">' + itemBadge(it) + '</span></div>' +
+		'<dl class="summary" id="detSummary">' + itemSummary(it, L) + '</dl><p class="warnline" id="detWarn">' + esc(itemWarn(it)) + '</p>' +
+		'<div class="fields">' + ITEM_FIELDS.map(([tag, label, scale, note]) =>
+			'<label>' + esc(label) + '<input type="number" data-f="' + tag + '" data-scale="' + scale + '" value="' + (Math.round(num(el, tag, tag.startsWith('quant') ? -1 : 0) / scale * 100) / 100) + '">' +
+			'<small data-was="' + tag + '">' + esc(was(tag, scale) || note) + '</small></label>').join('') +
+		'<label>Category<select data-cat="1" style="margin:0">' + ['', ...L.category].map(c => '<option value="' + esc(c) + '"' + (c === itemCat(it) ? ' selected' : '') + '>' + esc(c ? catLabel(c) : 'None') + '</option>').join('') + '</select><small>category</small></label>' +
+		'</div>' +
+		'<fieldset><legend>Where it spawns</legend><div class="chips grid4">' + L.usage.map(u => chip(usage.includes(u), 'data-usage', u, u)).join('') + '</div>' +
+		'<span class="sublabel">Loot Tiers</span><div class="chips grid4">' + L.value.map(v => chip(value.includes(v), 'data-value', v, v.replace(/^Tier(\d+)$/, 'Tier $1'))).join('') + '</div>' +
+		'</fieldset>' +
+		'<fieldset><legend>What counts toward the map amount</legend><div class="checks2">' + FLAGS.map(([k, label]) =>
+			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</div></fieldset>' +
+		'<div class="acts"><button type="button" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button>' +
+		'<button type="button" id="closeItem" class="closeBtn">Close</button></div>');
+	det.oninput = e => {
+		const t = e.target;
+		if (t.dataset.f) {
+			const v = parseFloat(t.value);
+			if (isNaN(v)) return;
+			setKidText(el, t.dataset.f, Math.round(v * +t.dataset.scale));
+			const w = det.querySelector('[data-was="' + t.dataset.f + '"]');
+			if (w) w.textContent = was(t.dataset.f, +t.dataset.scale) || ITEM_FIELDS.find(f => f[0] === t.dataset.f)[3];
+			itemChanged(it, L, after);
+		}
+	};
+	det.onchange = e => {
+		const t = e.target;
+		if (t.dataset.cat) {
+			const c = kid(el, 'category');
+			if (!t.value) { if (c) removeKid(c); } else if (c) c.setAttribute('name', t.value); else addKid(el, 'category', { name: t.value });
+			itemChanged(it, L, after);
+		}
+		if (t.dataset.flag) {
+			const f = kid(el, 'flags') || addKid(el, 'flags', Object.fromEntries(FLAGS.map(([k]) => [k, '0'])));
+			f.setAttribute(t.dataset.flag, t.checked ? '1' : '0');
+			itemChanged(it, L, after);
+		}
+	};
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		const toggle = (tag, val) => {
+			ungroup(el, tag, tag === 'usage' ? L.usageUser : L.valueUser);
+			const ex = kids(el, tag).find(c => c.getAttribute('name') === val);
+			if (ex) removeKid(ex); else addKid(el, tag, { name: val });
+			const on = !ex; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+			itemChanged(it, L, after);
+		};
+		if (b.dataset.usage) toggle('usage', b.dataset.usage);
+		if (b.dataset.value) {
+			const on = setTier(it, L, b.dataset.value);
+			b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+			itemChanged(it, L, after);
+		}
+		if (b.id === 'closeItem') { closeSheet(); return; }
+		if (b.id === 'revertItem' && o) {
+			const fresh = el.ownerDocument.importNode(o, true);
+			el.replaceWith(fresh); it.el = fresh;
+			itemChanged(it, L, after); renderDetail(it, L, after);
+		}
+	};
+}
+// itemChanged patches the row, badge, summary and warning in place.
+function itemChanged(it, L, after) {
+	touched(it.file, it);
+	if (after) after(); else patchRow(S.sel);
+	$('detBadge').innerHTML = itemBadge(it);
+	$('detSummary').innerHTML = itemSummary(it, L);
+	$('detWarn').textContent = itemWarn(it);
+	const r = $('revertItem'); if (r) r.disabled = !itemEdited(it);
+}
+
+// ---- Easy: shared by Events, Spawn gear, World settings and Map areas --------
+// ceFilesOfType is the section's main file plus the files cfgeconomycore.xml
+// adds of that type (a map's own events, spawnabletypes...), those imported.
+async function ceFilesOfType(type, defaults) {
+	const out = defaults.filter(has);
+	if (has('cfgeconomycore.xml')) {
+		try {
+			await getDoc('cfgeconomycore.xml');
+			const core = docTree('cfgeconomycore.xml').dom;
+			for (const ce of core.getElementsByTagName('ce')) for (const f of kids(ce, 'file'))
+				if ((f.getAttribute('type') || '') === type) {
+					const p = (ce.getAttribute('folder') || '').replace(/\/+$/, '') + '/' + f.getAttribute('name');
+					if (has(p) && !out.includes(p)) out.push(p);
+				}
+		} catch (e) { msg('cfgeconomycore.xml couldn\'t be read: ' + e.message, 'warn'); }
+	}
+	return out;
+}
+// origOf records a file's <tag> entries as last imported or exported, by
+// name and place among same-named ones (a file can name one twice), to tell
+// what changed. Each tag is kept apart.
+function origOf(d, tag) {
+	const m = d.orig || (d.orig = {});
+	if (m[tag]) return m[tag];
+	const o = m[tag] = new Map(), seen = {};
+	try {
+		for (const el of kids(parseDoc(d.source).dom.documentElement, tag)) {
+			const n = el.getAttribute('name') || ''; seen[n] = (seen[n] || 0) + 1;
+			o.set(n + '\u0000' + (seen[n] - 1), outer(el));
+		}
+	} catch (e) { }
+	return o;
+}
+const origText = it => { const d = S.docs[it.file]; return d ? origOf(d, it.tag).get(it.name + '\u0000' + it.ord) : null; };
+// loadEntries is every <tag name="..."> under the files' roots, with each
+// file's entries as last imported or exported (to tell what changed).
+async function loadEntries(files, tag) {
+	const out = [];
+	for (const p of files) {
+		const d = await getDoc(p);
+		let tree;
+		try { tree = docTree(p); } catch (e) { msg(p + ' isn\'t valid XML: ' + e.message + '. Fix it in Pro mode.', 'bad'); continue; }
+		origOf(d, tag);
+		const seen = {};
+		for (const el of kids(tree.dom.documentElement, tag)) { const name = el.getAttribute('name') || ''; seen[name] = (seen[name] || 0) + 1; out.push({ el, file: p, name, tag, ord: seen[name] - 1 }); }
+	}
+	return out;
+}
+const entryEdited = it => { const x = origText(it); return x == null || x !== outer(it.el); };
+function entryOrig(it) {
+	const x = origText(it);
+	if (!x) return null;
+	try { return new DOMParser().parseFromString(x, 'application/xml').documentElement; } catch (e) { return null; }
+}
+function revertEntry(it) {
+	const o = entryOrig(it);
+	if (!o) return;
+	const fresh = it.el.ownerDocument.importNode(o, true);
+	it.el.replaceWith(fresh); it.el = fresh;
+	touched(it.file, it);
+}
+const emptyBox = html => '<div class="eco-empty">' + html + '</div>';
+const searchBox = (id, label, ph, q) => '<label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#aaa">' + esc(label) + '</span>' +
+	'<input id="' + id + '" type="search" placeholder="' + esc(ph) + '" value="' + esc(q) + '" autocomplete="off"></label>';
+const chipRow = (id, label, list, cur) => '<div class="chips" id="' + id + '" role="group" aria-label="' + esc(label) + '">' + list.map(([k, l]) =>
+	'<button type="button" class="chip' + (cur === k ? ' on' : '') + '" data-k="' + esc(k) + '">' + esc(l) + '</button>').join('') + '</div>';
+function wireChips(id, pick) {
+	$(id).addEventListener('click', e => {
+		const b = e.target.closest('button'); if (!b) return;
+		for (const c of $(id).children) c.classList.toggle('on', c === b);
+		pick(b.dataset.k);
+	});
+}
+const editedBadge = it => entryEdited(it) ? '<span class="badge ed">Edited</span>' : '';
+const mins = s => s >= 3600 ? (Math.round(s / 360) / 10) + ' h' : Math.round(s / 60) + ' min';
+const numField = (key, label, value, note, attrs) => '<label>' + esc(label) + '<input type="number" data-f="' + key + '" value="' + esc(value) + '"' + (attrs || '') + '><small data-was="' + key + '">' + esc(note) + '</small></label>';
+// openSheet shows an entry in the popup (it scrolls inside). Shown again
+// after a change to its rows, it keeps its scroll place.
+function openSheet(html) {
+	const dlg = $('entryDlg'), det = $('detail'), top = dlg.open ? dlg.scrollTop : 0;
+	det.innerHTML = html;
+	if (!dlg.open) dlg.showModal();
+	dlg.scrollTop = top;
+	return det;
+}
+function closeSheet() { const dlg = $('entryDlg'); if (dlg.open) dlg.close(); }
+$('entryDlg').addEventListener('click', e => { if (e.target === $('entryDlg')) closeSheet(); });
+// focusOn remembers the entry last opened, for Pro mode to open at it.
+function focusOn(it) { S.focus = { file: it.file, tag: it.tag, name: it.name, ord: it.ord }; }
+const sheetActs = (revertId, edited, label) => '<div class="acts"><button type="button" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="' + revertId + '"' + (edited ? '' : ' disabled') + '>' + esc(label) + '</button>' +
+	'<button type="button" class="closeBtn" data-close="1">Close</button></div>';
+
+// ---- Easy: Events (events.xml) -------------------------------------------------
+const EV_PREFIX = [['Static', 'Wrecks & events'], ['Vehicle', 'Vehicles'], ['Animal', 'Animals'], ['Ambient', 'Animals'], ['Infected', 'Infected'], ['Item', 'Items'], ['Loot', 'Items'], ['Trajectory', 'Other']];
+function evKind(name) { for (const [p, l] of EV_PREFIX) if (name.startsWith(p)) return l; return 'Other'; }
+function evLabel(name) {
+	const k = EV_PREFIX.find(([p]) => name.startsWith(p));
+	const rest = k && name.length > k[0].length ? name.slice(k[0].length) : name;
+	return rest.replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+}
+const evOn = el => (kid(el, 'active') || { textContent: '1' }).textContent.trim() !== '0';
+const EV_POSITION = { fixed: 'Fixed spots (Map areas)', player: 'Near players', uniform: 'Anywhere' };
+const EV_LIMIT = { child: 'Each object (child)', parent: 'All together (parent)', mixed: 'Mixed', custom: 'Custom' };
+const EV_FIELDS = [['nominal', 'How many to aim for', 1, 'nominal'], ['min', 'Respawn when below', 1, 'min'], ['max', 'Most at once', 1, 'max'],
+	['lifetime', 'Lasts (minutes)', 60, 'lifetime'], ['restock', 'Restock wait (minutes)', 60, 'restock'], ['saferadius', 'Keep players away (m)', 1, 'saferadius'],
+	['distanceradius', 'Space between (m)', 1, 'distanceradius'], ['cleanupradius', 'Clean up within (m)', 1, 'cleanupradius']];
+const EV_FLAGS = [['deletable', 'Can be cleaned up'], ['init_random', 'Random at server start'], ['remove_damaged', 'Remove when ruined']];
+
+async function renderEvents() {
+	const main = $('main');
+	let c = S.sec.events;
+	if (!c) {
+		main.innerHTML = emptyBox('Reading the event files…');
+		try { c = { list: await loadEntries(await ceFilesOfType('events', ['db/events.xml']), 'event') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		S.sec.events = c;
+	}
+	if (S.mode !== 'easy' || S.section !== 'events') return;
+	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>db/events.xml</b> to edit events.'); return; }
+	const kinds = ['All'].concat([...new Set(c.list.map(e => evKind(e.name)))]);
+	main.innerHTML = searchBox('evQ', 'Find an event', 'Search, e.g. heli or wolf', S.ev.q) + chipRow('evKinds', 'Kind', kinds.map(k => [k, k]), S.ev.kind) +
+		'<div class="eco-table"><table><thead><tr><th>Event</th><th>Kind</th><th class="num">At once</th><th class="num">Lasts</th><th>On</th><th>Status</th></tr></thead><tbody id="evRows"></tbody></table></div>' +
+		'<div class="eco-more" id="evMore"></div>';
+	$('evQ').addEventListener('input', e => { S.ev.q = e.target.value; evRows(); });
+	wireChips('evKinds', k => { S.ev.kind = k; evRows(); });
+	$('evRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.ev.sel; S.ev.sel = +tr.dataset.i; if (p != null) evPatch(p); evPatch(S.ev.sel); evDetail(); } });
+	evRows();
+	if (S.ev.sel != null && c.list[S.ev.sel] && $('entryDlg').open) evDetail();
+}
+function evRowHTML(i) {
+	const it = S.sec.events.list[i], el = it.el, on = evOn(el);
+	return '<tr data-i="' + i + '" class="' + (S.ev.sel === i ? 'sel' : '') + '"><td><div>' + esc(evLabel(it.name)) + '</div><div class="cls" style="font-size:12px;color:#aaa">' + esc(it.name) + '</div></td>' +
+		'<td>' + esc(evKind(it.name)) + '</td><td class="num">' + num(el, 'nominal', 0) + '</td><td class="num">' + mins(num(el, 'lifetime', 0)) + '</td>' +
+		'<td><span class="badge" style="border:1px solid ' + (on ? '#81c995;color:#81c995' : '#555;color:#aaa') + '">' + (on ? 'On' : 'Off') + '</span></td><td>' + editedBadge(it) + '</td></tr>';
+}
+function evRows() {
+	const q = S.ev.q.trim().toLowerCase(), list = [];
+	S.sec.events.list.forEach((it, i) => { if ((!S.fileFilter || it.file === S.fileFilter) && (S.ev.kind === 'All' || evKind(it.name) === S.ev.kind) && (!q || (it.name + ' ' + evLabel(it.name)).toLowerCase().includes(q))) list.push(i); });
+	$('evRows').innerHTML = list.map(evRowHTML).join('') || '<tr><td colspan="6" style="color:#aaa">No events match.</td></tr>';
+	$('evMore').textContent = 'Showing ' + list.length + ' of ' + S.sec.events.list.length + ' events · click a row to edit it';
+}
+function evPatch(i) { const tr = document.querySelector('#evRows tr[data-i="' + i + '"]'); if (tr) tr.outerHTML = evRowHTML(i); }
+function evSummary(el) {
+	const ch = kids(kid(el, 'children') || el, 'child').map(c => c.getAttribute('type')).filter(Boolean);
+	const pos = (kid(el, 'position') || { textContent: '' }).textContent.trim();
+	return [['Status', evOn(el) ? 'On' : 'Off: it never spawns'], ['At once', num(el, 'min', 0) + ' to ' + num(el, 'max', 0) + ', aims for ' + num(el, 'nominal', 0)],
+		['Lasts', mins(num(el, 'lifetime', 0))], ['Spawns', EV_POSITION[pos] || pos || '—'], ['Objects', ch.length ? ch.join(', ') : 'None']]
+		.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd title="' + esc(v) + '">' + esc(v) + '</dd>').join('');
+}
+function evDetail(it0, after) {
+	const it = it0 || S.sec.events.list[S.ev.sel], el = it.el, o = entryOrig(it);
+	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
+	const sel = (tag, map) => { const cur = (kid(el, tag) || { textContent: '' }).textContent.trim(); const opts = Object.keys(map); if (cur && !opts.includes(cur)) opts.push(cur);
+		return '<select data-sel="' + tag + '" style="margin:0">' + opts.map(k => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(map[k] || k) + '</option>').join('') + '</select>'; };
+	const ch = kids(kid(el, 'children') || el, 'child'), flags = kid(el, 'flags'), on = evOn(el);
+	focusOn(it);
+	const det = openSheet(
+		'<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="display:flex;flex-direction:column;gap:4px;min-width:0">' +
+		'<h2 style="font-family:inherit">' + esc(evLabel(it.name)) + '</h2><span class="sub cls">' + esc(it.name) + ' · ' + esc(it.file) + '</span></div>' +
+		'<label class="check" title="On or off (active)"><input type="checkbox" data-active="1"' + (on ? ' checked' : '') + '>On</label></div>' +
+		'<dl class="summary" id="evSum">' + evSummary(el) + '</dl>' +
+		'<div class="fields">' + EV_FIELDS.map(([tag, label, scale, note]) => numField(tag, label, Math.round(num(el, tag, 0) / scale * 100) / 100, was(tag, scale) || note, ' data-scale="' + scale + '"')).join('') +
+		'<label>Where it spawns' + sel('position', EV_POSITION) + '<small>position</small></label><label>Count limit by' + sel('limit', EV_LIMIT) + '<small>limit</small></label></div>' +
+		'<fieldset><legend>What spawns</legend>' + (ch.length ? '<div class="sg-items">' + ch.map((c, i) =>
+			'<div class="sg-row ev-child"><input type="text" class="cls" data-ci="' + i + '" data-ca="type" value="' + esc(c.getAttribute('type') || '') + '" aria-label="Object class" placeholder="Class name">' +
+			['min', 'max', 'lootmin', 'lootmax'].map(a => '<input type="number" data-ci="' + i + '" data-ca="' + a + '" value="' + esc(c.getAttribute(a) || '0') + '" aria-label="' + a + '" title="' + a + '">').join('') +
+			'<button type="button" class="x" data-rmc="' + i + '" aria-label="Remove object">×</button></div>').join('') + '</div>' +
+			'<small class="sub">Per object: count min, max, then loot min, max.</small>' : '<span class="sub">No objects.</span>') +
+		'<button type="button" data-addc="1" style="align-self:flex-start">Add object</button></fieldset>' +
+		'<fieldset><legend>Options</legend>' + EV_FLAGS.map(([k, label]) => '<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
+		sheetActs('evRevert', entryEdited(it), 'Revert event'));
+	const changed = () => { touched(it.file, it); if (after) after(); else evPatch(S.ev.sel); $('evSum').innerHTML = evSummary(el); $('evRevert').disabled = !entryEdited(it); };
+	det.oninput = e => {
+		const t = e.target;
+		if (t.dataset.f) {
+			const v = parseFloat(t.value); if (isNaN(v)) return;
+			setKidText(el, t.dataset.f, Math.round(v * +t.dataset.scale));
+			const w = det.querySelector('[data-was="' + t.dataset.f + '"]'); if (w) w.textContent = was(t.dataset.f, +t.dataset.scale) || EV_FIELDS.find(f => f[0] === t.dataset.f)[3];
+			changed();
+		}
+		if (t.dataset.ci) { ch[+t.dataset.ci].setAttribute(t.dataset.ca, t.value.trim()); changed(); }
+	};
+	det.onchange = e => {
+		const t = e.target;
+		if (t.dataset.active) { setKidText(el, 'active', t.checked ? 1 : 0); changed(); }
+		if (t.dataset.sel) { setKidText(el, t.dataset.sel, t.value); changed(); }
+		if (t.dataset.flag) { const f = kid(el, 'flags') || addKid(el, 'flags', Object.fromEntries(EV_FLAGS.map(([k]) => [k, '0']))); f.setAttribute(t.dataset.flag, t.checked ? '1' : '0'); changed(); }
+	};
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		if (b.dataset.close) return closeSheet();
+		if (b.dataset.rmc) { removeKid(ch[+b.dataset.rmc]); changed(); return evDetail(it, after); }
+		if (b.dataset.addc) { const box = kid(el, 'children') || addKid(el, 'children'); addKid(box, 'child', { lootmax: '0', lootmin: '0', max: '1', min: '1', type: '' }); changed(); return evDetail(it, after); }
+		if (b.id === 'evRevert') { revertEntry(it); if (after) after(); else evPatch(S.ev.sel); return evDetail(it, after); }
+	};
+}
+
+// ---- Easy: Spawn gear (cfgspawnabletypes.xml) -----------------------------------
+async function renderSpawn() {
+	const main = $('main');
+	let c = S.sec.spawn;
+	if (!c) {
+		main.innerHTML = emptyBox('Reading the spawn gear files…');
+		try { c = { list: await loadEntries(await ceFilesOfType('spawnabletypes', ['cfgspawnabletypes.xml']), 'type') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		// Spawn gear has no categories: each item's comes from types.xml.
+		const cat = new Map();
+		try { for (const it of (await loadItems()).items) cat.set(it.name.toLowerCase(), itemCat(it)); } catch (e) { }
+		for (const it of c.list) it.cat = cat.get(it.name.toLowerCase()) || '';
+		c.cats = ['all', ...new Set(c.list.map(it => it.cat))].sort((a, b) => a === 'all' ? -1 : b === 'all' ? 1 : !a ? 1 : !b ? -1 : a.localeCompare(b));
+		S.sec.spawn = c;
+	}
+	if (S.mode !== 'easy' || S.section !== 'spawn') return;
+	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>cfgspawnabletypes.xml</b> to edit spawn gear.'); return; }
+	if (!c.cats.includes(S.sg.cat)) S.sg.cat = 'all';
+	main.innerHTML = searchBox('sgQ', 'Find an item', 'Search by class name, e.g. AKM', S.sg.q) +
+		chipRow('sgCats', 'Category', c.cats.map(k => [k, k === 'all' ? 'All' : catLabel(k)]), S.sg.cat) +
+		letterChips('sgLetters', S.sg.letter) +
+		'<div class="eco-table"><table><thead><tr><th>Item</th><th class="num">Attachments</th><th class="num">Cargo</th><th>Wear</th><th>Status</th></tr></thead><tbody id="sgRows"></tbody></table></div>' +
+		'<div class="eco-more" id="sgMore"></div>';
+	$('sgQ').addEventListener('input', e => { S.sg.q = e.target.value; S.sg.shown = 200; sgRows(); });
+	wireChips('sgCats', k => { S.sg.cat = k; S.sg.shown = 200; sgRows(); });
+	wireLetters('sgLetters', l => { S.sg.letter = l; S.sg.shown = 200; sgRows(); });
+	$('sgRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.sg.sel; S.sg.sel = +tr.dataset.i; if (p != null) sgPatch(p); sgPatch(S.sg.sel); sgDetail(); } });
+	sgRows();
+	if (S.sg.sel != null && c.list[S.sg.sel] && $('entryDlg').open) sgDetail();
+}
+const sgGroups = el => Array.from(el.children).filter(c => c.tagName === 'attachments' || c.tagName === 'cargo');
+function sgWear(el) {
+	const d = kid(el, 'damage');
+	if (!d) return 'Any';
+	return Math.round(parseFloat(d.getAttribute('min') || 0) * 100) + '–' + Math.round(parseFloat(d.getAttribute('max') || 1) * 100) + '%';
+}
+function sgRowHTML(i) {
+	const it = S.sec.spawn.list[i], g = sgGroups(it.el);
+	const n = t => g.filter(x => x.tagName === t).length || '–';
+	return '<tr data-i="' + i + '" class="' + (S.sg.sel === i ? 'sel' : '') + '"><td class="cls">' + esc(it.name) + '</td><td class="num">' + n('attachments') + '</td><td class="num">' + n('cargo') + '</td>' +
+		'<td>' + esc(sgWear(it.el)) + '</td><td>' + editedBadge(it) + '</td></tr>';
+}
+function sgRows() {
+	const q = S.sg.q.trim().toLowerCase(), list = [];
+	const firsts = new Set();
+	S.sec.spawn.list.forEach((it, i) => {
+		if ((S.fileFilter && it.file !== S.fileFilter) || (S.sg.cat !== 'all' && it.cat !== S.sg.cat) || (q && !it.name.toLowerCase().includes(q))) return;
+		firsts.add(firstLetter(it.name));
+		if (startsWith(it.name, S.sg.letter)) list.push(i);
+	});
+	markLetters('sgLetters', firsts, S.sg.letter);
+	const shown = list.slice(0, S.sg.shown);
+	$('sgRows').innerHTML = shown.map(sgRowHTML).join('') || '<tr><td colspan="5" style="color:#aaa">No items match.</td></tr>';
+	$('sgMore').innerHTML = 'Showing ' + shown.length + ' of ' + list.length + ' items' + (list.length > shown.length ? ' <button type="button" id="sgMoreBtn">Show more</button>' : '') + ' · click a row to edit it';
+	const m = $('sgMoreBtn'); if (m) m.onclick = () => { S.sg.shown += 400; sgRows(); };
+}
+function sgPatch(i) { const tr = document.querySelector('#sgRows tr[data-i="' + i + '"]'); if (tr) tr.outerHTML = sgRowHTML(i); }
+const pct = v => Math.round(parseFloat(v == null || v === '' ? 1 : v) * 100);
+function sgDetail(it0, after) {
+	const it = it0 || S.sec.spawn.list[S.sg.sel], el = it.el, groups = sgGroups(el), dmg = kid(el, 'damage');
+	let na = 0, nc = 0;
+	focusOn(it);
+	const det = openSheet(
+		'<div style="display:flex;flex-direction:column;gap:4px"><h2>' + esc(it.name) + '</h2><span class="sub">What it spawns with · ' + esc(it.file) + '</span></div>' +
+		'<div class="fields"><label>Wear from (%)<input type="number" min="0" max="100" data-dmg="min" value="' + (dmg ? pct(dmg.getAttribute('min') || 0) : '') + '" placeholder="Any"><small>damage min · 0 is pristine</small></label>' +
+		'<label>Wear to (%)<input type="number" min="0" max="100" data-dmg="max" value="' + (dmg ? pct(dmg.getAttribute('max')) : '') + '" placeholder="Any"><small>damage max · 100 is ruined</small></label></div>' +
+		'<label class="check"><input type="checkbox" data-hoarder="1"' + (kid(el, 'hoarder') ? ' checked' : '') + '>Players store loot in it (hoarder)</label>' +
+		groups.map((g, gi) => {
+			const title = g.tagName === 'attachments' ? 'Attachments group ' + (++na) : 'Cargo group ' + (++nc), preset = g.getAttribute('preset');
+			return '<fieldset class="sg-group"><legend>' + esc(title) + '</legend>' +
+				(preset ? '<span class="sub">Uses the preset <b>' + esc(preset) + '</b> (cfgrandompresets.xml). Edit it in Pro mode.</span>' :
+				'<div class="sg-row"><span style="flex:1">Chance this group spawns</span><input type="number" class="pct" min="0" max="100" data-gc="' + gi + '" value="' + pct(g.getAttribute('chance')) + '" aria-label="Group chance"><span>%</span></div>' +
+				kids(g, 'item').map((x, ii) => '<div class="sg-row"><input type="text" class="cls" style="flex:1" data-gi="' + gi + ':' + ii + '" data-k="name" value="' + esc(x.getAttribute('name') || '') + '" aria-label="Item class" placeholder="Class name">' +
+					'<input type="number" class="pct" min="0" max="100" data-gi="' + gi + ':' + ii + '" data-k="chance" value="' + pct(x.getAttribute('chance')) + '" aria-label="Item chance"><span>%</span>' +
+					'<button type="button" class="x" data-rmi="' + gi + ':' + ii + '" aria-label="Remove item">×</button></div>').join('') +
+				'<div class="sg-row"><button type="button" data-addi="' + gi + '">Add item</button><span style="flex:1"></span><button type="button" data-rmg="' + gi + '">Remove group</button></div>') +
+				'</fieldset>';
+		}).join('') +
+		'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-addg="attachments">Add attachment group</button><button type="button" data-addg="cargo">Add cargo group</button></div>' +
+		'<p class="sub" style="margin:0">One item is picked from each group that spawns, by its chance.</p>' +
+		sheetActs('sgRevert', entryEdited(it), 'Revert item'));
+	const changed = () => { touched(it.file, it); if (after) after(); else sgPatch(S.sg.sel); $('sgRevert').disabled = !entryEdited(it); };
+	const frac = v => (Math.max(0, Math.min(100, v)) / 100).toFixed(2);
+	det.oninput = e => {
+		const t = e.target, v = parseFloat(t.value);
+		if (t.dataset.dmg) {
+			if (t.value === '') return;
+			if (isNaN(v)) return;
+			const d = kid(el, 'damage') || addKid(el, 'damage', { min: '0.0', max: '1.0' });
+			d.setAttribute(t.dataset.dmg, frac(v)); changed();
+		}
+		if (t.dataset.gc && !isNaN(v)) { groups[+t.dataset.gc].setAttribute('chance', frac(v)); changed(); }
+		if (t.dataset.gi) {
+			const [gi, ii] = t.dataset.gi.split(':').map(Number), x = kids(groups[gi], 'item')[ii];
+			if (t.dataset.k === 'name') x.setAttribute('name', t.value.trim()); else if (!isNaN(v)) x.setAttribute('chance', frac(v));
+			changed();
+		}
+	};
+	det.onchange = e => {
+		const t = e.target;
+		if (t.dataset.hoarder) { const h = kid(el, 'hoarder'); if (t.checked && !h) addKid(el, 'hoarder'); if (!t.checked && h) removeKid(h); changed(); }
+	};
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		if (b.dataset.close) return closeSheet();
+		if (b.dataset.rmi) { const [gi, ii] = b.dataset.rmi.split(':').map(Number); removeKid(kids(groups[gi], 'item')[ii]); changed(); return sgDetail(it, after); }
+		if (b.dataset.addi) { addKid(groups[+b.dataset.addi], 'item', { name: '', chance: '1.00' }); changed(); return sgDetail(it, after); }
+		if (b.dataset.rmg) { removeKid(groups[+b.dataset.rmg]); changed(); return sgDetail(it, after); }
+		if (b.dataset.addg) { addKid(el, b.dataset.addg, { chance: '1.00' }); changed(); return sgDetail(it, after); }
+		if (b.id === 'sgRevert') { revertEntry(it); if (after) after(); else sgPatch(S.sg.sel); return sgDetail(it, after); }
+	};
+}
+
+// ---- Easy: World settings (globals.xml) -----------------------------------------
+const GLOBALS = {
+	CleanupLifetimeDeadPlayer: ['cleanup', 'Dead player bodies', 'How long a dead player\'s body stays.', 'sec'],
+	CleanupLifetimeDeadAnimal: ['cleanup', 'Dead animals', 'How long an animal carcass stays.', 'sec'],
+	CleanupLifetimeDeadInfected: ['cleanup', 'Dead infected', 'How long a dead infected stays.', 'sec'],
+	CleanupLifetimeRuined: ['cleanup', 'Ruined items', 'How long a ruined item stays.', 'sec'],
+	CleanupLifetimeDefault: ['cleanup', 'Other items', 'How long other dropped items stay, when they have no lifetime of their own.', 'sec'],
+	CleanupLifetimeLimit: ['cleanup', 'Cleanup limit', 'Advanced: a cap the cleanup uses.', ''],
+	CleanupAvoidance: ['cleanup', 'Not near players', 'Nothing is cleaned up this close to a player.', 'm'],
+	ZombieMaxCount: ['limits', 'Most infected', 'Infected alive on the map at once.', ''],
+	AnimalMaxCount: ['limits', 'Most animals', 'Animals alive on the map at once.', ''],
+	ZoneSpawnDist: ['limits', 'Spawn distance', 'Infected and animals spawn within this distance of players.', 'm'],
+	LootDamageMin: ['loot', 'Least wear', 'Loot spawns at least this worn (0 to 1).', ''],
+	LootDamageMax: ['loot', 'Most wear', 'Loot spawns at most this worn (0 to 1).', ''],
+	LootSpawnAvoidance: ['loot', 'Not near players', 'Loot doesn\'t spawn this close to a player.', 'm'],
+	LootProxyPlacement: ['loot', 'On shelves and tables', '1: loot sits on furniture; 0: on the floor only.', ''],
+	InitialSpawn: ['loot', 'Loot at server start', 'Percent of loot spawned when the server starts.', '%'],
+	SpawnInitial: ['loot', 'Initial spawn', 'Advanced: the initial loot spawn setting.', ''],
+	RestartSpawn: ['loot', 'Respawn after restart', 'Advanced: loot respawning after a restart.', ''],
+	RespawnAttempt: ['loot', 'Respawn attempts', 'Advanced: tries per item when respawning.', ''],
+	RespawnLimit: ['loot', 'Respawn limit', 'Advanced: items respawned per cycle.', ''],
+	RespawnTypes: ['loot', 'Respawn types', 'Advanced: item types respawned per cycle.', ''],
+	TimeLogin: ['players', 'Login wait', 'Countdown before a player is in the game.', 'sec'],
+	TimeLogout: ['players', 'Logout wait', 'Countdown before a player leaves.', 'sec'],
+	TimeHopping: ['players', 'Server hop wait', 'Extra wait after joining from another server.', 'sec'],
+	TimePenalty: ['players', 'Penalty time', 'Advanced: extra wait after leaving early.', 'sec'],
+	FlagRefreshFrequency: ['bases', 'Flag refresh', 'How often a territory flag must be raised to keep its base from decaying.', 'sec'],
+	FlagRefreshMaxDuration: ['bases', 'Flag protection', 'The longest a raised flag protects a base.', 'sec'],
+	IdleModeCountdown: ['other', 'Idle after', 'With no players, the economy pauses after this.', 'sec'],
+	IdleModeStartup: ['other', 'Start idle', '1: the economy starts paused until a player joins.', ''],
+	FoodDecay: ['other', 'Food goes bad', '1 on, 0 off.', ''],
+	WorldWetTempUpdate: ['other', 'Weather on items', '1: rain and temperature affect items.', ''],
+};
+const GLOBAL_GROUPS = [['cleanup', 'Cleanup'], ['limits', 'Limits'], ['loot', 'Loot'], ['players', 'Players'], ['bases', 'Bases'], ['other', 'Other']];
+async function renderGlobals() {
+	const main = $('main');
+	let c = S.sec.globals;
+	if (!c) {
+		main.innerHTML = emptyBox('Reading globals.xml…');
+		try { c = { list: await loadEntries(['db/globals.xml'].filter(has), 'var') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		S.sec.globals = c;
+	}
+	if (S.mode !== 'easy' || S.section !== 'globals') return;
+	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>db/globals.xml</b> to edit world settings.'); return; }
+	const groupOf = it => (GLOBALS[it.name] || ['other'])[0];
+	const used = GLOBAL_GROUPS.filter(([k]) => c.list.some(it => groupOf(it) === k));
+	main.innerHTML = chipRow('glTabs', 'Group', [['all', 'All']].concat(used), S.gl.tab) + '<div id="glBody" style="display:flex;flex-direction:column;gap:12px;max-width:860px"></div>';
+	wireChips('glTabs', k => { S.gl.tab = k; body(); });
+	function body() {
+		$('glBody').innerHTML = used.filter(([k]) => S.gl.tab === 'all' || S.gl.tab === k).map(([k, title]) =>
+			'<section class="gl-group"><h2>' + esc(title) + '</h2>' + c.list.map((it, i) => [it, i]).filter(([it]) => groupOf(it) === k).map(([it, i]) => {
+				const g = GLOBALS[it.name] || ['other', it.name, 'A setting ReCON doesn\'t describe yet.', ''], v = it.el.getAttribute('value') || '';
+				return '<label class="gl-row"><span><b>' + esc(g[1]) + '</b> <code>' + esc(it.name) + '</code><small>' + esc(g[2]) + '</small></span>' +
+					'<span class="gl-in"><input type="number" step="any" data-gv="' + i + '" value="' + esc(v) + '" aria-label="' + esc(g[1]) + '"><span>' + esc(g[3]) + '</span></span>' +
+					'<small class="gl-was" data-glw="' + i + '">' + esc(glWas(it)) + '</small></label>';
+			}).join('') + '</section>').join('');
+	}
+	body();
+	$('glBody').addEventListener('focusin', e => { const t = e.target; if (t.dataset.gv) focusOn(c.list[+t.dataset.gv]); });
+	$('glBody').oninput = e => {
+		const t = e.target; if (!t.dataset.gv) return;
+		const it = c.list[+t.dataset.gv], v = parseFloat(t.value); if (isNaN(v)) return;
+		it.el.setAttribute('value', it.el.getAttribute('type') === '0' ? String(Math.round(v)) : t.value.trim());
+		touched(it.file, it);
+		$('main').querySelector('[data-glw="' + t.dataset.gv + '"]').textContent = glWas(it);
+	};
+}
+function glWas(it) { const o = entryOrig(it); const a = o && o.getAttribute('value'); return a != null && a !== it.el.getAttribute('value') ? 'was ' + a : ''; }
+
+// ---- Easy: Map areas (cfgeventspawns.xml) ----------------------------------------
+// Each event's spots (meters east and north, facing), edited in its popup.
+async function renderAreas() {
+	const main = $('main');
+	let c = S.sec.areas;
+	if (!c) {
+		main.innerHTML = emptyBox('Reading cfgeventspawns.xml…');
+		try { c = { list: await loadEntries(['cfgeventspawns.xml'].filter(has), 'event') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		S.sec.areas = c;
+	}
+	if (S.mode !== 'easy' || S.section !== 'areas') return;
+	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>cfgeventspawns.xml</b> to edit where events spawn.'); return; }
+	main.innerHTML = searchBox('maQ', 'Find an event', 'Search, e.g. heli or boat', S.ma.q) +
+		'<div class="eco-table"><table><thead><tr><th>Event</th><th>Kind</th><th class="num">Spots</th><th>Status</th></tr></thead><tbody id="maRows"></tbody></table></div>' +
+		'<div class="eco-more" id="maMore"></div>';
+	$('maQ').addEventListener('input', e => { S.ma.q = e.target.value; maRows(); });
+	$('maRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.ma.sel; S.ma.sel = +tr.dataset.i; if (p != null) maPatch(p); maPatch(S.ma.sel); maDetail(); } });
+	maRows();
+}
+function maRowHTML(i) {
+	const it = S.sec.areas.list[i];
+	return '<tr data-i="' + i + '" class="' + (S.ma.sel === i ? 'sel' : '') + '"><td><div>' + esc(evLabel(it.name)) + '</div><div class="cls" style="font-size:12px;color:#aaa">' + esc(it.name) + '</div></td>' +
+		'<td>' + esc(evKind(it.name)) + '</td><td class="num">' + kids(it.el, 'pos').length + '</td><td>' + editedBadge(it) + '</td></tr>';
+}
+function maRows() {
+	const q = S.ma.q.trim().toLowerCase(), list = [];
+	S.sec.areas.list.forEach((it, i) => { if (!q || (it.name + ' ' + evLabel(it.name)).toLowerCase().includes(q)) list.push(i); });
+	$('maRows').innerHTML = list.map(maRowHTML).join('') || '<tr><td colspan="4" style="color:#aaa">No events match.</td></tr>';
+	$('maMore').textContent = 'Showing ' + list.length + ' of ' + S.sec.areas.list.length + ' events · click a row to edit its spots';
+}
+function maPatch(i) { const tr = document.querySelector('#maRows tr[data-i="' + i + '"]'); if (tr) tr.outerHTML = maRowHTML(i); }
+function maDetail() {
+	const it = S.sec.areas.list[S.ma.sel], pos = kids(it.el, 'pos');
+	focusOn(it);
+	const det = openSheet(
+		'<div style="display:flex;flex-direction:column;gap:4px"><h2 style="font-family:inherit">' + esc(evLabel(it.name)) + '</h2><span class="sub cls">' + esc(it.name) + ' · ' + esc(it.file) + '</span></div>' +
+		'<div class="spots"><div class="spot head"><span>#</span><span>East (m)</span><span>North (m)</span><span>Facing (°)</span><span></span></div>' +
+		(pos.length ? pos.map((p, i) => '<div class="spot"><span>' + (i + 1) + '</span>' +
+			['x', 'z', 'a'].map(k => '<input type="number" step="any" data-pi="' + i + '" data-pa="' + k + '" value="' + esc(p.getAttribute(k) || '0') + '" aria-label="Spot ' + (i + 1) + ' ' + k + '">').join('') +
+			'<button type="button" class="x" data-rmp="' + i + '" aria-label="Remove spot ' + (i + 1) + '">×</button></div>').join('') : '<span class="sub">No spots yet.</span>') +
+		'</div><button type="button" data-addp="1" style="align-self:flex-start">Add spot</button>' +
+		sheetActs('maRevert', entryEdited(it), 'Revert event'));
+	const changed = () => { touched(it.file, it); maPatch(S.ma.sel); $('maRevert').disabled = !entryEdited(it); };
+	det.oninput = e => {
+		const t = e.target; if (!t.dataset.pa) return;
+		if (isNaN(parseFloat(t.value))) return;
+		pos[+t.dataset.pi].setAttribute(t.dataset.pa, t.value.trim());
+		changed();
+	};
+	det.onchange = null;
+	det.onclick = e => {
+		const b = e.target.closest('button'); if (!b) return;
+		if (b.dataset.close) return closeSheet();
+		if (b.dataset.rmp) { removeKid(pos[+b.dataset.rmp]); changed(); return maDetail(); }
+		if (b.dataset.addp) {
+			addKid(it.el, 'pos', { x: '0', z: '0', a: '0' }); changed(); maDetail();
+			const ins = $('detail').querySelectorAll('[data-pa="x"]'); if (ins.length) { ins[ins.length - 1].focus(); ins[ins.length - 1].select(); }
+			return;
+		}
+		if (b.id === 'maRevert') { revertEntry(it); maPatch(S.ma.sel); return maDetail(); }
+	};
+}
+
+// ---- Pro: raw XML for any file ----------------------------------------------
+// syncProText: the editor keeps the file's text up to date as you type
+// (its input handler), so there's nothing to copy. Comparing the editor
+// with the file isn't a test for edits: a text box shows Windows line
+// endings (CRLF) as plain newlines, so a file just opened would look changed.
+function syncProText() { }
+async function renderPro() {
+	if (!has(S.proFile)) S.proFile = S.files[0].path;
+	const path = S.proFile, main = $('main');
+	main.innerHTML = '<div class="eco-empty">Opening ' + esc(path) + '…</div>';
+	let d;
+	try { d = await getDoc(path); } catch (e) { main.innerHTML = '<div class="eco-empty">' + esc(e.message) + '</div>'; return; }
+	if (S.mode !== 'pro' || S.proFile !== path) return;
+	const tabs = [['editor', 'Editor'], ['diff', 'Changes'], ['problems', 'Problems' + (S.problems.length ? ' (' + S.problems.length + ')' : '')]];
+	main.innerHTML = '<div class="pro"><div class="pro-head"><div class="tabs" role="tablist">' + tabs.map(([k, l]) =>
+		'<button type="button" role="tab" class="tab' + (S.proTab === k ? ' on' : '') + '" aria-selected="' + (S.proTab === k) + '" data-tab="' + k + '">' + esc(l) + '</button>').join('') + '</div>' +
+		'<div class="pro-tools"><input id="findQ" type="search" placeholder="Find in ' + esc(path) + '" aria-label="Find in file" autocomplete="off">' +
+		'<button type="button" id="validateBtn">Validate</button><button type="button" id="proSave" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="revertBtn"' + (d.source === docText(path) && !S.files.find(f => f.path === path).hasChanges ? ' disabled' : '') + '>Revert file</button></div></div>' +
+		'<div id="proBody"></div><div class="pro-foot"><span id="proLeft"></span><span id="proRight">UTF-8</span></div></div>';
+	main.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { syncProText(); S.proTab = b.dataset.tab; renderPro(); } };
+	$('findQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findNext(e.target.value); } });
+	$('validateBtn').onclick = () => { syncProText(); validatePro(true); };
+	$('revertBtn').onclick = () => inlineConfirm($('revertBtn'), 'Revert ' + path, async () => {
+		try {
+			await api('POST', '/api/economy/revert', { path });
+			delete S.docs[path]; resetCaches(); S.problems = [];
+			await loadStatus(); msg('Reverted ' + path + ' to the server copy.', 'good'); render();
+		} catch (e) { msg(e.message, 'bad'); }
+	});
+	const body = $('proBody'), text = docText(path);
+	if (S.proTab === 'editor') {
+		body.innerHTML = '<div class="code"><pre id="gutter" aria-hidden="true"></pre><textarea id="code" spellcheck="false" aria-label="' + esc(path) + '"></textarea></div>';
+		const ta = $('code'), gut = $('gutter');
+		ta.value = text;
+		const lines = () => { const n = ta.value.split('\n').length; let s = ''; for (let i = 1; i <= n; i++) s += i + '\n'; gut.textContent = s; $('proLeft').textContent = path + ' · ' + n + ' lines'; };
+		lines();
+		let t = null;
+		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = withEol(ta.value, dd); dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; resetCaches(); renderTop(); clearTimeout(t); t = setTimeout(lines, 200); });
+		ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
+		ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
+		// Opened from Easy mode: select the entry that was open there.
+		const j = S.jumpTo;
+		if (j && j.file === path) {
+			S.jumpTo = null;
+			const r = entryRange(ta.value, j.tag, j.name, j.ord);
+			if (r) {
+				ta.focus();
+				ta.setSelectionRange(r[0], r[1]);
+				ta.scrollTop = Math.max(0, (ta.value.slice(0, r[0]).split('\n').length - 4) * 20);
+			}
+		}
+	} else if (S.proTab === 'diff') {
+		body.innerHTML = '<div class="diff">' + diffHTML(d.source, text) + '</div>';
+		$('proLeft').textContent = path + ' · server copy → your draft';
+	} else {
+		body.innerHTML = '<div class="problems" id="probList"></div>';
+		renderProblems();
+		validatePro(false);
+	}
+}
+function lineOffset(text, line) { let i = 0; for (let n = 1; n < line && i >= 0; n++) i = text.indexOf('\n', i) + 1; return Math.max(0, i); }
+function goLine(line) {
+	S.proTab = 'editor'; renderPro().then(() => {
+		const ta = $('code'); if (!ta) return;
+		const a = lineOffset(ta.value, line), b = ta.value.indexOf('\n', a);
+		ta.focus(); ta.setSelectionRange(a, b < 0 ? ta.value.length : b);
+		ta.scrollTop = Math.max(0, (line - 5) * 20);
+	});
+}
+function findNext(q) {
+	const ta = $('code'); if (!ta || !q) return;
+	const v = ta.value.toLowerCase(), s = q.toLowerCase();
+	let i = v.indexOf(s, ta.selectionEnd);
+	if (i < 0) i = v.indexOf(s);
+	if (i < 0) { msg('“' + q + '” isn\'t in this file.', 'warn'); return; }
+	msg('');
+	ta.focus(); ta.setSelectionRange(i, i + q.length);
+	ta.scrollTop = Math.max(0, (v.slice(0, i).split('\n').length - 5) * 20);
+}
+// diffHTML shows the changed lines with 3 lines around each change.
+function diffHTML(a, b) {
+	const A = a.split('\n'), B = b.split('\n');
+	let s = 0; while (s < A.length && s < B.length && A[s] === B[s]) s++;
+	let ea = A.length, eb = B.length; while (ea > s && eb > s && A[ea - 1] === B[eb - 1]) { ea--; eb--; }
+	if (s === ea && s === eb) return '<div class="gap">No changes: this file matches the server copy.</div>';
+	const ops = [], x = A.slice(s, ea), y = B.slice(s, eb);
+	if (x.length * y.length <= 4e6) {
+		const n = x.length, m = y.length, L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+		for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+		let i = 0, j = 0;
+		while (i < n || j < m) {
+			if (i < n && j < m && x[i] === y[j]) { ops.push([' ', x[i], s + i + 1, s + j + 1]); i++; j++; }
+			else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) { ops.push(['+', y[j], '', s + j + 1]); j++; }
+			else { ops.push(['-', x[i], s + i + 1, '']); i++; }
+		}
+	} else {
+		x.forEach((l, k) => ops.push(['-', l, s + k + 1, ''])); y.forEach((l, k) => ops.push(['+', l, '', s + k + 1]));
+	}
+	const keep = ops.map(() => false);
+	ops.forEach((o, k) => { if (o[0] !== ' ') for (let q = Math.max(0, k - 3); q <= Math.min(ops.length - 1, k + 3); q++) keep[q] = true; });
+	let out = '', gap = false;
+	ops.forEach((o, k) => {
+		if (!keep[k]) { gap = true; return; }
+		if (gap) { out += '<div class="gap">…</div>'; gap = false; }
+		out += '<div class="' + (o[0] === '+' ? 'add' : o[0] === '-' ? 'del' : 'ctx') + '"><span class="ln">' + o[2] + '</span><span class="ln">' + o[3] + '</span>' + o[0] + ' ' + esc(o[1]) + '</div>';
+	});
+	return (s ? '<div class="gap">… ' + s + ' lines the same</div>' : '') + out + (A.length - ea ? '<div class="gap">… ' + (A.length - ea) + ' lines the same</div>' : '');
+}
+async function validatePro(showTab) {
+	const path = S.proFile, text = docText(path), out = [];
+	try {
+		const d = await api('POST', '/api/economy/validate', { path, xml: text });
+		for (const i of d.result.issues || []) {
+			const m = String(i.message).match(/line (\d+)/);
+			out.push({ sev: i.severity, msg: i.message, line: m ? +m[1] : 0 });
+		}
+		if (!out.length && /types/.test(path)) {
+			try {
+				const dom = parseDoc(text).dom;
+				for (const el of kids(dom.documentElement, 'type')) {
+					const n = num(el, 'nominal', 0), m = num(el, 'min', 0), name = el.getAttribute('name');
+					if (m > n) out.push({ sev: 'warning', msg: name + ': min (' + m + ') is higher than nominal (' + n + '), so it keeps respawning.', line: lineOf(text, 'name="' + name + '"') });
+				}
+			} catch (e) { }
+		}
+	} catch (e) { msg(e.message, 'bad'); return; }
+	S.problems = out;
+	if (showTab) { S.proTab = 'problems'; renderPro(); return; }
+	renderProblems();
+	const tab = document.querySelector('.tab[data-tab="problems"]');
+	if (tab) tab.textContent = 'Problems' + (out.length ? ' (' + out.length + ')' : '');
+}
+function lineOf(text, needle) { const i = text.indexOf(needle); return i < 0 ? 0 : text.slice(0, i).split('\n').length; }
+function renderProblems() {
+	const el = $('probList'); if (!el) return;
+	el.innerHTML = S.problems.length ? S.problems.map((p, k) =>
+		'<button type="button" data-k="' + k + '"><span class="sev ' + esc(p.sev) + '">' + esc(p.sev.charAt(0).toUpperCase() + p.sev.slice(1)) + '</span>' +
+		(p.line ? '<span class="where">Line ' + p.line + '</span>' : '') + '<span>' + esc(p.msg) + '</span></button>').join('') : '<p>No problems found.</p>';
+	el.onclick = e => { const b = e.target.closest('button'); if (b && S.problems[+b.dataset.k].line) goLine(S.problems[+b.dataset.k].line); };
+	$('proLeft').textContent = S.proFile + ' · ' + (S.problems.length ? S.problems.length + ' problems' : 'valid XML');
+}
+
+// ---- Save, import, export -----------------------------------------------------
+// saveAll saves every edited file (the Save buttons, and before Import or
+// Export). Nothing saves on its own. quiet skips the "Saved" message.
+async function saveAll(quiet, why) {
+	syncProText();
+	const dirty = Object.keys(S.docs).filter(p => S.docs[p].dirty);
+	for (const p of dirty) {
+		const d = S.docs[p], text = docText(p), ver = d.ver;
+		try {
+			await api('POST', '/api/economy/save', { path: p, xml: text, sourceHash: d.sourceHash });
+			if (d.ver === ver) d.dirty = false;
+		} catch (e) {
+			const bad = /invalid XML/i.test(e.message) ? p + ' isn\'t valid XML. ' + e.message : p + ': ' + e.message;
+			msg((why ? why + ': ' : quiet ? 'Not saved yet: ' : '') + bad, quiet ? 'warn' : 'bad');
+			renderTop(); return false;
+		}
+	}
+	await loadStatus();
+	if (dirty.length && !quiet) msg('Saved in ReCON.', 'good');
+	if (dirty.length && quiet && /^Not saved yet/.test($('msgLine').textContent)) msg('');
+	const rb = $('revertBtn');
+	if (rb && S.mode === 'pro') { const f = S.files.find(x => x.path === S.proFile); rb.disabled = S.docs[S.proFile] && S.docs[S.proFile].source === docText(S.proFile) && !(f && f.hasChanges); }
+	return true;
+}
+// importFiles uploads XML files and ZIPs (from the Import button or a drop);
+// items carry a path inside a dropped folder.
+async function importFiles(items) {
+	items = items.filter(it => /\.(xml|zip)$/i.test(it.file.name));
+	if (!items.length) { msg('Nothing to import: drop XML files, a ZIP or the mission folder.', 'warn'); return; }
+	// Nothing is saved first. A whole mission replaces every file loaded;
+	// single files replace the files of the same name. Their changes (saved
+	// or not, not exported) are lost, so ask first.
+	const mission = items.some(it => /\.zip$/i.test(it.file.name) || /(^|[\/])cfgeconomycore\.xml$/i.test(it.path || it.file.name));
+	const base = p => p.split(/[\\/]/).pop().toLowerCase(), names = new Set(items.map(it => base(it.file.name)));
+	const hit = p => mission || names.has(base(p));
+	const lost = new Set([...S.files.filter(f => f.hasChanges && hit(f.path)).map(f => f.path), ...Object.keys(S.docs).filter(p => S.docs[p].dirty && hit(p))]);
+	if (lost.size && !confirm('Importing replaces ' + (mission ? 'every file loaded' : 'the files of the same name') + '. All changes to ' +
+		(lost.size === 1 ? [...lost][0] : lost.size + ' files') + ' will be lost (not exported). Import anyway?')) return;
+	const body = new FormData();
+	for (const it of items) { body.append('files', it.file, it.file.name); body.append('paths', it.path || it.file.name); }
+	msg('Importing ' + items.length + (items.length === 1 ? ' file…' : ' files…'));
+	try {
+		const r = await fetch('/api/economy/import', { method: 'POST', body });
+		const d = await r.json();
+		if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
+		// Discard the reloaded files' edits; other files keep theirs.
+		if (mission) S.docs = {}; else for (const p in S.docs) if (hit(p)) delete S.docs[p];
+		resetCaches(); S.sel = null; closeSheet();
+		await loadStatus();
+		msg('Imported ' + d.imported + (d.imported === 1 ? ' file' : ' files') + '.' + (d.skipped && d.skipped.length ? ' Skipped: ' + d.skipped.join(', ') : ''), d.skipped && d.skipped.length ? 'warn' : 'good');
+		render();
+	} catch (err) { msg(err.message, 'bad'); }
+}
+$('importBtn').onclick = () => $('importFiles').click();
+// Save buttons (in a popup and in Pro mode) save every edited file.
+document.addEventListener('click', e => { const b = e.target.closest('[data-save]'); if (b && !b.disabled) saveAll(false); });
+// Unload removes every imported file from ReCON (changes not exported go too).
+$('unloadBtn').onclick = () => {
+	inlineConfirm($('unloadBtn'), 'Confirm', async () => {
+		try {
+			await api('POST', '/api/economy/clear', {});
+			S.docs = {}; resetCaches(); S.sel = null; S.downloaded = false; closeSheet();
+			await loadStatus(); render();
+			msg('Unloaded. Import a mission to start again.', 'good');
+		} catch (e) { msg(e.message, 'bad'); }
+	});
+};
+$('importFiles').addEventListener('change', async e => {
+	const items = Array.from(e.target.files).map(file => ({ file }));
+	e.target.value = '';
+	if (items.length) await importFiles(items);
+});
+
+// Dragging files, a ZIP or the mission folder anywhere on the page imports them.
+// A dropped folder is read through (paths kept, without the folder's own name).
+function readEntry(entry, path, out) {
+	return new Promise(done => {
+		if (entry.isFile) { entry.file(file => { out.push({ file, path }); done(); }, () => done()); return; }
+		if (/^storage_/i.test(entry.name)) { done(); return; } // the saved world, not economy files
+		const reader = entry.createReader(), all = [];
+		const next = () => reader.readEntries(async batch => {
+			if (!batch.length) { for (const e of all) await readEntry(e, path ? path + '/' + e.name : e.name, out); done(); return; }
+			all.push(...batch); next();
+		}, () => done());
+		next();
+	});
+}
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('dropZone').hidden = false; });
+window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('dropZone').hidden = true; } });
+window.addEventListener('drop', async e => {
+	if (!hasFiles(e)) return;
+	e.preventDefault(); dragDepth = 0; $('dropZone').hidden = true;
+	const out = [], entries = Array.from(e.dataTransfer.items || []).map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+	if (entries.length) for (const en of entries) await readEntry(en, en.isFile ? en.name : '', out);
+	else for (const file of e.dataTransfer.files) out.push({ file, path: file.name });
+	await importFiles(out);
+});
+// Export saves every edit; if anything is broken (a file isn't valid XML)
+// it stops and says what, else it downloads the ZIP of the changed files,
+// which then becomes the new baseline.
+$('downloadBtn').onclick = async () => {
+	const btn = $('downloadBtn');
+	btn.disabled = true;
+	try {
+		if (!(await saveAll(false, 'Export stopped'))) return;
+		const r = await fetch('/api/economy/export', { method: 'POST' });
+		if (!r.ok) {
+			let err = 'HTTP ' + r.status;
+			try { err = (await r.json()).error || err; } catch (e) { }
+			msg('Export stopped: ' + err, 'bad');
+			return;
+		}
+		const blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+		a.href = url; a.download = 'recon-economy-changes.zip'; document.body.append(a); a.click(); a.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 10000);
+		const n = S.files.filter(f => f.hasChanges).length;
+		S.downloaded = true; S.docs = {}; resetCaches();
+		await loadStatus(); render();
+		msg('Exported ' + n + (n === 1 ? ' file' : ' files') + '. Unzip into the mission folder, keeping the folders (db/…), and restart the server.', 'good');
+	} catch (e) { msg('Export stopped: ' + e.message, 'bad'); }
+	finally { renderTop(); }
+};
+$('helpBtn').onclick = () => $('helpDlg').showModal();
+document.querySelector('#helpDlg .htabs').addEventListener('click', e => {
+	const b = e.target.closest('button'); if (!b) return;
+	for (const t of document.querySelectorAll('#helpDlg .htabs .tab')) {
+		const on = t === b; t.classList.toggle('on', on); t.setAttribute('aria-selected', on);
+		$('hpan-' + t.dataset.help).hidden = !on;
+	}
+	$('helpDlg').scrollTop = 0;
+});
+$('helpClose').onclick = () => $('helpDlg').close();
+$('helpDlg').addEventListener('click', e => { if (e.target === $('helpDlg')) $('helpDlg').close(); });
+window.addEventListener('beforeunload', e => { syncProText(); if (anyDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+loadStatus().then(render).catch(e => { $('wsLine').textContent = e.message; });
+})();
+</script>
+</body>
+</html>

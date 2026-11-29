@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"github.com/MowMdown/ReCON/internal/battleye"
@@ -275,14 +274,6 @@ func runSteamBatch() {
 	if err := StartSearch(guids...); err != nil {
 		log.Printf("steam: auto search: %v", err)
 	}
-}
-
-// lowerThreadPriority gives the calling OS thread the lowest CPU priority
-// (nice 19). The caller has locked its goroutine to the thread. Needs no
-// privileges; a failure only means the search runs at normal priority.
-// Linux only: ReCON always runs in a Linux container.
-func lowerThreadPriority() {
-	_ = syscall.Setpriority(syscall.PRIO_PROCESS, syscall.Gettid(), 19)
 }
 
 // searchSteamIDs hashes account IDs start .. limit-1 (in chunkPlan's order)
