@@ -87,8 +87,8 @@
 .eco-detail .sg-row input { margin: 0; padding: 6px 8px; min-width: 0; }
 .eco-detail .sg-row button { margin: 0; }
 .eco-detail input.pct { width: 72px; flex: none; text-align: right; }
-.eco-detail .ev-child input[type=number] { width: 58px; flex: none; text-align: right; }
-.eco-detail .ev-child input[type=text] { flex: 1; }
+.eco-detail .ev-child input[type=number] { width: 88px; flex: none; text-align: right; }
+.eco-detail .ev-child input[type=text] { flex: 1; min-width: 120px; }
 .eco-detail input.cls, .cls { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .x { margin: 0; width: 32px; height: 32px; padding: 0; flex: none; }
 .gl-group { border: 1px solid #333; border-radius: 6px; background: #161616; }
@@ -115,6 +115,7 @@
 .diff { height: 62vh; min-height: 320px; overflow: auto; font: 13px/20px ui-monospace, SFMono-Regular, Consolas, monospace; }
 .diff div { white-space: pre; padding: 0 12px; }
 .diff .add { background: #1b3324; color: #81c995; } .diff .del { background: #3a1f1e; color: #f28b82; } .diff .ctx { color: #aaa; }
+.diff .ln { display: inline-block; width: 6ch; margin-right: 1ch; text-align: right; color: #777; user-select: none; }
 .diff .gap { color: #666; padding: 4px 12px; font-family: system-ui, sans-serif; }
 .problems { min-height: 120px; }
 .problems button { display: flex; gap: 10px; align-items: baseline; width: 100%; margin: 0; min-height: 36px; padding: 8px 12px; text-align: left;
@@ -194,7 +195,7 @@
 			<ol>
 				<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder. A whole mission replaces the files loaded before; single files replace just those. <b>Unload</b> removes them all.</li>
 				<li><b>Edit</b> in Easy (forms) or Pro (the raw XML). Both change the same files.</li>
-				<li>Your edits are saved in ReCON as you go. Nothing on the server changes.</li>
+				<li>Press <b>Save</b> to keep your edits in ReCON. Nothing on the server changes.</li>
 				<li><b>Export</b> gives you a ZIP of the changed files, in their mission folders.</li>
 				<li><b>Copy them into the server's mission folder</b>, replacing the old ones. Keep a copy of the old files if you might want them back.</li>
 				<li><b>Restart the server.</b> DayZ reads these files only when it starts.</li>
@@ -289,7 +290,7 @@ const S = {
 	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
 	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
 	sel: null, cat: 'all', letter: '', q: '', shown: 200, problems: [], downloaded: false,
-	sec: {}, ev: { sel: null, kind: 'All', q: '' }, sg: { sel: null, q: '', shown: 200 }, gl: { tab: 'all' }, ma: { sel: null, q: '' },
+	sec: {}, ev: { sel: null, kind: 'All', q: '' }, sg: { sel: null, q: '', shown: 200, cat: 'all', letter: '' }, gl: { tab: 'all' }, ma: { sel: null, q: '' },
 	fileFilter: null, focus: null, jumpTo: null, closedDirs: new Set((store('closedDirs') || '').split('|').filter(Boolean)),
 };
 const SECTIONS = [
@@ -406,11 +407,8 @@ function touched(path, it) {
 	d.dirty = true; d.stale = true; d.ver = (d.ver || 0) + 1;
 	if (it && it.tag) (d.edited || (d.edited = new Map())).set(it.tag + '\u0000' + it.name + '\u0000' + it.ord, it);
 	else if (d.edited) d.edited.set('\u0000whole', null);
-	renderTop(); autosave();
+	renderTop();
 }
-// autosave saves edits a moment after the last one (there's no Save button).
-let saveTimer = null;
-function autosave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveAll(true), 1500); }
 
 // ---- Workspace status and the top buttons -----------------------------------
 async function loadStatus() {
@@ -429,10 +427,11 @@ function renderTop() {
 	const n = changedCount(), dirty = anyDirty();
 	$('downloadBtn').disabled = !n;
 	$('unloadBtn').disabled = !S.files.length;
-	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · saving…' : '') +
-		' · edits are saved in ReCON as you go; Export to get the files' : 'No mission files yet. <b>Import</b> or drop your mission\'s XML files, a ZIP or the mission folder here.';
+	let line = S.files.length ? S.files.length + ' files in the workspace · <b>' + n + ' changed</b>' + (dirty ? ' · <span class="warn">not saved</span>' : '') +
+		' · Save to keep edits in ReCON; Export to get the files' : 'No mission files yet. <b>Import</b> or drop your mission\'s XML files, a ZIP or the mission folder here.';
 	if (S.downloaded) line += '<br><span class="warn">Copy the exported files into the mission folder, then restart the server</span> · DayZ reads them only when it starts';
 	$('wsLine').innerHTML = line;
+	for (const b of document.querySelectorAll('[data-save]')) b.disabled = !dirty;
 }
 
 // ---- Layout: side list and main area ----------------------------------------
@@ -678,8 +677,7 @@ async function renderItems() {
 		'<input id="itemQ" type="search" placeholder="Search by class name, e.g. AKM" value="' + esc(S.q) + '" autocomplete="off"></label>' +
 		'<div class="chips" id="catChips" role="group" aria-label="Category">' + cats.map(c =>
 			'<button type="button" class="chip' + (S.cat === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c === 'all' ? 'All' : catLabel(c)) + '</button>').join('') + '</div>' +
-		'<div class="chips" id="letterChips" role="group" aria-label="First letter">' + ['', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l =>
-			'<button type="button" class="chip' + (S.letter === l ? ' on' : '') + '" data-l="' + l + '">' + (l || 'All') + '</button>').join('') + '</div>' +
+		letterChips('letterChips', S.letter) +
 		'<div class="eco-table"><table><thead><tr><th>Item</th><th>Category</th><th class="num">On map</th><th class="num">Respawn below</th><th class="num">Despawn</th><th>Status</th><th></th></tr></thead>' +
 		'<tbody id="itemRows"></tbody></table></div><div class="eco-more" id="itemMore"></div>';
 	$('itemQ').addEventListener('input', e => { S.q = e.target.value; S.shown = 200; renderRows(); });
@@ -689,12 +687,7 @@ async function renderItems() {
 		for (const c of $('catChips').children) c.classList.toggle('on', c === b);
 		renderRows();
 	});
-	$('letterChips').addEventListener('click', e => {
-		const b = e.target.closest('button'); if (!b) return;
-		S.letter = b.dataset.l; S.shown = 200;
-		for (const c of $('letterChips').children) c.classList.toggle('on', c === b);
-		renderRows();
-	});
+	wireLetters('letterChips', l => { S.letter = l; S.shown = 200; renderRows(); });
 	$('itemRows').addEventListener('click', e => { const b = e.target.closest('button[data-edit]'); if (b) selectItem(+b.dataset.edit); });
 	renderRows();
 	if (S.sel != null && data.items[S.sel] && $('entryDlg').open) renderDetail();
@@ -712,18 +705,28 @@ function filteredItems() {
 	const firsts = new Set();
 	items.forEach((it, i) => {
 		if ((S.fileFilter && it.file !== S.fileFilter) || (S.cat !== 'all' && itemCat(it) !== S.cat) || (q && !it.name.toLowerCase().includes(q))) return;
-		const c = it.name.charAt(0).toUpperCase();
-		firsts.add(/[A-Z]/.test(c) ? c : '#');
+		firsts.add(firstLetter(it.name));
 		if (startsWith(it.name, S.letter)) out.push(i);
 	});
-	markLetters(firsts);
+	markLetters('letterChips', firsts, S.letter);
 	return out;
 }
 // markLetters grays out the letters no item matches (the one picked stays on).
-function markLetters(firsts) {
-	const row = $('letterChips'); if (!row) return;
-	for (const b of row.children) { const l = b.dataset.l; b.disabled = !!l && l !== S.letter && !firsts.has(l); }
+function markLetters(id, firsts, cur) {
+	const row = $(id); if (!row) return;
+	for (const b of row.children) { const l = b.dataset.l; b.disabled = !!l && l !== cur && !firsts.has(l); }
 }
+// letterChips is the All / # / A-Z row under the categories.
+const letterChips = (id, cur) => '<div class="chips" id="' + id + '" role="group" aria-label="First letter">' + ['', '#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l =>
+	'<button type="button" class="chip' + (cur === l ? ' on' : '') + '" data-l="' + l + '">' + (l || 'All') + '</button>').join('') + '</div>';
+function wireLetters(id, pick) {
+	$(id).addEventListener('click', e => {
+		const b = e.target.closest('button'); if (!b || b.disabled) return;
+		for (const c of $(id).children) c.classList.toggle('on', c === b);
+		pick(b.dataset.l);
+	});
+}
+const firstLetter = name => { const c = name.charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : '#'; };
 function rowHTML(i) {
 	const it = S.itemsCache.items[i];
 	return '<tr data-i="' + i + '" class="' + (S.sel === i ? 'sel' : '') + '"><td class="cls">' + esc(it.name) + '</td><td>' + esc(catLabel(itemCat(it))) + '</td>' +
@@ -794,7 +797,7 @@ function renderDetail(it0, L0, after) {
 		'</fieldset>' +
 		'<fieldset><legend>What counts toward the map amount</legend>' + FLAGS.map(([k, label]) =>
 			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</fieldset>' +
-		'<div class="acts"><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button>' +
+		'<div class="acts"><button type="button" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button>' +
 		'<button type="button" id="closeItem" class="closeBtn">Close</button></div>');
 	det.oninput = e => {
 		const t = e.target;
@@ -942,7 +945,7 @@ function closeSheet() { const dlg = $('entryDlg'); if (dlg.open) dlg.close(); }
 $('entryDlg').addEventListener('click', e => { if (e.target === $('entryDlg')) closeSheet(); });
 // focusOn remembers the entry last opened, for Pro mode to open at it.
 function focusOn(it) { S.focus = { file: it.file, tag: it.tag, name: it.name, ord: it.ord }; }
-const sheetActs = (revertId, edited, label) => '<div class="acts"><button type="button" id="' + revertId + '"' + (edited ? '' : ' disabled') + '>' + esc(label) + '</button>' +
+const sheetActs = (revertId, edited, label) => '<div class="acts"><button type="button" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="' + revertId + '"' + (edited ? '' : ' disabled') + '>' + esc(label) + '</button>' +
 	'<button type="button" class="closeBtn" data-close="1">Close</button></div>';
 
 // ---- Easy: Events (events.xml) -------------------------------------------------
@@ -1056,14 +1059,24 @@ async function renderSpawn() {
 	if (!c) {
 		main.innerHTML = emptyBox('Reading the spawn gear files…');
 		try { c = { list: await loadEntries(await ceFilesOfType('spawnabletypes', ['cfgspawnabletypes.xml']), 'type') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+		// Spawn gear has no categories: each item's comes from types.xml.
+		const cat = new Map();
+		try { for (const it of (await loadItems()).items) cat.set(it.name.toLowerCase(), itemCat(it)); } catch (e) { }
+		for (const it of c.list) it.cat = cat.get(it.name.toLowerCase()) || '';
+		c.cats = ['all', ...new Set(c.list.map(it => it.cat))].sort((a, b) => a === 'all' ? -1 : b === 'all' ? 1 : !a ? 1 : !b ? -1 : a.localeCompare(b));
 		S.sec.spawn = c;
 	}
 	if (S.mode !== 'easy' || S.section !== 'spawn') return;
 	if (!c.list.length) { main.innerHTML = emptyBox('Import <b>cfgspawnabletypes.xml</b> to edit spawn gear.'); return; }
+	if (!c.cats.includes(S.sg.cat)) S.sg.cat = 'all';
 	main.innerHTML = searchBox('sgQ', 'Find an item', 'Search by class name, e.g. AKM', S.sg.q) +
+		chipRow('sgCats', 'Category', c.cats.map(k => [k, k === 'all' ? 'All' : catLabel(k)]), S.sg.cat) +
+		letterChips('sgLetters', S.sg.letter) +
 		'<div class="eco-table"><table><thead><tr><th>Item</th><th class="num">Attachments</th><th class="num">Cargo</th><th>Wear</th><th>Status</th></tr></thead><tbody id="sgRows"></tbody></table></div>' +
 		'<div class="eco-more" id="sgMore"></div>';
 	$('sgQ').addEventListener('input', e => { S.sg.q = e.target.value; S.sg.shown = 200; sgRows(); });
+	wireChips('sgCats', k => { S.sg.cat = k; S.sg.shown = 200; sgRows(); });
+	wireLetters('sgLetters', l => { S.sg.letter = l; S.sg.shown = 200; sgRows(); });
 	$('sgRows').addEventListener('click', e => { const tr = e.target.closest('tr'); if (tr && tr.dataset.i) { const p = S.sg.sel; S.sg.sel = +tr.dataset.i; if (p != null) sgPatch(p); sgPatch(S.sg.sel); sgDetail(); } });
 	sgRows();
 	if (S.sg.sel != null && c.list[S.sg.sel] && $('entryDlg').open) sgDetail();
@@ -1082,7 +1095,13 @@ function sgRowHTML(i) {
 }
 function sgRows() {
 	const q = S.sg.q.trim().toLowerCase(), list = [];
-	S.sec.spawn.list.forEach((it, i) => { if ((!S.fileFilter || it.file === S.fileFilter) && (!q || it.name.toLowerCase().includes(q))) list.push(i); });
+	const firsts = new Set();
+	S.sec.spawn.list.forEach((it, i) => {
+		if ((S.fileFilter && it.file !== S.fileFilter) || (S.sg.cat !== 'all' && it.cat !== S.sg.cat) || (q && !it.name.toLowerCase().includes(q))) return;
+		firsts.add(firstLetter(it.name));
+		if (startsWith(it.name, S.sg.letter)) list.push(i);
+	});
+	markLetters('sgLetters', firsts, S.sg.letter);
 	const shown = list.slice(0, S.sg.shown);
 	$('sgRows').innerHTML = shown.map(sgRowHTML).join('') || '<tr><td colspan="5" style="color:#aaa">No items match.</td></tr>';
 	$('sgMore').innerHTML = 'Showing ' + shown.length + ' of ' + list.length + ' items' + (list.length > shown.length ? ' <button type="button" id="sgMoreBtn">Show more</button>' : '') + ' · click a row to edit it';
@@ -1294,7 +1313,7 @@ async function renderPro() {
 	main.innerHTML = '<div class="pro"><div class="pro-head"><div class="tabs" role="tablist">' + tabs.map(([k, l]) =>
 		'<button type="button" role="tab" class="tab' + (S.proTab === k ? ' on' : '') + '" aria-selected="' + (S.proTab === k) + '" data-tab="' + k + '">' + esc(l) + '</button>').join('') + '</div>' +
 		'<div class="pro-tools"><input id="findQ" type="search" placeholder="Find in ' + esc(path) + '" aria-label="Find in file" autocomplete="off">' +
-		'<button type="button" id="validateBtn">Validate</button><button type="button" id="revertBtn"' + (d.source === docText(path) && !S.files.find(f => f.path === path).hasChanges ? ' disabled' : '') + '>Revert file</button></div></div>' +
+		'<button type="button" id="validateBtn">Validate</button><button type="button" id="proSave" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="revertBtn"' + (d.source === docText(path) && !S.files.find(f => f.path === path).hasChanges ? ' disabled' : '') + '>Revert file</button></div></div>' +
 		'<div id="proBody"></div><div class="pro-foot"><span id="proLeft"></span><span id="proRight">UTF-8</span></div></div>';
 	main.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { syncProText(); S.proTab = b.dataset.tab; renderPro(); } };
 	$('findQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); findNext(e.target.value); } });
@@ -1314,7 +1333,7 @@ async function renderPro() {
 		const lines = () => { const n = ta.value.split('\n').length; let s = ''; for (let i = 1; i <= n; i++) s += i + '\n'; gut.textContent = s; $('proLeft').textContent = path + ' · ' + n + ' lines'; };
 		lines();
 		let t = null;
-		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = withEol(ta.value, dd); dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; resetCaches(); renderTop(); autosave(); clearTimeout(t); t = setTimeout(lines, 200); });
+		ta.addEventListener('input', () => { const dd = S.docs[path]; dd.text = withEol(ta.value, dd); dd.dirty = true; dd.dom = null; dd.ver = (dd.ver || 0) + 1; resetCaches(); renderTop(); clearTimeout(t); t = setTimeout(lines, 200); });
 		ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
 		ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
 		// Opened from Easy mode: select the entry that was open there.
@@ -1368,12 +1387,12 @@ function diffHTML(a, b) {
 		for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
 		let i = 0, j = 0;
 		while (i < n || j < m) {
-			if (i < n && j < m && x[i] === y[j]) { ops.push([' ', x[i], s + i + 1]); i++; j++; }
-			else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) { ops.push(['+', y[j], s + j + 1]); j++; }
-			else { ops.push(['-', x[i], s + i + 1]); i++; }
+			if (i < n && j < m && x[i] === y[j]) { ops.push([' ', x[i], s + i + 1, s + j + 1]); i++; j++; }
+			else if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) { ops.push(['+', y[j], '', s + j + 1]); j++; }
+			else { ops.push(['-', x[i], s + i + 1, '']); i++; }
 		}
 	} else {
-		for (const l of x) ops.push(['-', l]); for (const l of y) ops.push(['+', l]);
+		x.forEach((l, k) => ops.push(['-', l, s + k + 1, ''])); y.forEach((l, k) => ops.push(['+', l, '', s + k + 1]));
 	}
 	const keep = ops.map(() => false);
 	ops.forEach((o, k) => { if (o[0] !== ' ') for (let q = Math.max(0, k - 3); q <= Math.min(ops.length - 1, k + 3); q++) keep[q] = true; });
@@ -1381,7 +1400,7 @@ function diffHTML(a, b) {
 	ops.forEach((o, k) => {
 		if (!keep[k]) { gap = true; return; }
 		if (gap) { out += '<div class="gap">…</div>'; gap = false; }
-		out += '<div class="' + (o[0] === '+' ? 'add' : o[0] === '-' ? 'del' : 'ctx') + '">' + o[0] + ' ' + esc(o[1]) + '</div>';
+		out += '<div class="' + (o[0] === '+' ? 'add' : o[0] === '-' ? 'del' : 'ctx') + '"><span class="ln">' + o[2] + '</span><span class="ln">' + o[3] + '</span>' + o[0] + ' ' + esc(o[1]) + '</div>';
 	});
 	return (s ? '<div class="gap">… ' + s + ' lines the same</div>' : '') + out + (A.length - ea ? '<div class="gap">… ' + (A.length - ea) + ' lines the same</div>' : '');
 }
@@ -1420,10 +1439,9 @@ function renderProblems() {
 }
 
 // ---- Save, import, export -----------------------------------------------------
-// saveAll saves every edited file. quiet (autosave) changes nothing on
-// screen but the status line, so typing isn't interrupted.
+// saveAll saves every edited file (the Save buttons, and before Import or
+// Export). Nothing saves on its own. quiet skips the "Saved" message.
 async function saveAll(quiet, why) {
-	clearTimeout(saveTimer);
 	syncProText();
 	const dirty = Object.keys(S.docs).filter(p => S.docs[p].dirty);
 	for (const p of dirty) {
@@ -1440,20 +1458,24 @@ async function saveAll(quiet, why) {
 	await loadStatus();
 	if (dirty.length && !quiet) msg('Saved in ReCON.', 'good');
 	if (dirty.length && quiet && /^Not saved yet/.test($('msgLine').textContent)) msg('');
-	if (S.mode === 'pro' && !quiet) render();
+	const rb = $('revertBtn');
+	if (rb && S.mode === 'pro') { const f = S.files.find(x => x.path === S.proFile); rb.disabled = S.docs[S.proFile] && S.docs[S.proFile].source === docText(S.proFile) && !(f && f.hasChanges); }
 	return true;
 }
 // importFiles uploads XML files and ZIPs (from the Import button or a drop);
-// items carry a path inside a dropped folder. Edits are saved first.
+// items carry a path inside a dropped folder.
 async function importFiles(items) {
 	items = items.filter(it => /\.(xml|zip)$/i.test(it.file.name));
 	if (!items.length) { msg('Nothing to import: drop XML files, a ZIP or the mission folder.', 'warn'); return; }
-	// A whole mission replaces every file loaded, so ask before dropping
-	// changes that weren't exported.
+	// Nothing is saved first. A whole mission replaces every file loaded;
+	// single files replace the files of the same name. Their changes (saved
+	// or not, not exported) are lost, so ask first.
 	const mission = items.some(it => /\.zip$/i.test(it.file.name) || /(^|[\/])cfgeconomycore\.xml$/i.test(it.path || it.file.name));
-	const n = changedCount();
-	if (mission && n && !confirm('This mission replaces the files loaded now, and ' + n + (n === 1 ? ' file has' : ' files have') + ' changes not exported yet. Import anyway?')) return;
-	if (!(await saveAll(false, 'Import stopped'))) return;
+	const base = p => p.split(/[\\/]/).pop().toLowerCase(), names = new Set(items.map(it => base(it.file.name)));
+	const hit = p => mission || names.has(base(p));
+	const lost = new Set([...S.files.filter(f => f.hasChanges && hit(f.path)).map(f => f.path), ...Object.keys(S.docs).filter(p => S.docs[p].dirty && hit(p))]);
+	if (lost.size && !confirm('Importing replaces ' + (mission ? 'every file loaded' : 'the files of the same name') + '. All changes to ' +
+		(lost.size === 1 ? [...lost][0] : lost.size + ' files') + ' will be lost (not exported). Import anyway?')) return;
 	const body = new FormData();
 	for (const it of items) { body.append('files', it.file, it.file.name); body.append('paths', it.path || it.file.name); }
 	msg('Importing ' + items.length + (items.length === 1 ? ' file…' : ' files…'));
@@ -1461,19 +1483,22 @@ async function importFiles(items) {
 		const r = await fetch('/api/economy/import', { method: 'POST', body });
 		const d = await r.json();
 		if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
-		S.docs = {}; resetCaches(); S.sel = null;
+		// Discard the reloaded files' edits; other files keep theirs.
+		if (mission) S.docs = {}; else for (const p in S.docs) if (hit(p)) delete S.docs[p];
+		resetCaches(); S.sel = null; closeSheet();
 		await loadStatus();
 		msg('Imported ' + d.imported + (d.imported === 1 ? ' file' : ' files') + '.' + (d.skipped && d.skipped.length ? ' Skipped: ' + d.skipped.join(', ') : ''), d.skipped && d.skipped.length ? 'warn' : 'good');
 		render();
 	} catch (err) { msg(err.message, 'bad'); }
 }
 $('importBtn').onclick = () => $('importFiles').click();
+// Save buttons (in a popup and in Pro mode) save every edited file.
+document.addEventListener('click', e => { const b = e.target.closest('[data-save]'); if (b && !b.disabled) saveAll(false); });
 // Unload removes every imported file from ReCON (changes not exported go too).
 $('unloadBtn').onclick = () => {
 	const btn = $('unloadBtn'), n = changedCount();
 	if (n) msg(n + (n === 1 ? ' file has' : ' files have') + ' changes not exported yet. Export first to keep them.', 'warn');
 	inlineConfirm(btn, n ? 'Unload, drop changes' : 'Unload all', async () => {
-		clearTimeout(saveTimer);
 		try {
 			await api('POST', '/api/economy/clear', {});
 			S.docs = {}; resetCaches(); S.sel = null; S.downloaded = false; closeSheet();
