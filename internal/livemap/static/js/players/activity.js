@@ -3,8 +3,8 @@
 let actData = null, actFor = null, actKind = '';
 const ACT_KINDS = [['', 'All'], ['combat', 'Combat'], ['flag', 'Flags'], ['session', 'Joins & leaves'], ['admin', 'Admin'], ['raid', 'Raids']];
 const ACT_GROUP = { hit: 'combat', hurt: 'combat', kill: 'combat', death: 'combat', join: 'session', leave: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
-// Map marks: [symbol, color].
-const ACT_MARK = { hit: ['✚', '#fdd663'], hurt: ['✖', '#f28b82'], kill: ['⚔', '#f28b82'], death: ['☠', '#f28b82'], join: ['▶', '#81c995'],
+// Map marks: [symbol (text, or SVG: a death is the Deaths layer's red X), color].
+const ACT_MARK = { hit: ['✚', '#fdd663'], hurt: ['✖', '#f28b82'], kill: ['⚔', '#f28b82'], death: [DEATH_SVG, '#f28b82'], join: ['▶', '#81c995'],
 	leave: ['■', '#f28b82'], admin: ['★', '#c58af9'], raid: ['⚒', '#fcad70'], teleport: ['⚠', '#ff5c5c'], speed: ['⚠', '#ff5c5c'] };
 
 async function loadActivity() {

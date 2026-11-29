@@ -526,9 +526,9 @@ function renderKills() {
 		const chip = KIND_CHIP[kind];
 		const where = k.x || k.z ? grid(k.x, k.z) + ' <span class="muted">' + Math.round(k.x) + ', ' + Math.round(k.z) + '</span>' : '';
 		const save = k.victimGuid === selGuid && (detail.saves || []).find(sv => sv.killId === k.id);
-		const rs = save ? ' <button type="button" class="rs" data-save="' + save.id + '" title="Give back chosen items from what they had (' + save.items + ' items' +
+		const rs = save ? '<button type="button" class="rs" data-save="' + save.id + '" title="Give back chosen items from what they had (' + save.items + ' items' +
 			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
-		return '<tr><td class="t">' + when + '</td><td class="k"><span class="chip ' + chip[0] + '">' + chip[1] + '</span></td><td>' + t + rs + '</td><td class="where">' + where + '</td></tr>';
+		return '<tr><td class="t">' + when + '</td><td class="k"><span class="chip ' + chip[0] + '">' + chip[1] + '</span></td><td>' + t + '</td><td class="where">' + where + '</td><td class="rcol">' + rs + '</td></tr>';
 	}).join('');
 }
 
