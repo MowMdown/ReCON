@@ -2681,7 +2681,7 @@ function ctxAsk(a) {
 		menu.querySelectorAll('.ask').forEach(restore);
 		const g = a.slice(3), b = menu.querySelector('[data-a="tp:' + g + '"]'), p = byGuid[g];
 		if (b) b.outerHTML = '<div class="ask" data-ask="' + g + '"><span>' + esc(p ? p.name : g) + '</span>' +
-			'<button type="button" data-a="tpok:' + g + '" class="ok">Confirm</button><button type="button" data-a="tpno:' + g + '">Cancel</button></div>';
+			'<button type="button" data-a="tpno:' + g + '">Cancel</button><button type="button" data-a="tpok:' + g + '" class="ok">Confirm</button></div>';
 		return true;
 	}
 	if (a.startsWith('tpno:')) {

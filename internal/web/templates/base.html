@@ -71,6 +71,13 @@ html[data-theme="default"] button.danger, html[data-theme="default"] button.dang
 .pagemsg:empty, .formerr:empty { display: none; }
 .pagemsg.bad, .formerr { color: #f28b82; }
 .pagemsg.warn { color: #fdd663; }
+/* Narrow or short screens (phones, either way up): every dialog fills the screen, like the Economy
+   item sheet. Its own content still scrolls inside it. */
+@media (max-width: 600px), (max-height: 500px) {
+	.modal > .box, dialog[open] { width: 100vw !important; max-width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important; margin: 0; border: 0; border-radius: 0 !important; box-sizing: border-box; overflow-y: auto; }
+	dialog[open] { inset: 0; }
+	.modal { padding: 0 !important; } /* some pages pad the backdrop */
+}
 </style>{{end}}
 
 {{define "navlinks"}}{{/* The page links in every page's nav; the dot is the page
@@ -99,8 +106,9 @@ html[data-theme="default"] button.danger, html[data-theme="default"] button.dang
 <div class="verline" id="verLine" aria-label="Versions"></div>
 <script>
 // inlineConfirm asks again in place: the button hides and Cancel and the
-// red action (label) take its spot; Cancel puts it back, the action runs go.
-function inlineConfirm(btn, label, go) {
+// red action (label) take its spot; Cancel puts it back (and runs cancel,
+// if given), the action runs go.
+function inlineConfirm(btn, label, go, cancel) {
 	if (!btn || btn.dataset.asking) return;
 	btn.dataset.asking = '1';
 	var wrap = document.createElement('span');
@@ -112,7 +120,7 @@ function inlineConfirm(btn, label, go) {
 	yes.className = 'danger go';
 	wrap.append(no, yes);
 	function done() { wrap.remove(); btn.hidden = false; delete btn.dataset.asking; }
-	no.onclick = function(e) { e.stopPropagation(); done(); };
+	no.onclick = function(e) { e.stopPropagation(); done(); if (cancel) cancel(); };
 	yes.onclick = function(e) { e.stopPropagation(); done(); go(); };
 	btn.hidden = true;
 	btn.after(wrap);
@@ -329,5 +337,153 @@ var setStatusCount;
 			resets.forEach(function (fn) { fn(); });
 		});
 	}
+})();
+</script>{{end}}
+
+{{define "settings"}}{{/* The Settings dialog shared by the Players and Server
+Info pages: RCON (GET/POST /api/rcon-settings) and Server Info
+(GET/POST /api/server/settings). Empty fields use the container's values,
+shown grayed out as the placeholders. Save sends only the sections whose
+fields changed (RCON also when it isn't connected, to try again), then fires
+"recon-settings-saved" on window with detail {rcon, server} so the page can
+reload. */}}<style>
+#settingsModal { z-index: 50; } /* above the pages' positioned boxes */
+.setbox { width: min(480px, 92vw); max-height: 92vh; overflow-y: auto; box-sizing: border-box; }
+.setbox h2 { margin: 0 0 14px; }
+.setbox h3 { margin: 0 0 4px; font-size: 15px; }
+.setbox section + section { border-top: 1px solid #333; padding-top: 14px; }
+.setbox input::placeholder { color: #666; }
+.setbox .row { display: flex; gap: 10px; }
+.setbox .row > div:first-child { flex: 1; min-width: 0; }
+.setbox .row > div:last-child { width: 130px; }
+.setbox .now { font-size: 13px; margin: 0 0 10px; min-height: 1em; }
+.setbox .now.on, .setbox .msg.ok { color: #81c995; }
+.setbox .now.off, .setbox .msg.err { color: #f28b82; }
+.setbox .now b { font-weight: 600; }
+.setbox .msg { font-size: 13px; margin: -6px 0 12px; white-space: pre-line; }
+.setbox .msg:empty { display: none; }
+.setbox .buttons { display: flex; gap: 8px; align-items: center; }
+.setbox .buttons .spacer { flex: 1; }
+.setbox .buttons button { margin: 0; }
+@media (max-width: 600px), (max-height: 500px) { .setbox { display: flex; flex-direction: column; } .setbox .buttons { margin-top: auto; padding-top: 12px; } }
+</style>
+<div id="settingsModal" class="modal" onclick="if (event.target === this) closeSettings()">
+	<div class="box setbox" role="dialog" aria-labelledby="setTitle">
+		<h2 id="setTitle">Settings</h2>
+		<section>
+			<h3>RCON</h3>
+			<p class="now" id="rcsNow"></p>
+			<div class="row">
+				<div><label for="rcsHost">Server IP</label><input id="rcsHost" type="text" autocomplete="off" spellcheck="false"></div>
+				<div><label for="rcsPort">RCON port</label><input id="rcsPort" type="text" inputmode="numeric" autocomplete="off"></div>
+			</div>
+			<label for="rcsPassword">RCON password</label>
+			<input id="rcsPassword" type="text" autocomplete="off" spellcheck="false">
+			<p class="msg" id="rcsMsg"></p>
+		</section>
+		<section>
+			<h3>Server Info</h3>
+			<p class="now" id="sisNow"></p>
+			<label for="sisPort">Query port</label>
+			<input id="sisPort" type="text" inputmode="numeric" autocomplete="off">
+			<div class="row">
+				<div><label for="sisTime">Server time (serverTime)</label><input id="sisTime" type="text" autocomplete="off" spellcheck="false"></div>
+				<div><label for="sisLat">Latitude</label><input id="sisLat" type="text" inputmode="decimal" autocomplete="off"></div>
+			</div>
+			<p class="msg" id="sisMsg"></p>
+		</section>
+		<div class="buttons">
+			<span class="spacer"></span>
+			<button type="button" onclick="closeSettings()">Cancel</button>
+			<button type="button" id="setSave" onclick="saveSettings()">Save</button>
+		</div>
+	</div>
+</div>
+<script>
+var openSettings, closeSettings, saveSettings;
+(function () {
+	var RCS = { host: 'rcsHost', port: 'rcsPort', password: 'rcsPassword' };
+	var SIS = { queryPort: 'sisPort', serverTime: 'sisTime', latitude: 'sisLat' };
+	var loaded = { rcon: null, server: null }, rconUp = false;
+	function $(id) { return document.getElementById(id); }
+	function msg(id, text, cls) { var m = $(id); m.textContent = text || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+	function now(id, ok, onText, offText, address) {
+		var el = $(id), b = document.createElement('b');
+		b.textContent = address || '';
+		el.className = 'now ' + (ok ? 'on' : 'off');
+		el.textContent = ok ? onText : offText;
+		el.append(b);
+	}
+	function values(map) { var v = {}; for (var k in map) v[k] = $(map[k]).value; return v; }
+	function changed(map, was) { if (!was) return true; for (var k in map) if ($(map[k]).value !== (was[k] || '')) return true; return false; }
+	function fill(map, d) {
+		for (var k in map) { var f = $(map[k]); f.value = d.settings[k] || ''; f.placeholder = d.defaults[k] || ''; }
+	}
+	async function get(url) {
+		try { return await (await fetch(url, { cache: 'no-store' })).json(); }
+		catch (e) { return { ok: false, error: 'ReCON could not be reached.' }; }
+	}
+	async function post(url, body) {
+		try { return await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); }
+		catch (e) { return { ok: false, error: 'ReCON could not be reached; nothing was changed.' }; }
+	}
+	openSettings = async function () {
+		msg('rcsMsg'); msg('sisMsg');
+		$('rcsNow').textContent = $('sisNow').textContent = '';
+		loaded.rcon = loaded.server = null;
+		$('settingsModal').style.display = 'flex';
+		$('rcsHost').focus();
+		var r = await get('/api/rcon-settings'), s = await get('/api/server/settings');
+		if (r.ok) {
+			fill(RCS, r);
+			if (!r.defaults.password) $('rcsPassword').placeholder = 'No default password set';
+			loaded.rcon = values(RCS);
+			rconUp = r.rcon === 'connected';
+			now('rcsNow', rconUp, 'Connected to ', 'Can\'t reach ', r.address);
+		} else msg('rcsMsg', r.error || 'Could not read the settings.', 'err');
+		if (s.ok) {
+			fill(SIS, s);
+			loaded.server = values(SIS);
+			now('sisNow', s.answered, 'Answering on ', 'No answer from ', s.address);
+		} else msg('sisMsg', s.error || 'Could not read the settings.', 'err');
+	};
+	closeSettings = function () { $('settingsModal').style.display = 'none'; };
+	saveSettings = async function () {
+		var btn = $('setSave');
+		if (btn.disabled) return; // a save is already waiting for its answer
+		var doR = changed(RCS, loaded.rcon) || !rconUp, doS = changed(SIS, loaded.server);
+		msg('rcsMsg'); msg('sisMsg');
+		if (!doR && !doS) { msg('sisMsg', 'Nothing changed.'); return; }
+		btn.disabled = true;
+		var done = { rcon: false, server: false };
+		try {
+			if (doR) {
+				msg('rcsMsg', 'Connecting...');
+				var r = await post('/api/rcon-settings', values(RCS));
+				if (r.ok) {
+					loaded.rcon = values(RCS); rconUp = done.rcon = true;
+					msg('rcsMsg', 'Saved.', 'ok');
+					now('rcsNow', true, 'Connected to ', 'Can\'t reach ', r.address);
+				} else msg('rcsMsg', r.error || 'Connect failed.', 'err');
+			}
+			if (doS) {
+				msg('sisMsg', 'Saving and asking the server...');
+				var s = await post('/api/server/settings', values(SIS));
+				if (s.ok) {
+					loaded.server = values(SIS); done.server = true;
+					now('sisNow', s.answered, 'Answering on ', 'No answer from ', s.address);
+					msg('sisMsg', s.answered ? 'Saved.' : 'Saved, but the server isn\'t answering on that port' + (s.error ? ' (' + s.error + ')' : '') + '.', s.answered ? 'ok' : 'err');
+				} else msg('sisMsg', s.error || 'Save failed.', 'err');
+			}
+		} finally { btn.disabled = false; }
+		if (done.rcon || done.server) window.dispatchEvent(new CustomEvent('recon-settings-saved', { detail: done }));
+	};
+	$('settingsModal').addEventListener('keydown', function (e) {
+		if (e.key === 'Enter' && e.target.tagName === 'INPUT') saveSettings();
+		if (e.key === 'Escape') { e.stopPropagation(); closeSettings(); }
+	});
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape' && $('settingsModal').style.display === 'flex') closeSettings();
+	});
 })();
 </script>{{end}}

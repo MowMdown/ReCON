@@ -20,21 +20,6 @@ td:nth-child(3), td:nth-child(4) { white-space: nowrap; text-overflow: ellipsis;
 /* Settings and Console, stacked on the right: the same width, so they line up. */
 .hdrbtn { width: 104px; justify-content: center; box-sizing: border-box; }
 
-/* RCON Settings dialog. Empty fields use the docker-compose defaults, shown
-   as the grayed-out placeholder text. */
-.rcset input::placeholder { color: #666; }
-.rcset .row { display: flex; gap: 10px; }
-.rcset .row > div:first-child { flex: 1; }
-.rcset .row > div:last-child { width: 110px; }
-.rcset .now { font-size: 13px; margin: -4px 0 14px; }
-.rcset .now.on { color: #81c995; }
-.rcset .now.off { color: #f28b82; }
-.rcset .now b { font-weight: 600; }
-.rcset #rcsMsg { font-size: 13px; margin: 0 0 10px; min-height: 1em; white-space: pre-line; }
-.rcset #rcsMsg.ok { color: #81c995; }
-.rcset #rcsMsg.err { color: #f28b82; }
-.rcset .buttons { display: flex; gap: 8px; align-items: center; }
-.rcset .buttons .spacer { flex: 1; }
 td { white-space: nowrap; }
 
 /* Both tables scroll sideways with Actions pinned on the right (.pin, see
@@ -157,6 +142,8 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 .log { background: #111; border: 1px solid #333; border-radius: 4px; overflow-y: auto; padding: 10px 12px; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.65; }
 #consoleLog { height: min(380px, 55vh); }
 #chatLog { height: min(260px, 45vh); }
+/* Full screen on phones: the log fills the space, the input sits at the bottom. */
+@media (max-width: 600px), (max-height: 500px) { #consoleLog, #chatLog { flex: 1; height: auto; min-height: 0; } }
 .log .ln { display: flex; gap: 12px; white-space: pre-wrap; word-break: break-word; }
 .log .t { color: #888; flex: none; min-width: 64px; }
 .log .empty { color: #888; }
@@ -200,7 +187,7 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 {{template "statusbar" .}}
 <div class="toolbar">
 	<div>
-		<button type="button" class="icon-btn hdrbtn" onclick="openRconSettings()" title="RCON Settings">
+		<button type="button" class="icon-btn hdrbtn" onclick="openSettings()" title="Settings">
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
 			Settings
 		</button>
@@ -372,25 +359,7 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 	</div>
 </div>
 
-<!-- RCON Settings: override the docker-compose RCON settings -->
-<div id="rconSettingsModal" class="modal" onclick="if (event.target === this) closeRconSettings()">
-	<div class="box rcset" role="dialog" aria-labelledby="rcsTitle">
-		<h2 id="rcsTitle">RCON Settings</h2>
-		<p class="now" id="rcsNow"></p>
-		<div class="row">
-			<div><label for="rcsHost">Server IP</label><input id="rcsHost" type="text" autocomplete="off" spellcheck="false"></div>
-			<div><label for="rcsPort">Port</label><input id="rcsPort" type="text" inputmode="numeric" autocomplete="off"></div>
-		</div>
-		<label for="rcsPassword">RCON password</label>
-		<input id="rcsPassword" type="text" autocomplete="off" spellcheck="false">
-		<p id="rcsMsg"></p>
-		<div class="buttons">
-			<span class="spacer"></span>
-			<button type="button" onclick="closeRconSettings()">Cancel</button>
-			<button type="button" id="rcsConnect" onclick="connectRcon()">Connect</button>
-		</div>
-	</div>
-</div>
+{{template "settings" .}}
 
 <!-- RCON console: every server message plus every command ReCON sends -->
 <div id="consoleModal" class="modal">
@@ -1676,84 +1645,8 @@ function renderSteam(d) {
 	box.append(steamHint('Fetched from Steam ' + fmtStamp(p.fetchedUnix) + '. ReCON keeps each profile for 30 minutes; Refresh fetches it again. Private profiles hide the account age, last online, country, games and friends.'));
 }
 
-// ---------------------------------------------------------------------------
-// RCON Settings dialog (GET/POST /api/rcon-settings)
-// ---------------------------------------------------------------------------
-
-function rcsMsg(text, cls) {
-	let m = document.getElementById('rcsMsg');
-	m.textContent = text;
-	m.className = cls || '';
-}
-
-// openRconSettings shows the saved overrides in the fields; the defaults
-// from docker-compose.yaml, the password included, are the grayed-out
-// placeholders.
-async function openRconSettings() {
-	rcsMsg('');
-	document.getElementById('rcsNow').textContent = '';
-	document.getElementById('rconSettingsModal').style.display = 'flex';
-	let d;
-	try { d = await (await fetch('/api/rcon-settings', { cache: 'no-store' })).json(); }
-	catch (e) { rcsMsg('ReCON could not be reached.', 'err'); return; }
-	if (!d.ok) { rcsMsg(d.error || 'Could not read the settings.', 'err'); return; }
-	let host = document.getElementById('rcsHost'), port = document.getElementById('rcsPort'), pw = document.getElementById('rcsPassword');
-	host.value = d.settings.host || '';
-	port.value = d.settings.port || '';
-	pw.value = d.settings.password || '';
-	host.placeholder = d.defaults.host;
-	port.placeholder = d.defaults.port;
-	pw.placeholder = d.defaults.password || 'No default password set';
-	showRconNow(d.address, d.rcon === 'connected');
-	host.focus();
-}
-
-// showRconNow is the line under the title: the server ReCON connects to, and
-// whether it is answering (green) or not (red).
-function showRconNow(address, connected) {
-	let now = document.getElementById('rcsNow');
-	let b = document.createElement('b');
-	b.textContent = address;
-	now.className = 'now ' + (connected ? 'on' : 'off');
-	now.textContent = connected ? 'Connected to ' : 'Can\'t reach ';
-	now.append(b);
-}
-
-function closeRconSettings() { document.getElementById('rconSettingsModal').style.display = 'none'; }
-
-// connectRcon logs in with the fields: one attempt per press (a new
-// handshake, even if nothing changed). Empty fields use the docker-compose
-// defaults. The settings are saved only if the server accepts the login.
-async function connectRcon() {
-	let btn = document.getElementById('rcsConnect');
-	if (btn.disabled) return; // an attempt is already waiting for its answer
-	btn.disabled = true;
-	rcsMsg('Connecting...');
-	let d;
-	try {
-		d = await (await fetch('/api/rcon-settings', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				host: document.getElementById('rcsHost').value,
-				port: document.getElementById('rcsPort').value,
-				password: document.getElementById('rcsPassword').value
-			})
-		})).json();
-	} catch (e) {
-		d = { ok: false, error: 'ReCON could not be reached; nothing was changed.' };
-	} finally {
-		btn.disabled = false;
-	}
-	if (!d.ok) { rcsMsg(d.error || 'Connect failed.', 'err'); return; }
-	rcsMsg('Saved.', 'ok');
-	showRconNow(d.address, true);
-	refresh();
-}
-
-document.getElementById('rconSettingsModal').addEventListener('keydown', (e) => {
-	if (e.key === 'Enter' && e.target.tagName === 'INPUT') connectRcon();
-});
+// The Settings dialog is base.html's "settings"; after a save, reload.
+window.addEventListener('recon-settings-saved', () => refresh());
 
 // Delete Player (the Danger tab): "Are you sure?" (openDelete), then the
 // player's name typed exactly (askDeleteName) before Delete removes them
@@ -1815,7 +1708,6 @@ document.addEventListener('keydown', (e) => {
 	if (e.key !== 'Escape') return;
 	if (document.getElementById('delModal').style.display === 'flex') closeDelete();
 	else if (document.getElementById('modal').style.display === 'flex') closeModal();
-	else if (document.getElementById('rconSettingsModal').style.display === 'flex') closeRconSettings();
 	else if (document.getElementById('chatModal').style.display === 'flex') closeChat();
 	else if (document.getElementById('consoleModal').style.display === 'flex') closeConsole();
 	else if (document.getElementById('detailsModal').style.display === 'flex') closeDetails();
