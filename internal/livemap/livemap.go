@@ -152,6 +152,7 @@ func Start(h Host) error {
 	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction)  // Actions
 	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)            // WorldActions
 	h.AddRoute("GET /api/mod/players/{guid}/activity", handleModActivity) // their trail, events and stats (?hours=)
+	h.AddRoute("GET /api/mod/cleanup/{id}", handleModCleanup)             // a cleanup's status and what its search found
 	h.AddRoute("GET /api/mod/settings", handleModSettings)                // server-wide settings: {"raidAlerts"}
 	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
 	if h.AddNavLink != nil {

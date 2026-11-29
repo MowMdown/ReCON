@@ -53,6 +53,16 @@ function ensureMini() {
 	return miniMap;
 }
 
+// The mini-map is a square as tall as the stats beside it (bars, ailments
+// and buttons), 220 to 390 px; on a narrow screen it sits below them at
+// full width (CSS).
+new ResizeObserver(() => {
+	const el = document.getElementById('mini'), col = document.querySelector('.pbox .statgrid > div:first-child');
+	if (!col || matchMedia('(max-width: 900px)').matches) { el.style.width = el.style.height = ''; return; }
+	const side = Math.round(Math.max(220, Math.min(390, col.offsetHeight))) + 'px';
+	if (el.style.height !== side) { el.style.width = el.style.height = side; ensureMini(); }
+}).observe(document.querySelector('.pbox .statgrid > div:first-child'));
+
 // stepMini zooms one step, about the point given unless following the player.
 function stepMini(dir, around) {
 	if (!miniMap) return;
@@ -337,25 +347,16 @@ async function act(action, body, guid) {
 
 function killPlayer(btn) { inlineConfirm(btn, 'Kill', () => act('kill')); }
 
-// toggleOn flips god mode, AI ignore or freeze for the open player.
-function toggleOn(action) {
-	const p = players.find(o => o.guid === selGuid);
-	if (!p) return;
-	const on = action === 'god' ? p.god : action === 'aiIgnore' ? p.aiIgnore : p.frozen;
-	act(action, { value: on ? 0 : 1 });
-}
-
-function doCurse(sel) {
-	const v = sel.value;
-	sel.value = '';
-	if (v) act('curse', { text: v });
-}
+// The God mode, AI ignore and Freeze buttons turn them on; their status
+// chip (while on) turns them off.
+function turnOn(action) { act(action, { value: 1 }); }
 
 // Clicking an ailment chip cures just that one (wet: dries them).
 document.addEventListener('click', e => {
 	const b = e.target.closest('#pChips [data-cure]');
 	if (!b) return;
-	if (b.dataset.cure === 'wet') act('dry');
+	if (b.dataset.cure.startsWith('off:')) act(b.dataset.cure.slice(4), { value: 0 });
+	else if (b.dataset.cure === 'wet') act('dry');
 	else act('cure', { text: b.dataset.cure, value: +b.dataset.bit || 0 });
 });
 

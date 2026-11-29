@@ -131,6 +131,8 @@ var state struct {
 	// SteamIDs saved to the players table this run (one write per player).
 	steamSaved map[string]bool
 	refused    string // the last refusal logged, so it isn't logged every second
+	// What the last cleanup searches found, by command id (cleanupFound).
+	found map[int][]Found
 }
 
 // keySource is the RCON password the mod must send (read on every sync,
@@ -286,6 +288,9 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 			continue
 		}
 		c.Status, c.Error, c.Finished, c.Count = "done", "", now, r.Count
+		if c.Action == "cleanup" && c.Value == 0 {
+			keepFound(c.ID, r.Found)
+		}
 		if c.RemoveFor != "" && (bool(r.OK) || r.Error == "it's already gone") {
 			forgetCars = append(forgetCars, c.RemoveFor)
 		}
@@ -849,11 +854,8 @@ func add(c Command, guid string, now time.Time) CommandStatus {
 var WorldActions = map[string]bool{"weather": true, "weatherMode": true, "storm": true, "rainThresholds": true, "date": true, "freezeTime": true, "deleteVehicle": true, "deleteAnimal": true, "spawnAt": true, "removeEntity": true,
 	"broadcast": true, "cleanup": true}
 
-// cleanupKinds are what a cleanup can remove; maxCleanup is the box's
-// largest side in meters (the mod's MAX_SIDE).
-var cleanupKinds = map[string]bool{"items": true, "bodies": true, "zombies": true, "animals": true}
-
-const maxCleanup = 500
+// maxCleanup is a cleanup box's largest side in meters (the mod's MAX_SIDE).
+const maxCleanup = 1000
 
 // checkMessage trims a message's text and checks its length.
 func checkMessage(c *Command) error {
@@ -865,6 +867,34 @@ func checkMessage(c *Command) error {
 		return errors.New("the message is longer than 500 characters")
 	}
 	return nil
+}
+
+// keepFound keeps a search's results (state is locked), the last few only.
+func keepFound(id int, f []Found) {
+	if state.found == nil {
+		state.found = map[int][]Found{}
+	}
+	if f == nil {
+		f = []Found{}
+	}
+	state.found[id] = f
+	for k := range state.found {
+		if k < id-20 {
+			delete(state.found, k)
+		}
+	}
+}
+
+// CleanupFound is a cleanup search's status and, once done, what it found.
+func CleanupFound(id int) (CommandStatus, []Found, bool) {
+	state.Lock()
+	defer state.Unlock()
+	for _, c := range state.commands {
+		if c.ID == id && c.Action == "cleanup" {
+			return *c, state.found[id], true
+		}
+	}
+	return CommandStatus{}, nil, false
 }
 
 // agentBit is v as one eAgents bit (1, 2, 4...), or 0 when it isn't one.
@@ -992,23 +1022,13 @@ func checkWorld(c *Command) error {
 		if math.Abs(c.X2-c.X) > maxCleanup || math.Abs(c.Z2-c.Z) > maxCleanup {
 			return errors.New("the box can be " + strconv.Itoa(maxCleanup) + " m across at most")
 		}
-		var kinds []string
-		for _, k := range strings.Split(c.Text, ",") {
-			k = strings.TrimSpace(k)
-			if k == "" {
-				continue
-			}
-			if !cleanupKinds[k] {
-				return errors.New("a cleanup removes items, bodies, zombies or animals")
-			}
-			kinds = append(kinds, k)
-		}
-		if len(kinds) == 0 {
+		switch {
+		case c.Value != 0 && c.Value != 1:
+			return errors.New("cleanup's value is 1 (remove) or 0 (search)")
+		case c.Value == 1 && len(c.IDs) == 0:
 			return errors.New("pick what to remove")
-		}
-		c.Text = strings.Join(kinds, ",")
-		if c.Value != 0 && c.Value != 1 {
-			return errors.New("cleanup's value is 1 (remove) or 0 (count)")
+		case c.Value == 0:
+			c.IDs = nil
 		}
 	}
 	return nil
@@ -1023,6 +1043,7 @@ func reset() {
 	state.watch, state.inventory, state.previous = nil, nil, nil
 	state.catalog, state.catalogTotal, state.catalogTypes = nil, 0, nil
 	state.predators, state.vehFileFor, state.lastWorld = nil, "", ""
+	state.found = nil
 	resetPlaced()
 }
 

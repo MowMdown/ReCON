@@ -196,6 +196,22 @@ func handleModAction(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": cs})
 }
 
+// handleModCleanup serves GET /api/mod/cleanup/{id}: a cleanup's status
+// and, for a finished search, what it found.
+func handleModCleanup(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such cleanup")
+		return
+	}
+	c, found, ok := CleanupFound(id)
+	if !ok {
+		fail(w, http.StatusNotFound, "no such cleanup")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": c, "found": found})
+}
+
 // handleModWorld serves POST /api/mod/world/{action}: queue one of
 // WorldActions (see checkWorld for each one's fields).
 func handleModWorld(w http.ResponseWriter, r *http.Request) {

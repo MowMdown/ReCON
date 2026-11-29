@@ -137,7 +137,7 @@ function stackReturn() { stackBack = false; if (renderStack(true)) stackPopup.op
 
 let ctxAt = null, ctxHandle = null;
 
-function closeCtx() { document.getElementById('ctx').hidden = true; ctxAt = null; ctxHandle = null; if (cleanRect) { cleanRect.remove(); cleanRect = null; } }
+function closeCtx() { document.getElementById('ctx').hidden = true; ctxAt = null; ctxHandle = null; }
 
 function openCtx(pt, at, html, handle) {
 	const el = document.getElementById('ctx');
@@ -391,53 +391,93 @@ async function doSpawnAt() {
 
 // ---- Area cleanup: the box tool's second mode ----
 
-let cleanRect = null;
-const CLEAN_KINDS = [['items', 'Loose items'], ['bodies', 'Bodies'], ['zombies', 'Zombies'], ['animals', 'Animals']];
+let cleanRect = null, cleanBox = null, cleanFound = [], cleanSel = new Set();
+const CLEAN_KIND = { item: 'Item', body: 'Body', zombie: 'Zombie', animal: 'Animal' };
 
-// openCleanup shows what can be cleaned up in the box from a to b (map
-// points): pick kinds, Count, then Remove. Vehicles, what players placed
-// and live players are never touched.
+// openCleanup opens the cleanup dialog for the box from a to b (map
+// points): pick kinds, Search, tick what to remove, Remove. Vehicles,
+// what players placed and live players are never touched.
 function openCleanup(pt, a, b) {
-	const box = { x: Math.min(a.lng, b.lng), z: Math.min(a.lat, b.lat), x2: Math.max(a.lng, b.lng), z2: Math.max(a.lat, b.lat) };
+	cleanBox = { x: Math.min(a.lng, b.lng), z: Math.min(a.lat, b.lat), x2: Math.max(a.lng, b.lng), z2: Math.max(a.lat, b.lat) };
 	if (cleanRect) cleanRect.remove();
-	cleanRect = L.rectangle([[box.z, box.x], [box.z2, box.x2]], { color: '#f28b82', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(map);
-	const w = Math.round(box.x2 - box.x), h = Math.round(box.z2 - box.z);
-	const kinds = CLEAN_KINDS.map(([k, t]) => '<label class="ckind"><input type="checkbox" data-kind="' + k + '"' + (k === 'items' ? ' checked' : '') + '> ' + t + '</label>').join('');
-	openCtx(pt, box, '<div class="hd">Clean up ' + w + ' × ' + h + ' m</div>' + kinds +
-		'<div class="muted small">Never vehicles, bases, tents, storage or live players.</div>' +
-		'<div id="cleanBtns">' + ctxItem('count', 'Count') + '</div>',
-		async act => {
-			const text = [...document.querySelectorAll('#ctx [data-kind]:checked')].map(c => c.dataset.kind).join(',');
-			if (!text) { ctxMsg('Pick what to remove.', true); return; }
-			if (act === 'count' || act === 'remove!') {
-				const remove = act === 'remove!';
-				ctxMsg(remove ? 'Removing…' : 'Counting…');
-				const c = await cleanupRun(Object.assign({ text, value: remove ? 1 : 0 }, box));
-				if (!c) return;
-				if (remove) { ctxMsg('Removed ' + c.count + '.'); document.getElementById('cleanBtns').innerHTML = ''; setTimeout(closeCleanup, 1500); return; }
-				ctxMsg(c.count ? c.count + ' found.' : 'Nothing found.');
-				document.getElementById('cleanBtns').innerHTML = ctxItem('count', 'Count again') + (c.count ? ctxItem('remove', 'Remove ' + c.count, 'bad') : '');
-			} else ctxConfirm(act, 'remove', 'Remove');
-		});
-	document.querySelectorAll('#ctx [data-kind]').forEach(c => c.addEventListener('change', () => {
-		document.getElementById('cleanBtns').innerHTML = ctxItem('count', 'Count'); ctxMsg('');
-	}));
+	cleanRect = L.layerGroup().addTo(map);
+	L.rectangle([[cleanBox.z, cleanBox.x], [cleanBox.z2, cleanBox.x2]], { color: '#f28b82', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(cleanRect);
+	cleanFound = []; cleanSel = new Set();
+	document.getElementById('cWhere').textContent = Math.round(cleanBox.x2 - cleanBox.x) + ' × ' + Math.round(cleanBox.z2 - cleanBox.z) + ' m · ' + grid(cleanBox.x, cleanBox.z);
+	document.getElementById('cErr').textContent = '';
+	cleanupCounts();
+	document.getElementById('cModal').style.display = 'flex';
+	cleanupSearch();
 }
 
-// cleanupRun sends a cleanup and waits for the mod's answer (the command with its count).
+function closeCleanup() {
+	document.getElementById('cModal').style.display = 'none';
+	if (cleanRect) { cleanRect.remove(); cleanRect = null; }
+	cleanBox = null;
+}
+
+async function cleanupSearch() {
+	document.getElementById('cErr').textContent = '';
+	document.getElementById('cList').innerHTML = '<div class="muted">Searching…</div>';
+	const box = cleanBox, r = await cleanupRun(Object.assign({ value: 0 }, box));
+	if (!r || cleanBox !== box) return;
+	cleanFound = (r.found || []).slice().sort((p, q) => p.kind.localeCompare(q.kind) || p.name.localeCompare(q.name));
+	cleanSel = new Set();
+	const more = r.command.count > cleanFound.length ? '<div class="muted">Showing the first ' + cleanFound.length + ' of ' + r.command.count + '.</div>' : '';
+	document.getElementById('cList').innerHTML = cleanFound.length ? more + cleanFound.map(f =>
+		'<label class="crow"><input type="checkbox" data-fid="' + f.id + '"> <span class="cname">' + esc(f.name || f.type) + '</span>' +
+		'<span class="muted">' + CLEAN_KIND[f.kind] + ' · ' + grid(f.x, f.z) + '</span></label>').join('') : '<div class="muted">Nothing found.</div>';
+	// A dot on the map for each.
+	cleanRect.eachLayer(l => { if (l instanceof L.CircleMarker) l.remove(); });
+	for (const f of cleanFound) L.circleMarker([f.z, f.x], { radius: 3, color: '#f28b82', weight: 1, fillOpacity: 0.8, interactive: false }).addTo(cleanRect);
+	cleanupCounts();
+}
+
+function cleanupCounts() {
+	const n = cleanSel.size, b = document.getElementById('cRemove');
+	b.disabled = !n;
+	b.textContent = n ? 'Remove ' + n + ' selected' : 'Remove selected';
+	document.getElementById('cCount').textContent = cleanFound.length ? n + ' of ' + cleanFound.length + ' selected' : '';
+}
+
+function cleanupPick(all) {
+	cleanSel = new Set(all ? cleanFound.map(f => f.id) : []);
+	document.querySelectorAll('#cList [data-fid]').forEach(c => c.checked = all);
+	cleanupCounts();
+}
+
+document.getElementById('cList').addEventListener('change', e => {
+	const c = e.target.closest('[data-fid]');
+	if (!c) return;
+	if (c.checked) cleanSel.add(+c.dataset.fid); else cleanSel.delete(+c.dataset.fid);
+	cleanupCounts();
+});
+
+function cleanupRemove(btn) {
+	if (!cleanSel.size) return;
+	inlineConfirm(btn, 'Remove', async () => {
+		const r = await cleanupRun(Object.assign({ value: 1, ids: [...cleanSel] }, cleanBox));
+		if (!r) return;
+		document.getElementById('cErr').textContent = '';
+		document.getElementById('cCount').textContent = 'Removed ' + r.command.count + '.';
+		cleanupSearch();
+	});
+}
+
+// cleanupRun sends a cleanup and waits for the mod's answer: {command, found}.
 async function cleanupRun(body) {
+	const err = document.getElementById('cErr');
 	let id;
 	try { id = (await api('POST', '/api/mod/world/cleanup', body)).command.id; }
-	catch (e) { ctxMsg(e.message, true); return null; }
+	catch (e) { err.textContent = e.message; return null; }
 	for (let i = 0; i < 40; i++) {
 		await new Promise(r => setTimeout(r, 500));
-		await poll();
-		const c = commands.find(o => o.id === id);
-		if (c && c.status === 'done') return c;
-		if (c && (c.status === 'failed' || c.status === 'expired')) { ctxMsg(c.error || 'It didn\'t go through.', true); return null; }
+		let d;
+		try { d = await api('GET', '/api/mod/cleanup/' + id); } catch (e) { continue; }
+		const c = d.command;
+		if (c.status === 'done') return d;
+		if (c.status === 'failed' || c.status === 'expired') { err.textContent = c.error || 'It didn\'t go through.'; return null; }
 	}
-	ctxMsg('No answer from the mod.', true);
+	err.textContent = 'No answer from the mod.';
 	return null;
 }
-
-function closeCleanup() { closeCtx(); }

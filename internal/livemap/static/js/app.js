@@ -170,7 +170,7 @@ function setRainRange() {
 // ---- Startup, dialog closing and the refresh loop ----
 
 // The dialogs, topmost first, and how each closes (Esc, or a click outside it).
-const DIALOGS = [['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['pModal', closePlayer]];
+const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['pModal', closePlayer]];
 
 function isOpen(id) { return document.getElementById(id).style.display === 'flex'; }
 
@@ -197,7 +197,7 @@ map.on('popupclose', e => {
 	}
 	if (e.popup === vehPopup) vehOpen = null;
 	if (e.popup === predPopup) predOpen = null;
-	if (e.popup === plPopup) { plOpen = null; plInv = null; }
+	if (e.popup === plPopup) plOpen = null;
 	if (e.popup !== stackPopup) setTimeout(() => { if (![plPopup, vehPopup, predPopup, plcPopup].some(x => x.isOpen())) stackBack = false; });
 });
 

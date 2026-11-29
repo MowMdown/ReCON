@@ -83,9 +83,8 @@
 			<div>
 				<div class="bars" id="pBars"></div>
 				<div id="pSave"></div>
-				<div class="ailrow"><div class="chips" id="pChips"></div><button type="button" class="go" onclick="act('heal')" title="Full health, blood, shock, food, water and stamina; stops bleeding, cures illnesses, mends broken legs and wakes them">Heal</button><button type="button" onclick="act('dry')" title="Make them and everything they carry dry">Dry</button></div>
-				<div class="ailrow togrow"><button type="button" id="tgGod" onclick="toggleOn('god')" title="They take no damage">God mode</button><button type="button" id="tgAI" onclick="toggleOn('aiIgnore')" title="Zombies and animals ignore them (other players still see them)">AI ignore</button><button type="button" id="tgFreeze" onclick="toggleOn('freeze')" title="Hold them where they stand">Freeze</button>
-					<select id="curseSel" onchange="doCurse(this)" aria-label="Curse" title="Hurt them on purpose"><option value="">Curse…</option><option value="bleed">Bleed (one more cut)</option><option value="legs">Break legs</option><option value="knockout">Knock out</option></select></div>
+				<div class="chips" id="pChips"></div>
+				<div class="actrow"><button type="button" class="go" onclick="act('heal')" title="Full health, blood, shock, food, water and stamina; stops bleeding, cures illnesses, mends broken legs and wakes them">Heal</button><button type="button" onclick="act('dry')" title="Make them and everything they carry dry">Dry</button><button type="button" onclick="turnOn('god')" title="They take no damage (click its status to turn it off)">God Mode</button><button type="button" onclick="turnOn('aiIgnore')" title="Zombies and animals ignore them; other players still see them (click its status to turn it off)">AI Ignore</button><button type="button" onclick="turnOn('freeze')" title="Hold them where they stand (click its status to turn it off)">Freeze</button><button type="button" onclick="act('curse', { text: 'bleed' })" title="One more cut each time">Bleed</button><button type="button" onclick="act('curse', { text: 'legs' })">Break Legs</button><button type="button" onclick="act('curse', { text: 'knockout' })">Knock Out</button></div>
 			</div>
 			<div class="miniwrap">
 				<div id="mini" role="img" aria-label="The map around the player: drag to move, scroll to zoom, click to pick a teleport spot, double-click to teleport there"></div>
@@ -195,6 +194,18 @@
 		</div>
 		<div class="dlg-err" id="sErr"></div>
 		<div class="muted" id="sLast"></div>
+	</div>
+</div>
+
+<!-- Clean up an area drawn with the box tool -->
+<div id="cModal" class="modal">
+	<div class="box wide" role="dialog" aria-labelledby="cTitle">
+		<div class="dlg-head"><h2 id="cTitle">Clean up</h2><span class="badge" id="cWhere"></span><button type="button" class="dlg-x" onclick="closeCleanup()">Close</button></div>
+		<div class="muted cnote">Loose items, bodies, zombies and animals. Never vehicles, bases, tents, storage or live players.</div>
+		<div class="rbar"><button type="button" onclick="cleanupPick(true)">Select all</button><button type="button" onclick="cleanupPick(false)">Deselect all</button><span class="sp"></span><span class="muted" id="cCount"></span></div>
+		<div class="rtree clist" id="cList"></div>
+		<div class="dlg-err" id="cErr"></div>
+		<div class="dfoot"><button type="button" class="bad" id="cRemove" onclick="cleanupRemove(this)" disabled>Remove selected</button></div>
 	</div>
 </div>
 

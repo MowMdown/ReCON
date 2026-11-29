@@ -42,6 +42,8 @@
 #map .zoombox a { display: flex; align-items: center; justify-content: center; color: #333; }
 #map .zoombox a.on { background: var(--lm-sel); color: var(--lm-text-hi); }
 .zoomrect { position: absolute; z-index: 800; box-sizing: border-box; border: 1.5px dashed var(--lm-accent); background: color-mix(in srgb, var(--lm-accent) 15%, transparent); pointer-events: none; }
+/* A cleanup box's size, just below its bottom-right corner */
+.zoomrect .zsize { position: absolute; top: 100%; right: -1.5px; margin-top: 4px; padding: 1px 6px; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 4px; color: var(--lm-text-hi); font-size: 12px; white-space: nowrap; }
 .ctx .muted { padding: 2px 8px; }
 #sModal .box { width: min(900px, 96vw); }
 #sModal .splist { max-height: min(640px, 62vh); }
@@ -110,3 +112,8 @@
 	.mapbar .mapbtns { gap: 5px; }
 	.mapbar > button, .mapbar > .ovwrap > button, .mapbar .mapbtns > button, .mapbar .pick { padding: 4px 8px; font-size: 12px; }
 }
+/* Over the maps: a chevron pointer; the grab hand only while dragging the map. */
+.leaflet-container.leaflet-grab {
+	cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 3L20 9.5L12 12L9.5 20Z' fill='%23fff' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 3 3, default;
+}
+.leaflet-dragging .leaflet-grab, .leaflet-dragging .leaflet-grab .leaflet-interactive, .leaflet-dragging .leaflet-marker-draggable { cursor: grabbing; }

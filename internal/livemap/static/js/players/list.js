@@ -131,13 +131,15 @@ function followPlayer(guid) {
 	map.setView([p.z, p.x], Math.min(map.getMaxZoom(), zoomForBar(100)));
 }
 
-// A click on an online player follows them; an offline one (no position)
-// opens their dialog.
+// A click on an online player follows them, and a second click on the one
+// followed stops following and opens their dialog on Stats; an offline one
+// (no position) opens their dialog.
 document.getElementById('plist').addEventListener('click', e => {
 	const b = e.target.closest('.prow');
 	if (!b) return;
 	const g = b.dataset.guid;
 	if (!byGuid[g]) { openPlayer(g); return; }
+	if (track && track.kind === 'player' && track.id === g) { setTrack(null); openPlayer(g); showPTab('stats'); return; }
 	followPlayer(g);
 	document.querySelector('.mapwrap').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 });
@@ -155,26 +157,14 @@ loadOffline();
 
 const plPopup = L.popup({ autoPan: false, offset: [0, -6] });
 
-let plOpen = null, plInv = null;
+let plOpen = null;
 
 function openPlayerPopup(guid) {
 	map.closePopup(vehPopup);
-	plOpen = guid; plInv = null;
+	plOpen = guid;
 	renderPlayerPopup();
 	plPopup.openOn(map);
-	loadPlayerPopup();
 }
-
-async function loadPlayerPopup() {
-	const g = plOpen;
-	if (!g) return;
-	try {
-		const d = await api('GET', '/api/mod/players/' + g);
-		if (g === plOpen) { plInv = d.inventory || null; renderPlayerPopup(); }
-	} catch (e) { }
-}
-
-setInterval(() => { if (plOpen) loadPlayerPopup(); }, 2000);
 
 // Following a vehicle follows its driver, so the map stays on them when
 // they get out. vehDriver is who drives v (none: no Follow).
@@ -215,17 +205,14 @@ function renderPlayerPopup() {
 	const pc = (v, max) => Math.round(Math.max(0, Math.min(100, 100 * v / max))) + '%';
 	const state = !p.alive ? 'Dead' : p.unconscious ? 'Unconscious' : p.restrained ? 'Restrained' : '';
 	let h = '<div class="vpop" data-noicon>' + backLink('ply', p.guid) + '<h4>' + esc(p.name) + '</h4><div class="ty"></div>' +
-		(state ? row('State', state) : '') +
 		'<div class="stats2">' + [[['Health', pc(p.health, 100)], ['Food', pc(p.energy, 5000)]], [['Blood', pc(p.blood, 5000)], ['Water', pc(p.water, 5000)]]]
 			.map(([[k1, v1], [k2, v2]]) => '<span class="k">' + k1 + '</span><span class="v">' + v1 + '</span><span class="sep">|</span><span class="k">' + k2 + '</span><span class="v">' + v2 + '</span>').join('') + '</div>' +
+		(state ? row('State', state) : '') +
 		(p.bleeding ? row('Bleeding', p.bleeding + (p.bleeding === 1 ? ' cut' : ' cuts')) : '') +
-		(p.vehicle ? row('In', esc(vehicleOf(p))) : '') +
-		'<div class="gear">';
-	const worn = plInv && (plInv.items || []).filter(it => it.slot).sort((a, b) => (SLOT_RANK[a.slot] ?? 99) - (SLOT_RANK[b.slot] ?? 99));
-	if (worn) h += worn.length ? worn.map(it => row(slotLabel(it.slot), esc(itemName(it)))).join('') : '<div class="muted">Nothing worn or held</div>';
-	else h += (p.hands ? row('Hands', esc(handsOf(p))) : '') + '<div class="muted">Loading…</div>';
+		(p.brokenLegs === 1 ? row('Legs', 'Broken') : p.brokenLegs === 2 ? row('Legs', 'Splinted') : '') +
+		((p.illnesses || []).length ? row('Sick', esc(p.illnesses.join(', '))) : '');
 	const g = '\'' + p.guid + '\'', following = track && track.kind === 'player' && track.id === p.guid;
-	h += '</div><div class="acts pairs">' +
+	h += '<div class="acts pairs">' +
 		'<button type="button" onclick="event.stopPropagation(); openPlayer(' + g + ')" title="Their stats, inventory, spawning and actions">Info</button>' +
 		'<button type="button" onclick="event.stopPropagation(); playerPopupAct(' + g + ', \'send\')" title="Click a place on the map to move them there">Teleport</button>' +
 		'<button type="button" onclick="event.stopPropagation(); playerPopupAct(' + g + ', \'spawn\')" title="Spawn an item for them">Spawn</button>' +
@@ -236,9 +223,6 @@ function renderPlayerPopup() {
 	const setGrid = () => { const t = plPopup.getElement() && plPopup.getElement().querySelector('.ty'), gr = grid(p.x, p.z); if (t && t.textContent !== gr) t.textContent = gr; };
 	if (h === plPopup._html) { setGrid(); return; } // unchanged: not rebuilt, so it doesn't flash
 	plPopup._html = h;
-	const old = plPopup.getElement() && plPopup.getElement().querySelector('.gear'), top = old ? old.scrollTop : 0;
 	plPopup.setContent(h);
 	setGrid();
-	const now = plPopup.getElement() && plPopup.getElement().querySelector('.gear');
-	if (now) now.scrollTop = top;
 }

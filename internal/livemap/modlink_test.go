@@ -180,17 +180,16 @@ func TestBroadcastAndCleanupChecks(t *testing.T) {
 	Sync(syncReq(PlayerState{SteamID: steamA}), now)
 	for _, c := range []Command{
 		{Action: "broadcast", Text: " "},
-		{Action: "cleanup", X: 100, Z: 100, X2: 100, Z2: 300, Text: "items"},
-		{Action: "cleanup", X: 100, Z: 100, X2: 700, Z2: 300, Text: "items"},
-		{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Text: "players"},
-		{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Text: ""},
+		{Action: "cleanup", X: 100, Z: 100, X2: 100, Z2: 300},
+		{Action: "cleanup", X: 100, Z: 100, X2: 1300, Z2: 300},
+		{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Value: 1}, // a removal names what to remove
 	} {
 		if _, err := QueueWorld(c, now); err == nil {
 			t.Errorf("%+v accepted", c)
 		}
 	}
-	cs, err := QueueWorld(Command{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Text: " items, bodies "}, now)
-	if err != nil || cs.Text != "items,bodies" {
+	cs, err := QueueWorld(Command{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200}, now)
+	if err != nil {
 		t.Fatalf("cleanup: %+v %v", cs, err)
 	}
 	if _, err := QueueWorld(Command{Action: "broadcast", Text: "Restart in 5"}, now); err != nil {
@@ -199,12 +198,14 @@ func TestBroadcastAndCleanupChecks(t *testing.T) {
 	// The count comes back with the result.
 	req := syncReq(PlayerState{SteamID: steamA})
 	Sync(req, now.Add(time.Second))
-	req.Results = []Result{{ID: cs.ID, OK: true, Count: 12}}
+	req.Results = []Result{{ID: cs.ID, OK: true, Count: 12, Found: []Found{{ID: 77, Type: "Apple", Name: "Apple", Kind: "item", X: 150, Z: 150}}}}
 	Sync(req, now.Add(2*time.Second))
-	for _, c := range Commands("") {
-		if c.ID == cs.ID && (c.Status != "done" || c.Count != 12) {
-			t.Errorf("cleanup result %+v", c)
-		}
+	c, found, ok := CleanupFound(cs.ID)
+	if !ok || c.Status != "done" || c.Count != 12 || len(found) != 1 || found[0].ID != 77 {
+		t.Errorf("cleanup result %+v %+v", c, found)
+	}
+	if _, err := QueueWorld(Command{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Value: 1, IDs: []int{77}}, now); err != nil {
+		t.Error(err)
 	}
 }
 

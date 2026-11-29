@@ -132,6 +132,7 @@ function setTouchDrag() {
 let boxMode = false, boxEndedAt = 0;
 // boxFor is what the box is for: 'zoom', or 'clean' (pick an area to clean up).
 let boxFor = 'zoom';
+const CLEAN_MAX = 1000; // meters: the mod's ReCON_Cleanup.MAX_SIDE
 
 const BoxControl = L.Control.extend({
 	options: { position: 'bottomright' },
@@ -141,9 +142,9 @@ const BoxControl = L.Control.extend({
 		a.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
 			'<rect x="2" y="2" width="12" height="12" rx="1" stroke-dasharray="2.5 2"/><path d="M8 5.5v5M5.5 8h5"/></svg>';
 		const c = L.DomUtil.create('a', '', bar);
-		c.href = '#'; c.id = 'cleanBtn'; c.setAttribute('role', 'button'); c.title = 'Clean up an area: remove loose items, bodies, zombies or animals';
-		c.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">' +
-			'<path d="M10.5 2.5l-4 6M4 8.5l5 3-1.5 2.5h-5z"/></svg>';
+		c.href = '#'; c.id = 'cleanBtn'; c.setAttribute('role', 'button'); c.title = 'Search an area for loose items, bodies, zombies and animals to clean up';
+		c.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
+			'<circle cx="6.5" cy="6.5" r="4"/><path d="M9.5 9.5l4.5 4.5" stroke-linecap="round"/></svg>';
 		L.DomEvent.disableClickPropagation(bar);
 		L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!(boxMode && boxFor === 'zoom'), 'zoom'); });
 		L.DomEvent.on(c, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!(boxMode && boxFor === 'clean'), 'clean'); });
@@ -166,7 +167,7 @@ function setBoxMode(on, purpose) {
 		const k = on && boxFor === 'clean';
 		c.classList.toggle('on', k);
 		c.setAttribute('aria-pressed', k ? 'true' : 'false');
-		c.title = k ? 'Drag a box around what to clean up (Esc to stop)' : 'Clean up an area: remove loose items, bodies, zombies or animals';
+		c.title = k ? 'Drag a box around the area to search (Esc to stop)' : 'Search an area for loose items, bodies, zombies and animals to clean up';
 	}
 	map.getContainer().classList.toggle('boxing', on);
 	setTouchDrag();
@@ -190,9 +191,19 @@ function initBoxZoom() {
 		const p = at(e);
 		if (!rect && p.distanceTo(start.from) < 6) return; // not a drag yet: maybe a click on a marker
 		if (!rect) { rect = L.DomUtil.create('div', 'zoomrect', el); el.setPointerCapture(e.pointerId); }
-		start.to = p;
-		const min = L.point(Math.min(p.x, start.from.x), Math.min(p.y, start.from.y));
-		Object.assign(rect.style, { left: min.x + 'px', top: min.y + 'px', width: Math.abs(p.x - start.from.x) + 'px', height: Math.abs(p.y - start.from.y) + 'px' });
+		let to = p;
+		start.toLL = null;
+		if (boxFor === 'clean') {
+			// A cleanup box is CLEAN_MAX meters across at most, and says its size.
+			const a = map.containerPointToLatLng(start.from), b = map.containerPointToLatLng(p);
+			const lng = Math.max(a.lng - CLEAN_MAX, Math.min(a.lng + CLEAN_MAX, b.lng)), lat = Math.max(a.lat - CLEAN_MAX, Math.min(a.lat + CLEAN_MAX, b.lat));
+			to = map.latLngToContainerPoint([lat, lng]);
+			start.fromLL = a; start.toLL = L.latLng(lat, lng); // exact: pixels would round the size
+			rect.innerHTML = '<span class="zsize">' + Math.round(Math.abs(lng - a.lng)) + ' × ' + Math.round(Math.abs(lat - a.lat)) + ' m</span>';
+		}
+		start.to = to;
+		const min = L.point(Math.min(to.x, start.from.x), Math.min(to.y, start.from.y));
+		Object.assign(rect.style, { left: min.x + 'px', top: min.y + 'px', width: Math.abs(to.x - start.from.x) + 'px', height: Math.abs(to.y - start.from.y) + 'px' });
 	});
 	const end = e => {
 		if (!start || e.pointerId !== start.id) return;
@@ -201,7 +212,7 @@ function initBoxZoom() {
 		if (!drew) return;
 		boxEndedAt = Date.now(); // the click that follows the drag isn't a click on the map
 		if (e.type !== 'pointerup') return;
-		if (boxFor === 'clean') openCleanup(s.to, map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to));
+		if (boxFor === 'clean') openCleanup(s.to, s.fromLL, s.toLL);
 		else map.fitBounds(L.latLngBounds(map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to)));
 	};
 	el.addEventListener('pointerup', end);

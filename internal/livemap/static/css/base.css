@@ -131,7 +131,4 @@ html[data-theme="default"] button.danger, html[data-theme="default"] button.dang
 .vpop .stats2 .v { text-align: right; min-width: 4.5ch; font-variant-numeric: tabular-nums; }
 .vpop .stats2 .sep { color: var(--lm-faint); }
 /* At most 5 rows; scrolls without a scrollbar (it flashed on every refresh). */
-.vpop .gear { margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--lm-line); max-height: calc(14 * 1.45em + 6px); overflow-y: auto; padding-right: 4px; scrollbar-width: none; }
-.vpop .gear .row span:last-child { text-align: right; overflow-wrap: anywhere; }
-.vpop .gear::-webkit-scrollbar { display: none; }
 .vpop .muted { color: var(--lm-muted); font-size: 12px; }

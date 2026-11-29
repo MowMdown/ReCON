@@ -47,6 +47,8 @@
 .savebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--lm-accent); margin-top: 2px; }
 .savebar .sp { flex: 1; }
 .savebar button { margin: 0; }
+.savebar.none { color: var(--lm-muted); }
+.savebar button:disabled { opacity: .45; cursor: default; }
 @keyframes hudblink { to { visibility: hidden; } }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .chip { font-size: 12px; padding: 2px 9px; border-radius: 10px; border: 1px solid var(--lm-line); color: var(--lm-muted); }
@@ -140,7 +142,7 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .pbox table.dt td { overflow-wrap: anywhere; }
 .pbox .dfoot { margin-top: auto; padding-top: 10px; }
 .pbox .dlg-err:empty, .pbox .lastact:empty { min-height: 0; margin-top: 0; }
-.pbox .statgrid { grid-template-columns: minmax(0, 1fr) 390px; }
+.pbox .statgrid { grid-template-columns: minmax(0, 1fr) auto; }
 .pbox #mini { width: 390px; height: 390px; }
 /* Spawn item: the list takes the height left in the dialog. */
 .pbox .ppane[data-ppane="spawn"]:not([hidden]) { display: flex; flex-direction: column; }

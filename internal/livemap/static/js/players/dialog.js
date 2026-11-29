@@ -221,10 +221,9 @@ function renderPlayer() {
 		h += dragBar('heatBuffer', 'Comfort', p.heatBuffer, p.heatBufferMax || 30, 'var(--hud-white)', false, stage + ' · ' + Math.round(100 * hbFrac) + '%',
 			p.heatBufferCap > 0 ? '<div class="cap" style="left:' + (100 * p.heatBufferCap) + '%" title="The most their clothes allow"></div>' : '');
 		const n = Object.keys(staged).length;
-		const foot = n
-			? '<div class="savebar"><span>' + n + (n === 1 ? ' change' : ' changes') + ' not saved</span><span class="sp"></span>' +
-				'<button type="button" class="go" onclick="saveStats()">Save</button><button type="button" onclick="resetStats()">Reset</button></div>'
-			: '';
+		// Always there; the buttons are grayed out until a bar is moved.
+		const foot = '<div class="savebar' + (n ? '' : ' none') + '"><span>' + (n ? n + (n === 1 ? ' change' : ' changes') + ' not saved' : '') + '</span><span class="sp"></span>' +
+			'<button type="button" class="go" onclick="saveStats()"' + (n ? '' : ' disabled') + '>Save</button><button type="button" onclick="resetStats()"' + (n ? '' : ' disabled') + '>Reset</button></div>';
 		if (!drag) document.getElementById('pBars').innerHTML = h; // a redraw would drop the drag
 		// Apart from the bars (redrawn every second), so a click on Save isn't lost.
 		const save = document.getElementById('pSave');
@@ -239,15 +238,15 @@ function renderPlayer() {
 		chips.push(p.brokenLegs === 1 ? ['red', 'Broken legs', 'legs'] : p.brokenLegs === 2 ? ['amber', 'Legs splinted', 'legs'] : ['', 'Legs fine']);
 		chips.push(p.unconscious ? ['red', 'Knocked out', 'unconscious'] : ['', 'Conscious']);
 		chips.push(p.restrained ? ['amber', 'Restrained', 'restrained'] : ['', 'Not restrained']);
+		// ReCON's toggles, while on: clicking turns them off.
+		if (p.god) chips.push(['blue', 'God mode', 'off:god']);
+		if (p.aiIgnore) chips.push(['blue', 'AI ignore', 'off:aiIgnore']);
+		if (p.frozen) chips.push(['blue', 'Frozen', 'off:freeze']);
 		const chipHTML = chips.map(([c, t, cure, bit]) => cure
-			? '<button type="button" class="chip cure ' + c + '" data-cure="' + cure + '" data-bit="' + (bit || 0) + '" title="Click to cure">' + esc(t) + '</button>'
+			? '<button type="button" class="chip cure ' + c + '" data-cure="' + cure + '" data-bit="' + (bit || 0) + '" title="' + (cure.startsWith('off:') ? 'Click to turn off' : 'Click to cure') + '">' + esc(t) + '</button>'
 			: '<span class="chip ' + c + '">' + esc(t) + '</span>').join('');
 		const chipBox = document.getElementById('pChips');
 		if (chipBox.innerHTML !== chipHTML) chipBox.innerHTML = chipHTML; // unchanged: keep it, so a click isn't lost
-		for (const [id, on] of [['tgGod', p.god], ['tgAI', p.aiIgnore], ['tgFreeze', p.frozen]]) {
-			const b = document.getElementById(id);
-			b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
-		}
 		document.getElementById('tHands').textContent = p.hands ? handsOf(p) : 'Nothing';
 		document.getElementById('tVehicle').textContent = p.vehicle ? vehicleOf(p) : 'On foot';
 		document.getElementById('tKD').innerHTML = p.kills + ' / ' + p.deaths + ' <span class="s">this session</span>';
@@ -442,7 +441,7 @@ function cmdText(c) {
 		case 'cure': return 'Cure ' + (c.text === 'illness' ? 'an illness' : ({ bleeding: 'bleeding', legs: 'broken legs', unconscious: 'knocked out', restrained: 'restraints' })[c.text] || esc(c.text));
 		case 'curse': return ({ bleed: 'Curse: bleed', legs: 'Curse: break legs', knockout: 'Curse: knock out' })[c.text] || 'Curse';
 		case 'broadcast': return 'Message everyone “' + esc(c.text) + '”' + (c.status === 'done' ? ' · ' + c.count + ' got it' : '');
-		case 'cleanup': return (c.value ? 'Cleaned up ' : 'Counted ') + esc(c.text.replace(/,/g, ', ')) + (c.status === 'done' ? ': ' + c.count : '');
+		case 'cleanup': return c.value ? 'Clean up' + (c.status === 'done' ? ': removed ' + c.count : '') : 'Search an area' + (c.status === 'done' ? ': ' + c.count + ' found' : '');
 		case 'deleteVehicle': return 'Delete a vehicle';
 		case 'restore': return 'Restore saved items';
 		case 'removeEntity': return 'Remove ' + esc(c.stat ? item(c.stat) : 'an object');
