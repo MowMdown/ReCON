@@ -4,7 +4,8 @@ let actData = null, actFor = null, actKind = '', deathKind = '';
 const ACT_KINDS = [['', 'All'], ['kill', 'Kills'], ['death', 'Deaths'], ['flag', 'Flags'], ['raid', 'Raids'], ['session', 'Sessions'], ['admin', 'Admin']];
 const ACT_GROUP = { kill: 'kill', death: 'death', join: 'session', leave: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
 // The second row: what a death was, picked only while Deaths is.
-const DEATH_KINDS = [['', 'All'], ['player', 'By players'], ['infected', 'Infected'], ['animal', 'Animals'], ['env', 'Environment'], ['ailment', 'Ailments'], ['other', 'Other']];
+const DEATH_KINDS = [['', 'All'], ['player', 'By players'], ['infected', 'Infected'], ['animal', 'Animals'], ['env', 'Environment'], ['ailment', 'Ailments']];
+// Other deaths (no known cause) show under All only.
 
 function deathKindOf(e) { const c = CAUSES[(e.detail && e.detail.cause) || '']; return c ? c[0] : 'other'; }
 
@@ -28,7 +29,7 @@ async function loadActivity() {
 		const d = await api('GET', '/api/mod/players/' + g + '/activity?hours=' + hours);
 		if (g !== selGuid) return;
 		actData = d.activity; actFor = g;
-		document.getElementById('actWhen').textContent = actData.events.length + ' events · ' + actData.points.length + ' points';
+		document.getElementById('actWhen').textContent = '';
 		renderActivity();
 	} catch (e) { document.getElementById('actWhen').textContent = e.message; }
 }
@@ -57,7 +58,7 @@ function renderActivity() {
 		const save = e.kind === 'death' && saveFor(e);
 		const rs = save ? '<button type="button" class="rs" data-save="' + save.id + '" title="Give back chosen items from what they had (' + save.items + ' items' +
 			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
-		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + '"><td class="muted">' + new Date(e.at).toLocaleString() + '</td>' +
+		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
 			'<td><span style="color:' + col + '">' + sym + '</span> ' + esc(e.text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
 	}).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');
 }
@@ -85,7 +86,7 @@ document.getElementById('actList').addEventListener('click', e => {
 
 // ---- The trail (a ghost of where they went) ----
 
-let trailLayer = null;
+let trailLayer = null, trailLive = null; // trailLive: {g, color, last: [at, x, z], line} while it keeps drawing
 
 // showTrail draws the loaded activity on the big map (closing the dialog):
 // the path in their color, faded, broken at gaps and teleports, and a mark
@@ -104,6 +105,7 @@ function showTrail(focus) {
 		seg.push([z, x]); all.push([z, x]); last = [at, x, z];
 	}
 	flush();
+	trailLive = { g, color, last, line: null };
 	for (const e of actData.events) {
 		if (e.kind === 'teleport' && e.detail) L.polyline([[e.detail.fromZ, e.detail.fromX], [e.z, e.x]], { color: '#ff5c5c', weight: 2, dashArray: '4 6', interactive: false }).addTo(trailLayer);
 		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
@@ -118,7 +120,21 @@ function showTrail(focus) {
 	else if (all.length) map.fitBounds(L.latLngBounds(all), { padding: [40, 40], maxZoom: map.getMaxZoom() - 2 });
 }
 
+// extendTrail adds where they are now to the trail shown (each poll), the
+// line broken at the same gaps and teleports as the loaded one.
+function extendTrail() {
+	const t = trailLive, p = t && trailLayer && byGuid[t.g];
+	if (!p) return;
+	const now = Date.now(), l = t.last, far = l ? Math.hypot(p.x - l[1], p.z - l[2]) : 0;
+	if (l && far < 1) { t.last = [now, l[1], l[2]]; return; } // standing still
+	if (!l || now - l[0] > 120000 || far > 100) t.line = null;
+	if (!t.line) t.line = L.polyline(l && !(now - l[0] > 120000 || far > 100) ? [[l[2], l[1]]] : [], { color: t.color, weight: 3, opacity: 0.55, interactive: false }).addTo(trailLayer);
+	t.line.addLatLng([p.z, p.x]);
+	t.last = [now, p.x, p.z];
+}
+
 function clearTrail() {
+	trailLive = null;
 	if (trailLayer) { trailLayer.remove(); trailLayer = null; }
 	document.getElementById('trailBtn').hidden = true;
 }

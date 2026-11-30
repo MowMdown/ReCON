@@ -193,7 +193,8 @@ function renderPlayer() {
 	const badge = document.getElementById('pBadge');
 	badge.textContent = p ? (p.alive ? 'Online' : 'Dead') : 'Offline';
 	badge.className = 'badge ' + (p && p.alive ? 'online' : 'gone');
-	document.getElementById('pGuid').textContent = selGuid;
+	const pg = document.getElementById('pGuid');
+	pg.textContent = pg.title = selGuid; // cut short on a narrow screen: the whole one on hover
 	document.getElementById('pWhen').textContent = p && mod && mod.connected ? 'Online · Updated ' + shortSpan((Date.now() - new Date(mod.lastSync)) / 1000)
 		: 'Offline' + (o && o.lastSeen ? ' · Last seen: ' + shortSpan((Date.now() - o.lastSeen * 1000) / 1000) + ' ago' : '') + (o ? ' · ' + activeText(o.played) + ' active' : '');
 	// Offline: what ReCON keeps, without the actions that need them online.

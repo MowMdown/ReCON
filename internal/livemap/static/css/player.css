@@ -11,6 +11,11 @@
 .dlg-head .sub { color: var(--lm-muted); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
 .dlg-head .nav { margin-left: auto; display: flex; gap: 6px; }
 .dlg-head .nav button { margin: 0; }
+/* The player's header stays one line: the GUID (then the name) is cut short so Prev and Next fit. */
+.pbox .dlg-head { flex-wrap: nowrap; }
+.pbox .dlg-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.pbox .dlg-head .badge, .pbox .dlg-head .nav { flex: none; }
+.pbox #pGuid { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge { font-size: 12px; border-radius: 3px; padding: 1px 6px; color: var(--lm-text); background: var(--lm-line); }
 .badge.online { color: var(--lm-ground); background: #81c995; }
 .badge.gone { color: var(--lm-ground); background: #f28b82; }
@@ -169,5 +174,8 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .acttiles .tile.bad .v { color: #f28b82; }
 #actList tr { cursor: pointer; }
 #actList tr.flagged td { color: #f28b82; }
+/* The date, then the time: on a narrow screen the time goes under the date. */
+#actList td.when { white-space: nowrap; }
+@media (max-width: 700px) { #actList td.when span { display: block; } }
 .actmark { display: flex; align-items: center; justify-content: center; font-size: 15px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 #actList svg, .actmark svg { vertical-align: -1px; overflow: visible; }
