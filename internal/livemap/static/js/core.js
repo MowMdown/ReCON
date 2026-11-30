@@ -125,9 +125,10 @@ async function poll() {
 		mod = d.mod; players = d.players || []; commands = d.commands || [];
 		byGuid = {};
 		players.forEach(p => byGuid[p.guid] = p);
-		// Someone joined or left: reload the offline list, so its count is right.
+		// The first poll, or someone joined or left: (re)load the offline list,
+		// so its count is right before that list is opened.
 		const on = players.map(p => p.guid).sort().join();
-		if (onlineKey !== null && on !== onlineKey) loadOffline();
+		if (on !== onlineKey) loadOffline();
 		onlineKey = on;
 		render();
 	} catch (e) {

@@ -181,7 +181,6 @@ func TestBroadcastAndCleanupChecks(t *testing.T) {
 	for _, c := range []Command{
 		{Action: "broadcast", Text: " "},
 		{Action: "cleanup", X: 100, Z: 100, X2: 100, Z2: 300},
-		{Action: "cleanup", X: 100, Z: 100, X2: 1300, Z2: 300},
 		{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Value: 1}, // a removal names what to remove
 	} {
 		if _, err := QueueWorld(c, now); err == nil {

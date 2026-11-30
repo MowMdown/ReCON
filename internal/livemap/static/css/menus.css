@@ -49,7 +49,7 @@
 #rModal label.rn .sl { color: var(--lm-muted); font-size: 12px; min-width: 64px; }
 #rModal label.rn .ex { color: var(--lm-muted); font-size: 12px; }
 #rModal label.rn .done { color: var(--lm-faint); font-size: 11px; border: 1px solid var(--lm-line); border-radius: 4px; padding: 0 5px; }
-#pKills button.rs { margin: 0; padding: 2px 8px; font-size: 12px; }
+#actList button.rs { margin: 0; padding: 2px 8px; font-size: 12px; }
 #rModal .rfoot { justify-content: flex-end; gap: 8px; }
 #rModal .rfoot button { margin: 0; }
 .omark svg { position: absolute; left: -5px; top: -5px; overflow: visible; cursor: pointer; }

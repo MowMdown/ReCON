@@ -33,7 +33,6 @@ function render() {
 		tb.hidden = false;
 		tb.textContent = 'In-game ' + pad(mod.date[3]) + ':' + pad(mod.date[4]) + ' · ' + dayMonth(mod.date) + (wx.timeFrozen ? ' (frozen)' : '');
 	}
-	setStatusCount(connected ? players.length + ' player(s) on the map' : '');
 	renderList();
 	drawMarkers();
 	if (vehOn && players.some(p => p.seat >= 0)) drawVehicles(); // drivers' colors

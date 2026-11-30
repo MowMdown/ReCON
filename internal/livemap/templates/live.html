@@ -76,7 +76,6 @@
 			<button type="button" role="tab" data-ptab="stats">Stats</button>
 			<button type="button" role="tab" data-ptab="inventory">Inventory</button>
 			<button type="button" role="tab" data-ptab="spawn">Spawn Item</button>
-			<button type="button" role="tab" data-ptab="kills">Kills &amp; Deaths</button>
 			<button type="button" role="tab" data-ptab="activity">Activity</button>
 		</div>
 		<div class="ppane" data-ppane="stats">
@@ -133,16 +132,13 @@
 				<button type="button" class="go" onclick="doSpawn()">Spawn</button></div>
 		</div>
 		</div>
-		<div class="ppane" data-ppane="kills" hidden>
-		<h4 class="killhead">Kills and deaths <span class="muted" id="pKillSum"></span><button type="button" class="bad" onclick="killPlayer(this)" title="Their character dies and they start again fresh">Kill</button></h4>
-		<div class="killkinds" id="pKillKinds" role="group" aria-label="Show only"></div>
-		<table class="dt kills"><tbody id="pKills"></tbody></table>
-		</div>
 		<div class="ppane" data-ppane="activity" hidden>
 		<div class="inl actbar"><select id="actHours" aria-label="How far back" onchange="loadActivity()"><option value="1">Last hour</option><option value="6">6 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option></select>
-			<button type="button" class="go" onclick="showTrail()" title="Draw where they went and what happened on the big map">Show trail on map</button><span class="muted" id="actWhen"></span></div>
+			<button type="button" class="go" onclick="showTrail()" title="Draw where they went and what happened on the big map">Show trail on map</button><span class="muted" id="actWhen"></span>
+			<button type="button" class="bad killbtn" onclick="killPlayer(this)" title="Their character dies and they start again fresh">Kill</button></div>
 		<div class="tiles acttiles" id="actStats"></div>
 		<div class="killkinds" id="actKinds" role="group" aria-label="Show only"></div>
+		<div class="killkinds" id="actDeathKinds" role="group" aria-label="Deaths: show only"></div>
 		<table class="dt kills"><tbody id="actList"></tbody></table>
 		</div>
 		<div class="dlg-err" id="pErr"></div>

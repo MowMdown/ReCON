@@ -137,13 +137,32 @@ function stackReturn() { stackBack = false; if (renderStack(true)) stackPopup.op
 
 let ctxAt = null, ctxHandle = null;
 
-function closeCtx() { document.getElementById('ctx').hidden = true; ctxAt = null; ctxHandle = null; }
+function closeCtx() {
+	document.getElementById('ctx').hidden = true; ctxAt = null; ctxHandle = null;
+	const wrap = document.getElementById('ctxWrap');
+	if (wrap) wrap.hidden = true;
+}
 
+// On a small map the menu opens as a card in the middle of the screen, like
+// the popups (see POPUP_SMALL_W). A tap beside it closes it.
 function openCtx(pt, at, html, handle) {
-	const el = document.getElementById('ctx');
+	const el = document.getElementById('ctx'), s = map.getSize();
 	ctxAt = at; ctxHandle = handle;
 	el.innerHTML = html + '<div class="msg" id="ctxMsg"></div>';
 	el.hidden = false;
+	if (s.x < POPUP_SMALL_W || s.y < POPUP_SMALL_H) {
+		let wrap = document.getElementById('ctxWrap');
+		if (!wrap) {
+			wrap = document.createElement('div');
+			wrap.id = 'ctxWrap';
+			document.body.appendChild(wrap);
+		}
+		wrap.appendChild(el);
+		wrap.hidden = false;
+		el.style.left = el.style.top = '';
+		return;
+	}
+	if (el.parentNode.id === 'ctxWrap') { el.parentNode.hidden = true; document.querySelector('.mapwrap').appendChild(el); }
 	const wrap = document.querySelector('.mapwrap').getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
 	el.style.left = Math.max(4, Math.min(pt.x, wrap.width - w - 4)) + 'px';
 	el.style.top = Math.max(4, Math.min(pt.y, wrap.height - h - 4)) + 'px';
@@ -231,7 +250,7 @@ function showPlayerCtx(guid, e) {
 	const following = track && track.kind === 'player' && track.id === guid;
 	openCtx(e.containerPoint, { guid },
 		'<div class="hd">' + esc(p.name) + ' · ' + grid(p.x, p.z) + (p.alive ? '' : ' · dead') + '</div>' +
-		ctxItem('tab:stats', 'Stats') + ctxItem('tab:inventory', 'Inventory') + ctxItem('tab:spawn', 'Spawn Item') + ctxItem('tab:kills', 'Kills & Deaths') +
+		ctxItem('tab:stats', 'Stats') + ctxItem('tab:inventory', 'Inventory') + ctxItem('tab:spawn', 'Spawn Item') + ctxItem('tab:activity', 'Activity') +
 		'<div class="lbl">Map</div>' + ctxItem('follow', following ? 'Stop following' : 'Follow Player') + ctxItem('send', 'Teleport to…') +
 		'<div class="lbl">Actions</div>' + ctxItem('heal', 'Heal') + ctxItem('dry', 'Dry') + ctxItem('message', 'Message…'),
 		a => {

@@ -12,23 +12,28 @@ function toggleVehicles() {
 	loadVehicles();
 }
 
+// One request at a time each: a tick while one is still out is skipped.
+let vehBusy = false, crewBusy = false;
+
 async function loadVehicles() {
-	if (!vehOn) return;
+	if (!vehOn || vehBusy) return;
+	vehBusy = true;
 	try {
 		const d = await api('GET', '/api/mod/vehicles');
 		vehicles = d.vehicles || [];
-	} catch (e) { return; }
+	} catch (e) { return; } finally { vehBusy = false; }
 	drawVehicles();
 }
 
 // loadCrewVehicles updates the occupied vehicles between full lists.
 async function loadCrewVehicles() {
-	if (!vehOn) return;
+	if (!vehOn || crewBusy) return;
+	crewBusy = true;
 	try {
 		const d = await api('GET', '/api/mod/vehicles?occupied=1');
 		const at = new Map(vehicles.map((v, i) => [v.id, i]));
 		for (const v of d.vehicles || []) { if (at.has(v.id)) vehicles[at.get(v.id)] = v; else vehicles.push(v); }
-	} catch (e) { return; }
+	} catch (e) { return; } finally { crewBusy = false; }
 	drawVehicles();
 }
 

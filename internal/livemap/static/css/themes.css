@@ -1,5 +1,5 @@
 /* Offline: hide the actions that need them on the server. */
-.pbox.offline .setcond, .pbox.offline .killhead button, .pbox.offline button.rs { display: none; }
+.pbox.offline .setcond, .pbox.offline .actbar .killbtn, .pbox.offline button.rs { display: none; }
 .ptoggle { display: flex; gap: 6px; }
 .ptoggle button { flex: 1; margin: 0; padding: 5px 8px; font-size: 12.5px; background: transparent; border: 1px solid var(--lm-line); color: var(--lm-muted); border-radius: 6px; }
 .ptoggle button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }

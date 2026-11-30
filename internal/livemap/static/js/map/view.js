@@ -132,7 +132,7 @@ function setTouchDrag() {
 let boxMode = false, boxEndedAt = 0;
 // boxFor is what the box is for: 'zoom', or 'clean' (pick an area to clean up).
 let boxFor = 'zoom';
-const CLEAN_MAX = 1000; // meters: the mod's ReCON_Cleanup.MAX_SIDE
+const CLEAN_MAX = 1000; // meters: the largest side of a cleanup box (only this page limits it)
 
 const BoxControl = L.Control.extend({
 	options: { position: 'bottomright' },

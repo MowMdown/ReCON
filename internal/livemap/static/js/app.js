@@ -235,25 +235,11 @@ drawDeaths(); loadDeaths();
 
 poll();
 
-// Players, predators and occupied vehicles refresh faster the further in the
-// map is zoomed (by the scale bar), and every second while a player's dialog
-// is open; the full vehicle list every 10 s.
-const REFRESH_BANDS = [[1000, 10000], [500, 5000], [200, 2000], [0, 1000]];
-
-const lastRun = { poll: Date.now(), crew: Date.now(), veh: Date.now(), pred: Date.now() };
-
-function bandFor(bar) {
-	for (const [m, ms] of REFRESH_BANDS) if (bar >= m * 0.99) return ms;
-	return 1000;
-}
-
-function refreshEvery() {
-	if (selGuid && isOpen('pModal')) return 1000;
-	return bandFor(barMeters(map.getZoom()));
-}
-
+// Players, predators, occupied vehicles, placed objects, events and deaths
+// (and so the layer counts) refresh every second, like the mod's sync to
+// ReCON; the full vehicle list every 10 s.
+let lastVeh = Date.now();
 setInterval(() => {
-	const every = refreshEvery(), now = Date.now();
-	for (const [k, run, ms] of [['poll', poll, every], ['crew', loadCrewVehicles, every], ['pred', loadPredators, every], ['veh', loadVehicles, 10000]])
-		if (now - lastRun[k] >= ms - 50) { lastRun[k] = now; run(); }
+	poll(); loadCrewVehicles(); loadPredators(); loadPlaced(); loadEvents(); loadDeaths();
+	if (Date.now() - lastVeh >= 9950) { lastVeh = Date.now(); loadVehicles(); }
 }, 1000);

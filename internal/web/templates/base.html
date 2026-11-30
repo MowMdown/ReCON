@@ -32,21 +32,23 @@ th.drag-over-right { box-shadow: inset -3px 0 0 #8ab4f8; }
 .tablewrap.pin { padding-bottom: 12px; overscroll-behavior-x: none; }
 .tablewrap.pin tr > .act:last-child { position: sticky; right: 0; background: #111; text-align: right; }
 td.act button:last-child { margin-right: 0; }
-.statusbar { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; font-size: 13px; color: #aaa; }
+/* Every page's status line, fixed along the bottom: RCON, WebGUI and
+   ReCON Mod on the left, the versions (filled from /api/status) on the right. */
+.statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 16px; padding: 4px 10px; font-size: 12px; color: #aaa; background: var(--color-bg, #111); border-top: 1px solid #222; }
+.statusbar .sts { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.statusbar .sep { color: #555; }
+body { padding-bottom: 32px; }
 /* Every page's title row: the title, plus any buttons on the right. Same
    spacing on every page: no title margins, 16px below the row. */
 .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .top h1 { margin: 0; }
 .top button { margin-right: 0; }
 .statusbar b { font-weight: 600; }
-/* ReCON's and recon-mod's versions, small and gray in the bottom right
-   corner of every page (filled from /api/status). */
-.verline { position: fixed; right: 10px; bottom: 6px; z-index: 900; font-size: 11px; color: #777; opacity: .75; pointer-events: none; white-space: nowrap; }
+.verline { margin-left: auto; color: #777; white-space: nowrap; }
 html[data-theme]:not([data-theme="default"]) .verline { color: var(--color-neutral-500); }
 .st.connected { color: #81c995; }
 .st.retrying { color: #fdd663; }
 .st.unavailable { color: #f28b82; }
-.statusbar .retry { color: #777; font-size: 12px; margin-left: 6px; font-variant-numeric: tabular-nums; }
 /* Pick dialogs (Import and Export on the Flows and Server Bans pages): a list with a checkbox each */
 .box.importbox { width: min(560px, 95vw); max-height: 88vh; display: flex; flex-direction: column; box-sizing: border-box; }
 .importbox h2 { margin: 0 0 6px; }
@@ -64,8 +66,8 @@ html[data-theme]:not([data-theme="default"]) .verline { color: var(--color-neutr
    button was, never a browser pop-up. Messages: a line in the page or form. */
 button.danger { color: #f28b82; border-color: #5c3533; }
 button.danger.go { background: #5c3533; color: #fff; border-color: #f28b82; }
-/* Default theme: no red; danger buttons look like the rest. */
-html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go { color: ButtonText !important; background: ButtonFace !important; border-color: ButtonBorder !important; }
+/* Default theme: no red; danger buttons look like the rest (revert, not system colors: any color set flattens the browser's own button shape). */
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go { color: revert !important; background: revert !important; border-color: revert !important; }
 .askpair { display: inline-flex; gap: 6px; }
 .pagemsg, .formerr { margin: 6px 0; font-size: 13px; white-space: pre-line; }
 .pagemsg:empty, .formerr:empty { display: none; }
@@ -100,10 +102,9 @@ html[data-theme="default"] button.danger, html[data-theme="default"] button.dang
 <script src="assets/recon-icons.js" defer></script>{{end}}
 
 {{define "statusbar"}}<div class="statusbar">
-	<span>RCON Status - <b id="rconStatus" class="st">Loading...</b><span id="rconRetry" class="retry"></span></span>
-	<span>WebGUI Status - <b id="webStatus" class="st">Loading...</b></span>
+	<span class="sts"><span>RCON: <b id="rconStatus" class="st">Loading...</b></span><span class="sep">|</span><span>WebGUI: <b id="webStatus" class="st">Loading...</b></span><span class="sep">|</span><span>ReCON Mod: <b id="modStatus" class="st">Loading...</b></span></span>
+	<span class="verline" id="verLine" aria-label="Versions"></span>
 </div>
-<div class="verline" id="verLine" aria-label="Versions"></div>
 <script>
 // inlineConfirm asks again in place: the button hides and Cancel and the
 // red action (label) take its spot; Cancel puts it back (and runs cancel,
@@ -133,75 +134,39 @@ function pageMsg(id, text, kind) {
 	el.className = el.className.replace(/\s*\b(bad|warn)\b/g, '') + (kind ? ' ' + kind : '');
 }
 
-// Status bar shown on every page. RCON is the game server as ReCON's
-// 5-second player check last saw it (GET /api/status): Connected, or
-// "Unavailable - Retrying..." with a gray countdown to ReCON's next try
-// (ReCON keeps retrying in the background), or, in yellow, "Connecting -
-// Waiting for the server..." while ReCON's login waits for the server to
-// answer it (no other login is sent meanwhile, so no countdown). WebGUI is whether this page can
-// reach ReCON: Retrying after a failed check, Unavailable after 3 in a row.
-// While ReCON can't be reached, RCON's state can't be known: it shows
-// Unavailable - Retrying... with no countdown.
-//
-// A page puts its count (players, bans, flows) after WebGUI's "Connected"
-// with setStatusCount(text), e.g. "Connected - 2 player(s) online". The
-// RCON line never shows a count. The count is only shown while WebGUI is
-// Connected; pass '' to clear it.
-var setStatusCount;
+// Status bar shown on every page: RCON (the game server, as ReCON's
+// 5-second check last saw it, GET /api/status), WebGUI (whether this page
+// can reach ReCON) and ReCON Mod (whether the mod is syncing). Each shows
+// Connected, Reconnecting or Disconnected. WebGUI is Reconnecting after a
+// failed check and Disconnected after 3 in a row; while ReCON can't be
+// reached, RCON and ReCON Mod show the same.
 (function () {
 	var fails = 0;
-	var text = { connected: 'Connected', retrying: 'Retrying ...', unavailable: 'Unavailable' };
-	var state = {}, count = {};
-	var retryAt = 0; // when ReCON next tries the game server (this browser's clock), 0 = unknown
-	var waiting = false; // ReCON's login is waiting for the server's answer
+	var text = { connected: 'Connected', retrying: 'Reconnecting', unavailable: 'Disconnected' };
 	function show(id, s) {
-		if (s) state[id] = s;
 		var el = document.getElementById(id);
-		if (!state[id]) return;
-		var label = text[state[id]] || state[id];
-		var cls = state[id];
-		if (id === 'rconStatus' && state[id] !== 'connected') {
-			// Not answering for one check or many: ReCON retries either way,
-			// or has sent its login and waits for the answer.
-			label = waiting ? 'Connecting - Waiting for the server...' : 'Unavailable - Retrying...';
-			cls = waiting ? 'retrying' : 'unavailable';
-		}
-		el.textContent = label + (state[id] === 'connected' && count[id] ? ' - ' + count[id] : '');
-		el.className = 'st ' + cls;
+		el.textContent = text[s] || s;
+		el.className = 'st ' + s;
 	}
-	// tickRetry shows the countdown to the next try next to the RCON status.
-	function tickRetry() {
-		var el = document.getElementById('rconRetry');
-		if (state.rconStatus === 'connected' || !retryAt) { el.textContent = ''; return; }
-		var s = Math.ceil((retryAt - Date.now()) / 1000);
-		el.textContent = s > 0 ? 'next try in ' + (s >= 60 ? Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's' : s + 's') : 'trying now...';
-	}
-	setStatusCount = function (t) {
-		count.webStatus = t;
-		show('webStatus');
-	};
 	async function check() {
 		try {
 			var d = await (await fetch('/api/status', { cache: 'no-store' })).json();
 			fails = 0;
-			retryAt = typeof d.retryInMs === 'number' ? Date.now() + d.retryInMs : 0;
-			waiting = !!d.waiting;
 			show('webStatus', 'connected');
-			show('rconStatus', d.rcon);
-			document.getElementById('verLine').textContent = 'ReCON ' + (d.version || '?') + ' · recon-mod ' + (d.mod || '—');
+			// Not answering, or waiting for the answer to ReCON's login: ReCON retries either way.
+			show('rconStatus', d.rcon === 'connected' ? 'connected' : d.waiting || d.rcon === 'retrying' ? 'retrying' : 'unavailable');
+			show('modStatus', d.modConnected ? 'connected' : 'unavailable');
+			document.getElementById('verLine').textContent = 'ReCON: ' + (d.version || '?') + ' | ReCON Mod: ' + (d.mod ? d.mod.replace(/^v?/, 'v') : '—');
 		} catch (e) {
 			fails++;
-			retryAt = 0;
-			waiting = false;
 			var state = fails >= 3 ? 'unavailable' : 'retrying';
 			show('webStatus', state);
 			show('rconStatus', state);
+			show('modStatus', state);
 		}
-		tickRetry();
 	}
 	check();
 	setInterval(check, 5000);
-	setInterval(tickRetry, 1000);
 })();
 </script>{{end}}
 
@@ -486,4 +451,199 @@ var openSettings, closeSettings, saveSettings;
 		if (e.key === 'Escape' && $('settingsModal').style.display === 'flex') closeSettings();
 	});
 })();
+</script>{{end}}
+
+{{define "console"}}{{/* The RCON Console dialog shared by the Players and Server Info
+pages (GET/POST /api/console): openConsole() opens it. Its log-line helpers
+and dialog styles are also used by the Players page's Message dialog. */}}<style>
+/* Console and Message dialogs: wider boxes on the shared .modal overlay. */
+.dlg { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.dlg.console { width: min(920px, 94vw); }
+.dlg-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dlg-head h2 { margin: 0; font-size: 20px; }
+.dlg-head .sub { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #aaa; }
+.dlg-head .close { margin: 0 0 0 auto; }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #81c995; }
+.live.off { color: #f28b82; }
+.log { background: #111; border: 1px solid #333; border-radius: 4px; overflow-y: auto; padding: 10px 12px; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.65; }
+#consoleLog { height: min(380px, 55vh); }
+/* Full screen on phones: the log fills the space, the input sits at the bottom. */
+@media (max-width: 600px), (max-height: 500px) { #consoleLog { flex: 1; height: auto; min-height: 0; } }
+.log .ln { display: flex; gap: 12px; white-space: pre-wrap; word-break: break-word; }
+.log .t { color: #888; flex: none; min-width: 64px; }
+.log .empty { color: #888; }
+/* One color per kind of line. */
+.k-connect { color: #81c995; }
+.k-disconnect { color: #9aa0a6; }
+.k-guid { color: #777; }
+.k-kick, .k-error { color: #f28b82; }
+.k-chat, .k-in { color: #eee; }
+.k-admin { color: #fdd663; }
+.k-sent, .k-out { color: #8ab4f8; }
+.k-reply { color: #c8c8c8; }
+.k-other { color: #aaa; }
+.cmdrow { display: flex; gap: 8px; align-items: stretch; }
+.cmdrow input { flex: 1; min-width: 0; margin: 0; }
+.cmdrow button { margin: 0; padding: 6px 16px; }
+.cmdrow .prompt { display: flex; align-items: center; padding: 0 2px 0 4px; font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: #8ab4f8; }
+#consoleInput { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.dlg-err { color: #f28b82; font-size: 13px; }
+.dlg-err:empty { display: none; }
+</style>
+<!-- RCON console: every server message plus every command ReCON sends -->
+<div id="consoleModal" class="modal">
+	<div class="box dlg console" role="dialog" aria-labelledby="consoleTitle">
+		<div class="dlg-head">
+			<h2 id="consoleTitle">RCON Console</h2>
+			<span id="consoleLive" class="live"><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="currentColor"></circle></svg><span>Live</span></span>
+			<button type="button" class="close" onclick="closeConsole()">Close</button>
+		</div>
+		<div id="consoleLog" class="log" aria-live="polite"></div>
+		<form id="consoleForm" class="cmdrow" autocomplete="off">
+			<label for="consoleInput" class="prompt">&gt;</label>
+			<input id="consoleInput" type="text" spellcheck="false" placeholder="RCON command, e.g. players or say -1 Hello">
+			<button type="submit">Send</button>
+		</form>
+		<div id="consoleErr" class="dlg-err"></div>
+	</div>
+</div>
+<script>
+// ---------------------------------------------------------------------------
+// Log lines shared by the Console and Message dialogs
+// ---------------------------------------------------------------------------
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+// logTime shows HH:MM:SS for today, MM-DD HH:MM for older lines.
+function logTime(iso) {
+	let d = new Date(iso);
+	if (isNaN(d)) return '';
+	if (d.toDateString() !== new Date().toDateString()) {
+		return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+	}
+	return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+}
+
+// logLine builds one row: time (formatted by fmt, logTime by default), then
+// the text in its kind's color. Text is set with textContent, so nothing
+// from the server is ever parsed as HTML.
+function logLine(time, kind, text, fmt) {
+	let row = document.createElement('div');
+	row.className = 'ln';
+	let t = document.createElement('span');
+	t.className = 't';
+	t.textContent = (fmt || logTime)(time);
+	let x = document.createElement('span');
+	x.className = 'k-' + (kind || 'other');
+	x.textContent = text;
+	row.append(t, x);
+	return row;
+}
+
+function emptyLine(text) {
+	let e = document.createElement('div');
+	e.className = 'empty';
+	e.textContent = text;
+	return e;
+}
+
+function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 40; }
+
+// ---------------------------------------------------------------------------
+// RCON console
+// ---------------------------------------------------------------------------
+
+let consoleLast = 0;      // seq of the newest line shown (GET /api/console?after=)
+let consoleTimer = null;
+let consoleBusy = false;
+let cmdHistory = [];      // commands sent from this page, newest last (Up/Down to recall)
+let cmdIndex = 0;
+
+async function pollConsole() {
+	if (consoleBusy) return;
+	consoleBusy = true;
+	let live = document.getElementById('consoleLive');
+	try {
+		let d = await (await fetch('/api/console?after=' + consoleLast, { cache: 'no-store' })).json();
+		if (d.ok) {
+			let log = document.getElementById('consoleLog');
+			let stick = nearBottom(log);
+			if (d.last < consoleLast) log.textContent = ''; // ReCON restarted: start over
+			if (d.events.length) {
+				let empty = log.querySelector('.empty');
+				if (empty) empty.remove();
+				for (let ev of d.events) {
+					log.appendChild(logLine(ev.time, ev.kind, ev.text));
+				}
+				while (log.childElementCount > 1000) log.firstElementChild.remove();
+			} else if (!log.childElementCount) {
+				log.appendChild(emptyLine('Waiting for messages from the server...'));
+			}
+			consoleLast = d.last;
+			if (stick) log.scrollTop = log.scrollHeight;
+		}
+		// Green Live while the game server answers, red Offline while it doesn't.
+		live.classList.toggle('off', d.connected === false);
+		live.lastElementChild.textContent = d.connected === false ? 'Offline' : 'Live';
+	} catch (e) {
+		live.classList.add('off');
+		live.lastElementChild.textContent = 'Reconnecting...';
+	}
+	consoleBusy = false;
+}
+
+function openConsole() {
+	document.getElementById('consoleModal').style.display = 'flex';
+	let log = document.getElementById('consoleLog');
+	log.scrollTop = log.scrollHeight;
+	pollConsole();
+	clearInterval(consoleTimer);
+	consoleTimer = setInterval(pollConsole, 1000);
+	document.getElementById('consoleInput').focus();
+}
+
+function closeConsole() {
+	document.getElementById('consoleModal').style.display = 'none';
+	clearInterval(consoleTimer);
+	consoleTimer = null;
+}
+
+document.getElementById('consoleForm').onsubmit = async (e) => {
+	e.preventDefault();
+	let input = document.getElementById('consoleInput');
+	let err = document.getElementById('consoleErr');
+	let cmd = input.value.trim();
+	if (!cmd) return;
+	input.value = '';
+	err.textContent = '';
+	if (cmdHistory[cmdHistory.length - 1] !== cmd) cmdHistory.push(cmd);
+	cmdIndex = cmdHistory.length;
+	let log = document.getElementById('consoleLog');
+	log.scrollTop = log.scrollHeight; // follow the reply
+	try {
+		let r = await fetch('/api/console', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ command: cmd })
+		});
+		let d = await r.json();
+		if (!d.ok && r.status === 400) err.textContent = d.error || 'Command not sent';
+	} catch (e2) {
+		err.textContent = 'ReCON could not be reached; the command may not have been sent.';
+	}
+	pollConsole();
+};
+
+// Up/Down recall earlier commands, like a terminal.
+document.getElementById('consoleInput').addEventListener('keydown', (e) => {
+	if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+	if (!cmdHistory.length) return;
+	e.preventDefault();
+	cmdIndex = Math.max(0, Math.min(cmdHistory.length, cmdIndex + (e.key === 'ArrowUp' ? -1 : 1)));
+	e.target.value = cmdHistory[cmdIndex] || '';
+});
+
+document.addEventListener('keydown', (e) => {
+	if (e.key === 'Escape' && document.getElementById('consoleModal').style.display === 'flex') closeConsole();
+});
 </script>{{end}}

@@ -854,9 +854,6 @@ func add(c Command, guid string, now time.Time) CommandStatus {
 var WorldActions = map[string]bool{"weather": true, "weatherMode": true, "storm": true, "rainThresholds": true, "date": true, "freezeTime": true, "deleteVehicle": true, "deleteAnimal": true, "spawnAt": true, "removeEntity": true,
 	"broadcast": true, "cleanup": true}
 
-// maxCleanup is a cleanup box's largest side in meters (the mod's MAX_SIDE).
-const maxCleanup = 1000
-
 // checkMessage trims a message's text and checks its length.
 func checkMessage(c *Command) error {
 	c.Text = strings.TrimSpace(c.Text)
@@ -1018,9 +1015,6 @@ func checkWorld(c *Command) error {
 	case "cleanup":
 		if c.X <= 0 || c.Z <= 0 || c.X2 <= 0 || c.Z2 <= 0 || math.Abs(c.X2-c.X) < 1 || math.Abs(c.Z2-c.Z) < 1 {
 			return errors.New("draw a box on the map")
-		}
-		if math.Abs(c.X2-c.X) > maxCleanup || math.Abs(c.Z2-c.Z) > maxCleanup {
-			return errors.New("the box can be " + strconv.Itoa(maxCleanup) + " m across at most")
 		}
 		switch {
 		case c.Value != 0 && c.Value != 1:

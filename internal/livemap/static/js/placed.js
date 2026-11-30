@@ -25,12 +25,18 @@ function togglePlacedKind(k) {
 	if (!was && placedWanted()) loadPlaced();
 }
 
+let placedBusy = false, placedKey = '';
+
+// loadPlaced runs every second (app.js): one request at a time, and the
+// map redraws only when the list changed.
 async function loadPlaced() {
-	if (!placedWanted()) return;
+	if (!placedWanted() || placedBusy) return;
+	placedBusy = true;
 	try {
-		const d = await api('GET', '/api/mod/placed');
-		placedList = d.placed || [];
-	} catch (e) { return; }
+		const list = (await api('GET', '/api/mod/placed')).placed || [], key = JSON.stringify(list);
+		if (key === placedKey) return;
+		placedKey = key; placedList = list;
+	} catch (e) { return; } finally { placedBusy = false; }
 	drawPlaced();
 }
 
@@ -137,7 +143,6 @@ async function removePlaced(id) {
 }
 
 // The mod sends the list every 30 s; reading every 10 s shows a new one sooner.
-setInterval(loadPlaced, 10000);
 
 // ---- Groups of placed objects ----
 

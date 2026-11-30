@@ -284,11 +284,18 @@ function toggleEventState(k) {
 	drawEvents(); if (!was && eventsWanted()) loadEvents();
 }
 
+let eventsBusy = false, eventsKey = '';
+
+// loadEvents runs every second (app.js): one request at a time, and the
+// map redraws only when the spots changed.
 async function loadEvents() {
-	if (!eventsWanted()) return;
+	if (!eventsWanted() || eventsBusy) return;
+	eventsBusy = true;
 	try {
-		eventSpots = (await api('GET', '/api/mod/eventspots')).spots || [];
-	} catch (e) { return; }
+		const spots = (await api('GET', '/api/mod/eventspots')).spots || [], key = JSON.stringify(spots);
+		if (key === eventsKey) return;
+		eventsKey = key; eventSpots = spots;
+	} catch (e) { return; } finally { eventsBusy = false; }
 	drawEvents();
 }
 
@@ -347,7 +354,6 @@ function spotCircle(s, pane) {
 	return L.circle([s.e.z, s.e.x], { radius: s.radius, color: s.c, weight: 1.5, dashArray: '5 4', fillColor: s.c, fillOpacity: s.e.on ? 0.15 : 0.06, pane, interactive: false });
 }
 
-setInterval(loadEvents, 10000);
 
 // ---- Bears, wolves and guard dogs ----
 
@@ -360,12 +366,15 @@ const PRED = { bear: ['Bear', '#d08b5b'], wolf: ['Wolf', '#f28b82'], dog: ['Dog'
 
 function togglePredators() { predOn = !predOn; setLayerPref('predators', predOn ? '1' : '0'); drawPredators(); loadPredators(); }
 
+let predBusy = false; // one request at a time: a tick while one is out is skipped
+
 async function loadPredators() {
-	if (!predOn) return;
+	if (!predOn || predBusy) return;
+	predBusy = true;
 	try {
 		const d = await api('GET', '/api/mod/predators');
 		predators = d.predators || [];
-	} catch (e) { return; }
+	} catch (e) { return; } finally { predBusy = false; }
 	drawPredators();
 }
 
@@ -446,9 +455,18 @@ function toggleDeaths() { deathsOn = !deathsOn; setLayerPref('deaths', deathsOn 
 
 document.getElementById('deathHours').addEventListener('change', e => { deathHours = +e.target.value; setLayerPref('deathHours', String(deathHours)); loadDeaths(); });
 
+let deathsBusy = false, deathsKey = '';
+
+// loadDeaths runs every second (app.js): one request at a time, and the
+// map redraws only when the list (or the hours picked) changed.
 async function loadDeaths() {
-	if (!deathsOn) return;
-	try { deathList = (await api('GET', '/api/mod/deaths?hours=' + deathHours)).deaths || []; } catch (e) { return; }
+	if (!deathsOn || deathsBusy) return;
+	deathsBusy = true;
+	try {
+		const list = (await api('GET', '/api/mod/deaths?hours=' + deathHours)).deaths || [], key = deathHours + JSON.stringify(list);
+		if (key === deathsKey) return;
+		deathsKey = key; deathList = list;
+	} catch (e) { return; } finally { deathsBusy = false; }
 	drawDeaths();
 }
 
@@ -481,4 +499,3 @@ function drawDeaths() {
 	}
 }
 
-setInterval(loadDeaths, 30000);

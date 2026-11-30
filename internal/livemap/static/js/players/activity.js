@@ -1,8 +1,20 @@
 // ---- A player's activity: stats, events, and their trail on the map ----
 
-let actData = null, actFor = null, actKind = '';
-const ACT_KINDS = [['', 'All'], ['combat', 'Combat'], ['flag', 'Flags'], ['session', 'Joins & leaves'], ['admin', 'Admin'], ['raid', 'Raids']];
-const ACT_GROUP = { hit: 'combat', hurt: 'combat', kill: 'combat', death: 'combat', join: 'session', leave: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
+let actData = null, actFor = null, actKind = '', deathKind = '';
+const ACT_KINDS = [['', 'All'], ['kill', 'Kills'], ['death', 'Deaths'], ['flag', 'Flags'], ['raid', 'Raids'], ['session', 'Sessions'], ['admin', 'Admin']];
+const ACT_GROUP = { kill: 'kill', death: 'death', join: 'session', leave: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
+// The second row: what a death was, picked only while Deaths is.
+const DEATH_KINDS = [['', 'All'], ['player', 'By players'], ['infected', 'Infected'], ['animal', 'Animals'], ['env', 'Environment'], ['ailment', 'Ailments'], ['other', 'Other']];
+
+function deathKindOf(e) { const c = CAUSES[(e.detail && e.detail.cause) || '']; return c ? c[0] : 'other'; }
+
+// saveFor is the inventory saved at death e (for Restore…): the save of
+// their death record within 10 s of it.
+function saveFor(e) {
+	if (!detail || actFor !== selGuid) return null;
+	const at = Date.parse(e.at), k = (detail.recentKills || []).find(r => r.victimGuid === selGuid && Math.abs(Date.parse(r.at) - at) <= 10000);
+	return k ? (detail.saves || []).find(sv => sv.killId === k.id) : null;
+}
 // Map marks: [symbol (text, or SVG: a death is the Deaths layer's red X), color].
 const ACT_MARK = { hit: ['✚', '#fdd663'], hurt: ['✖', '#f28b82'], kill: ['⚔', '#f28b82'], death: [DEATH_SVG, '#f28b82'], join: ['▶', '#81c995'],
 	leave: ['■', '#f28b82'], admin: ['★', '#c58af9'], raid: ['⚒', '#fcad70'], teleport: ['⚠', '#ff5c5c'], speed: ['⚠', '#ff5c5c'] };
@@ -31,23 +43,40 @@ function renderActivity() {
 		tile('Kills / deaths', s.kills + ' / ' + s.deaths) + tile('Hits dealt / taken', s.hitsDealt + ' / ' + s.hitsTaken) +
 		tile('Headshots', s.headshots + ' · ' + hs) + tile('Longest kill', s.longestKill ? Math.round(s.longestKill) + ' m' : '–') +
 		tile('Covered', km) + tile('Flags', s.flags, s.flags > 0);
-	document.getElementById('actKinds').innerHTML = ACT_KINDS.map(([k, t]) =>
-		'<button type="button" data-actkind="' + k + '"' + (k === actKind ? ' class="on"' : '') + '>' + t + '</button>').join('');
-	const shown = a.events.filter(e => !actKind || (actKind === 'flag' ? e.flag : ACT_GROUP[e.kind] === actKind)).reverse();
-	document.getElementById('actList').innerHTML = shown.length ? shown.map(e => {
+	setHTML(document.getElementById('actKinds'), ACT_KINDS.map(([k, t]) =>
+		'<button type="button" data-actkind="' + k + '"' + (k === actKind ? ' class="on"' : '') + '>' + t + '</button>').join(''));
+	const deaths = a.events.filter(e => e.kind === 'death'), counts = {};
+	deaths.forEach(e => { const k = deathKindOf(e); counts[k] = (counts[k] || 0) + 1; });
+	setHTML(document.getElementById('actDeathKinds'), DEATH_KINDS.map(([k, t]) =>
+		'<button type="button" data-deathkind="' + k + '"' + (actKind === 'death' && k === deathKind ? ' class="on"' : '') +
+		(actKind !== 'death' || (k && !counts[k]) ? ' disabled' : '') + '>' + t + ' ' + (k ? counts[k] || 0 : deaths.length) + '</button>').join(''));
+	const shown = a.events.filter(e => !actKind || (actKind === 'flag' ? e.flag : ACT_GROUP[e.kind] === actKind) &&
+		(actKind !== 'death' || !deathKind || deathKindOf(e) === deathKind)).reverse();
+	setHTML(document.getElementById('actList'), shown.length ? shown.map(e => {
 		const [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'];
+		const save = e.kind === 'death' && saveFor(e);
+		const rs = save ? '<button type="button" class="rs" data-save="' + save.id + '" title="Give back chosen items from what they had (' + save.items + ' items' +
+			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
 		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + '"><td class="muted">' + new Date(e.at).toLocaleString() + '</td>' +
-			'<td><span style="color:' + col + '">' + sym + '</span> ' + esc(e.text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td></tr>';
-	}).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>';
+			'<td><span style="color:' + col + '">' + sym + '</span> ' + esc(e.text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
+	}).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');
 }
 
 document.getElementById('actKinds').addEventListener('click', e => {
 	const b = e.target.closest('[data-actkind]');
-	if (b) { actKind = b.dataset.actkind; renderActivity(); }
+	if (b) { actKind = b.dataset.actkind; deathKind = ''; renderActivity(); }
 });
 
-// Clicking an event shows its spot on the big map, with the trail.
+document.getElementById('actDeathKinds').addEventListener('click', e => {
+	const b = e.target.closest('[data-deathkind]');
+	if (b && !b.disabled) { deathKind = b.dataset.deathkind; renderActivity(); }
+});
+
+// Clicking an event shows its spot on the big map, with the trail; Restore…
+// opens what they had when they died.
 document.getElementById('actList').addEventListener('click', e => {
+	const rb = e.target.closest('[data-save]');
+	if (rb) { openRestore(+rb.dataset.save); return; }
 	const r = e.target.closest('[data-actid]');
 	if (!r || !actData) return;
 	const ev = actData.events.find(o => o.id === +r.dataset.actid);

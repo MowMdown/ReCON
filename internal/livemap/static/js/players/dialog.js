@@ -274,7 +274,7 @@ function renderPlayer() {
 	bb.disabled = !p || !prev;
 	bb.textContent = prev ? 'Previous · ' + grid(prev.x, prev.z) : 'Previous';
 	bb.title = prev ? 'Back to where they were before the teleport at ' + new Date(prev.at).toLocaleTimeString() : 'They haven\'t been teleported yet';
-	renderKills();
+	if (pTab === 'activity') renderActivity(); // Restore… follows the saves
 	renderInv(p);
 }
 
@@ -480,73 +480,6 @@ const CAUSES = {
 	bleeding: ['ailment', 'Bled out'], dehydration: ['ailment', 'Died of thirst'], starvation: ['ailment', 'Starved to death'], illness: ['ailment', 'Died of illness'],
 	suicide: ['other', 'Killed themselves'], admin: ['other', 'Killed by an admin (ReCON)'],
 };
-
-const KILL_KINDS = [['', 'All'], ['kill', 'Kills'], ['player', 'By players'], ['infected', 'Infected'], ['animal', 'Animals'],
-	['env', 'Environment'], ['ailment', 'Ailments'], ['other', 'Other']];
-
-const KIND_CHIP = { kill: ['red', 'Kill'], player: ['red', 'Player'], infected: ['amber', 'Infected'], animal: ['amber', 'Animal'],
-	env: ['blue', 'Environment'], ailment: ['violet', 'Ailment'], other: ['', 'Other'] };
-
-let killKind = '';
-
-function killKindOf(k) {
-	if (k.killerGuid === selGuid && k.victimGuid !== selGuid) return 'kill';
-	const c = CAUSES[k.cause];
-	return c ? c[0] : 'other';
-}
-
-function renderKills() {
-	const tb = document.getElementById('pKills');
-	const all = detail && detail.recentKills || [];
-	const counts = {};
-	all.forEach(k => { const n = killKindOf(k); counts[n] = (counts[n] || 0) + 1; });
-	const kinds = document.getElementById('pKillKinds');
-	const kh = KILL_KINDS.map(([v, t]) => '<button type="button" data-kind="' + v + '"' + (v === killKind ? ' class="on"' : '') +
-		(v && !counts[v] ? ' disabled' : '') + '>' + t + (v ? ' ' + (counts[v] || 0) : '') + '</button>').join('');
-	if (kinds.getAttribute('data-h') !== kh) { kinds.innerHTML = kh; kinds.setAttribute('data-h', kh); }
-	const ks = killKind ? all.filter(k => killKindOf(k) === killKind) : all;
-	const sum = document.getElementById('pKillSum');
-	sum.textContent = detail && detail.kills != null
-		? detail.kills + (detail.kills === 1 ? ' kill, ' : ' kills, ') + detail.deaths + (detail.deaths === 1 ? ' death' : ' deaths') + ' all time' + (ks.length >= 100 ? ' · the latest 100' : '')
-		: '';
-	if (!ks.length) { tb.innerHTML = '<tr><td class="muted">' + (all.length ? 'None of these.' : 'None recorded.') + '</td></tr>'; return; }
-	const link = (g, n) => g ? '<a data-guid="' + g + '">' + esc(n) + '</a>' : esc(n);
-	tb.innerHTML = ks.map(k => {
-		const d = new Date(k.at), when = pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-		const w = k.weapon ? item(k.weapon) : 'something', far = k.distance ? ' at ' + Math.round(k.distance) + ' m' : '';
-		const cause = k.cause, kind = killKindOf(k), c = CAUSES[cause];
-		const wpn = k.weapon ? ' (' + esc(w) + ')' : '';
-		let t;
-		if (kind === 'kill') t = 'Killed ' + link(k.victimGuid, k.victimName || 'someone') + ' with ' + esc(w) + far;
-		else if (cause === 'player') t = 'Killed by ' + link(k.killerGuid, k.killerName || 'a player') + (k.weapon ? ' with ' + esc(w) : '') + far;
-		else if (cause === 'vehicle' && k.killerGuid) t = 'Run over by ' + link(k.killerGuid, k.killerName) + wpn;
-		else if (c) t = c[1] + (cause === 'illness' && k.illnesses && k.illnesses.length ? ': ' + esc(k.illnesses.join(', ')) : wpn);
-		else t = 'Died' + wpn;
-		if (cause !== 'illness' && kind !== 'kill' && k.illnesses && k.illnesses.length) t += ' <span class="muted">· had ' + esc(k.illnesses.join(', ')) + '</span>';
-		const chip = KIND_CHIP[kind];
-		const where = k.x || k.z ? grid(k.x, k.z) + ' <span class="muted">' + Math.round(k.x) + ', ' + Math.round(k.z) + '</span>' : '';
-		const save = k.victimGuid === selGuid && (detail.saves || []).find(sv => sv.killId === k.id);
-		const rs = save ? '<button type="button" class="rs" data-save="' + save.id + '" title="Give back chosen items from what they had (' + save.items + ' items' +
-			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
-		return '<tr><td class="t">' + when + '</td><td class="k"><span class="chip ' + chip[0] + '">' + chip[1] + '</span></td><td>' + t + '</td><td class="where">' + where + '</td><td class="rcol">' + rs + '</td></tr>';
-	}).join('');
-}
-
-document.getElementById('pKillKinds').addEventListener('click', e => {
-	const b = e.target.closest('[data-kind]');
-	if (!b || b.disabled) return;
-	killKind = b.dataset.kind;
-	renderKills();
-});
-
-document.getElementById('pKills').addEventListener('click', e => {
-	const rb = e.target.closest('[data-save]');
-	if (rb) { openRestore(+rb.dataset.save); return; }
-	const a = e.target.closest('a[data-guid]');
-	if (!a) return;
-	const g = a.getAttribute('data-guid');
-	if (byGuid[g]) openPlayer(g); else location.href = '/players#details=' + g;
-});
 
 // ---- Give back items from an inventory saved at death ----
 

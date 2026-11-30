@@ -148,10 +148,6 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .pbox .ppane[data-ppane="spawn"]:not([hidden]) { display: flex; flex-direction: column; }
 .pbox #fSpawn { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; flex: 1; min-height: 0; }
 .pbox #fSpawn .splist { flex: 1; min-height: 120px; max-height: none; }
-.pbox .killhead { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
-.pbox .killhead button { margin: 0 0 0 auto; font-size: 13px; }
-.pbox .killhead .askpair { margin-left: auto; }
-.pbox .killhead .askpair button { margin: 0; }
 #fTeleport { align-items: center; }
 #fTeleport .tpopts { flex: 1; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; min-width: 0; }
 #fTeleport .tpopt { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
@@ -159,8 +155,6 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 #fTeleport .tpopt b { font-weight: 600; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 #fTeleport .tpbtns { display: flex; gap: 8px; margin-left: auto; }
 @media (max-width: 900px) { #fTeleport .tpopts { flex-direction: column; align-items: flex-start; flex-basis: 100%; } #fTeleport .tpbtns { margin-left: 0; } }
-.pbox table.kills td.where { white-space: nowrap; color: var(--lm-muted); }
-.pbox table.kills td.k { white-space: nowrap; width: 1%; }
 .pbox table.kills td.rcol { white-space: nowrap; width: 1%; text-align: right; }
 .pbox table.kills td.rcol button { margin: 0; }
 .killkinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; }
@@ -169,6 +163,8 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 
 /* Activity tab and trail */
 .actbar { gap: 8px; margin-bottom: 10px; }
+.actbar .killbtn, .actbar .askpair { margin: 0 0 0 auto; }
+.actbar .askpair button { margin: 0; }
 .acttiles { grid-template-columns: repeat(3, 1fr); }
 .acttiles .tile.bad .v { color: #f28b82; }
 #actList tr { cursor: pointer; }

@@ -65,10 +65,12 @@ func buildWebRoutes() *http.ServeMux {
 	// login was sent and ReCON is waiting for the server to answer it) or
 	// "retryInMs": time until the next check of the game server.
 	// Also "version" (ReCON's) and "mod" (recon-mod's on the game server,
-	// "" while it isn't connected), for the version line on every page.
+	// "" while it isn't connected), for the version line on every page, and
+	// "modConnected" for the status line.
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
-		st := map[string]any{"ok": true, "rcon": game.Status(), "version": Version, "mod": ""}
+		st := map[string]any{"ok": true, "rcon": game.Status(), "version": Version, "mod": "", "modConnected": false}
 		if ms, _ := livemap.Current(time.Now()); ms.Connected {
+			st["modConnected"] = true
 			st["mod"] = ms.Mod
 		}
 		if st["rcon"] != "connected" {
