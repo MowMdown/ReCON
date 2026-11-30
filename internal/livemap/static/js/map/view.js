@@ -133,6 +133,7 @@ let boxMode = false, boxEndedAt = 0;
 // boxFor is what the box is for: 'zoom', or 'clean' (pick an area to clean up).
 let boxFor = 'zoom';
 const CLEAN_MAX = 1000; // meters: the largest side of a cleanup box (only this page limits it)
+const CLEAN_SNAP = 25; // meters: a cleanup box's corners snap to this grid
 
 const BoxControl = L.Control.extend({
 	options: { position: 'bottomright' },
@@ -156,6 +157,7 @@ const BoxControl = L.Control.extend({
 function setBoxMode(on, purpose) {
 	boxMode = on;
 	if (purpose) boxFor = purpose;
+	if (!on || boxFor !== 'clean') map.closePopup(areaPopup); // leaving Search Mode drops a box not searched
 	const b = document.getElementById('boxBtn'), c = document.getElementById('cleanBtn');
 	if (b) {
 		const z = on && boxFor === 'zoom';
@@ -195,19 +197,23 @@ function initBoxZoom() {
 		const p = at(e);
 		if (!rect && p.distanceTo(start.from) < 6) return; // not a drag yet: maybe a click on a marker
 		if (!rect) { rect = L.DomUtil.create('div', 'zoomrect', el); el.setPointerCapture(e.pointerId); }
-		let to = p;
+		let to = p, from = start.from;
 		start.toLL = null;
 		if (boxFor === 'clean') {
-			// A cleanup box is CLEAN_MAX meters across at most, and says its size.
-			const a = map.containerPointToLatLng(start.from), b = map.containerPointToLatLng(p);
-			const lng = Math.max(a.lng - CLEAN_MAX, Math.min(a.lng + CLEAN_MAX, b.lng)), lat = Math.max(a.lat - CLEAN_MAX, Math.min(a.lat + CLEAN_MAX, b.lat));
+			// A cleanup box's corners snap to the CLEAN_SNAP m grid; it is
+			// CLEAN_MAX meters across at most, and says its size.
+			const snap = v => Math.round(v / CLEAN_SNAP) * CLEAN_SNAP;
+			const a0 = map.containerPointToLatLng(start.from), b = map.containerPointToLatLng(p);
+			const a = L.latLng(snap(a0.lat), snap(a0.lng));
+			const lng = Math.max(a.lng - CLEAN_MAX, Math.min(a.lng + CLEAN_MAX, snap(b.lng))), lat = Math.max(a.lat - CLEAN_MAX, Math.min(a.lat + CLEAN_MAX, snap(b.lat)));
+			from = map.latLngToContainerPoint(a);
 			to = map.latLngToContainerPoint([lat, lng]);
 			start.fromLL = a; start.toLL = L.latLng(lat, lng); // exact: pixels would round the size
-			rect.innerHTML = '<span class="zsize">' + Math.round(Math.abs(lng - a.lng)) + ' × ' + Math.round(Math.abs(lat - a.lat)) + ' m</span>';
+			rect.innerHTML = '<span class="zsize">' + Math.abs(lng - a.lng) + ' × ' + Math.abs(lat - a.lat) + ' m</span>';
 		}
 		start.to = to;
-		const min = L.point(Math.min(to.x, start.from.x), Math.min(to.y, start.from.y));
-		Object.assign(rect.style, { left: min.x + 'px', top: min.y + 'px', width: Math.abs(to.x - start.from.x) + 'px', height: Math.abs(to.y - start.from.y) + 'px' });
+		const min = L.point(Math.min(to.x, from.x), Math.min(to.y, from.y));
+		Object.assign(rect.style, { left: min.x + 'px', top: min.y + 'px', width: Math.abs(to.x - from.x) + 'px', height: Math.abs(to.y - from.y) + 'px' });
 	});
 	const end = e => {
 		if (!start || e.pointerId !== start.id) return;
@@ -216,7 +222,7 @@ function initBoxZoom() {
 		if (!drew) return;
 		boxEndedAt = Date.now(); // the click that follows the drag isn't a click on the map
 		if (e.type !== 'pointerup') return;
-		if (boxFor === 'clean') openCleanup(s.to, s.fromLL, s.toLL);
+		if (boxFor === 'clean') { if (s.toLL && s.toLL.lat !== s.fromLL.lat && s.toLL.lng !== s.fromLL.lng) askCleanArea(s.fromLL, s.toLL); } // a flat box finds nothing
 		else map.fitBounds(L.latLngBounds(map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to)));
 	};
 	el.addEventListener('pointerup', end);

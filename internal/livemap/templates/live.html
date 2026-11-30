@@ -200,13 +200,15 @@
 <div id="cModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="cTitle">
 		<div class="dlg-head"><h2 id="cTitle">Clean up</h2><span class="badge" id="cWhere"></span><button type="button" class="dlg-x" onclick="closeCleanup()">Close</button></div>
+		<div class="ptabs" id="cTabs" role="tablist"><button type="button" role="tab" data-ctab="list">List</button><button type="button" role="tab" data-ctab="map">Map</button></div>
 		<div class="form stats">
 			<div class="inl"><input id="cFind" class="grow" type="search" placeholder="Find by name or class" aria-label="Find" autocomplete="off">
 				<select id="cKind" aria-label="Kind"><option value="">All</option><option value="ammo">Ammo</option><option value="animal">Animals</option>
 					<option value="clothing">Clothing</option><option value="infected">Infected</option><option value="item">Items</option><option value="magazine">Magazines</option>
 					<option value="placed">Placed Items</option><option value="vehicle">Vehicles</option><option value="weapon">Weapons</option></select></div>
-			<div class="spaz" id="cAZ" role="group" aria-label="Jump to a letter"></div>
-			<div class="splist" id="cList"></div>
+			<div class="cpane" data-cpane="list"><div class="spaz" id="cAZ" role="group" aria-label="Jump to a letter"></div>
+			<div class="splist" id="cList"></div></div>
+			<div class="cpane" data-cpane="map" hidden><div id="cMap" aria-label="The area searched: click a dot to select it"></div></div>
 			<div class="setfoot"><button type="button" onclick="cleanupPick(true)" title="Select everything shown">Select all</button><button type="button" onclick="cleanupPick(false)">Deselect all</button>
 				<span class="muted" id="cCount"></span><span class="sp"></span>
 				<button type="button" class="bad" id="cRemove" onclick="cleanupRemove(this)" disabled>Remove selected</button></div>

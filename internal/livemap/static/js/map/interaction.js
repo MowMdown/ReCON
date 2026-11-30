@@ -426,6 +426,32 @@ function cleanupCat(f) {
 	return '';
 }
 
+// askCleanArea shows the box just drawn, from a to b, with a popup on it:
+// Redraw (drag another) or Search this Area (the cleanup dialog). Closing
+// the popup any other way drops the box too.
+const areaPopup = L.popup({ autoPan: false, offset: [0, -2] });
+let areaRect = null, areaAB = null;
+areaPopup.on('remove', () => { if (areaRect) { areaRect.remove(); areaRect = null; } });
+
+function askCleanArea(a, b) {
+	if (areaRect) areaRect.remove();
+	areaAB = [a, b];
+	const x = Math.min(a.lng, b.lng), x2 = Math.max(a.lng, b.lng), z = Math.min(a.lat, b.lat), z2 = Math.max(a.lat, b.lat);
+	areaRect = L.rectangle([[z, x], [z2, x2]], { color: '#f28b82', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false }).addTo(map);
+	areaPopup.setLatLng([z2, (x + x2) / 2]).setContent('<div class="vpop" data-noicon><h4>Object Search</h4><div class="ty">' +
+		Math.round(x2 - x) + ' × ' + Math.round(z2 - z) + ' m · ' + grid(x, z) + '</div><div class="acts pairs">' +
+		'<button type="button" onclick="event.stopPropagation(); map.closePopup(areaPopup)" title="Drop this box and drag another">Redraw</button>' +
+		'<button type="button" class="on" onclick="event.stopPropagation(); searchCleanArea()" title="List what lies in this box">Search</button></div></div>');
+	map.openPopup(areaPopup);
+}
+
+function searchCleanArea() {
+	const ab = areaAB;
+	map.closePopup(areaPopup);
+	setBoxMode(false); // the search is picked: Search Mode is done
+	if (ab) openCleanup(null, ab[0], ab[1]);
+}
+
 // openCleanup opens the cleanup dialog for the box from a to b (map
 // points) and searches it at once: everything there but live players and
 // what they carry (the mod's ReCON_Cleanup.Kind). Tick what to remove.
@@ -440,7 +466,85 @@ function openCleanup(pt, a, b) {
 	document.getElementById('cFind').value = '';
 	document.getElementById('cKind').value = '';
 	document.getElementById('cModal').style.display = 'flex';
+	showCTab('list');
 	cleanupSearch();
+}
+
+// ---- The cleanup dialog's Map tab: just the area searched, a dot for each
+// find the find box and kind leave (filled when selected; click one to
+// select it or not) ----
+
+let cleanMap = null, cleanMapPic = null, cleanMapBox = null, cleanMarks = null, cleanMarkBy = {}, cleanTab = 'list';
+
+function showCTab(t) {
+	cleanTab = t;
+	document.querySelectorAll('#cTabs [data-ctab]').forEach(b => { const on = b.dataset.ctab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+	document.querySelectorAll('#cModal [data-cpane]').forEach(p => { p.hidden = p.dataset.cpane !== t; });
+	if (t === 'map') drawCleanMap(true);
+}
+
+document.getElementById('cTabs').addEventListener('click', e => {
+	const b = e.target.closest('[data-ctab]');
+	if (b) showCTab(b.dataset.ctab);
+});
+
+// drawCleanMap draws the Map tab (made the first time it is on screen: a
+// Leaflet map made while hidden has no size); fit: zoom to the box.
+function drawCleanMap(fit) {
+	if (cleanTab !== 'map' || !cleanBox) return;
+	const el = document.getElementById('cMap');
+	if (!cleanMap) {
+		cleanMap = L.map(el, { crs: L.CRS.Simple, preferCanvas: true, zoomSnap: 0, zoomDelta: 0.5, minZoom: -6, maxZoom: 3, attributionControl: false, boxZoom: false, keyboard: false });
+		cleanMapBox = L.layerGroup().addTo(cleanMap);
+		cleanMarks = L.layerGroup().addTo(cleanMap);
+	}
+	cleanMap.invalidateSize({ pan: false });
+	if (cleanMapPic) { cleanMapPic.remove(); cleanMapPic = null; }
+	if (pic) {
+		const P = placement();
+		cleanMapPic = new PictureLayer({ bounds: [[P.N - P.L, P.W], [P.N, P.W + P.L]] }).addTo(cleanMap);
+		cleanMapPic.bringToBack();
+	}
+	const bounds = [[cleanBox.z, cleanBox.x], [cleanBox.z2, cleanBox.x2]];
+	cleanMapBox.clearLayers();
+	L.rectangle(bounds, { color: '#f28b82', weight: 1.5, fillOpacity: 0.06, interactive: false }).addTo(cleanMapBox);
+	if (fit) cleanMap.fitBounds(bounds, { padding: [16, 16], animate: false });
+	drawCleanMarks();
+}
+
+// drawCleanMarks makes a dot for each find shown (up to 1000: drawn on a
+// canvas); a click selects it or not.
+function drawCleanMarks() {
+	if (!cleanMap || cleanTab !== 'map') return;
+	cleanMarks.clearLayers();
+	cleanMarkBy = {};
+	for (const f of cleanupShown()) {
+		cleanMarkBy[f.id] = L.circleMarker([f.z, f.x], { radius: 5 })
+			.bindTooltip(esc(f.label) + ' <span class="muted">' + esc(f.type) + '</span>', { direction: 'top', offset: [0, -6] })
+			.on('click', () => {
+				if (cleanSel.has(f.id)) cleanSel.delete(f.id); else cleanSel.add(f.id);
+				const c = document.querySelector('#cList [data-fid="' + f.id + '"]');
+				if (c) { c.checked = cleanSel.has(f.id); c.closest('.sprow').classList.toggle('sel', c.checked); }
+				cleanupCounts();
+				styleCleanMarks();
+			})
+			.addTo(cleanMarks);
+	}
+	styleCleanMarks();
+}
+
+// styleCleanMarks colors the dots by what is selected, without remaking
+// them: once anything is, the rest turn gray, and the selected are raised
+// on top of them.
+function styleCleanMarks() {
+	if (!cleanMap || cleanTab !== 'map') return;
+	const any = cleanSel.size > 0;
+	for (const id in cleanMarkBy) {
+		const on = cleanSel.has(+id), col = any && !on ? '#8a8a8a' : '#f28b82';
+		cleanMarkBy[id].setStyle({ color: on ? '#fff' : col, weight: on ? 2 : 1.5, fillColor: col, fillOpacity: on ? 1 : any ? 0.3 : 0.15 });
+		cleanMarkBy[id].setRadius(on ? 6 : 5);
+	}
+	for (const id of cleanSel) if (cleanMarkBy[id]) cleanMarkBy[id].bringToFront();
 }
 
 function closeCleanup() {
@@ -486,6 +590,7 @@ function renderCleanup() {
 	list.scrollTop = 0;
 	document.getElementById('cAZ').innerHTML = azBar(seen);
 	cleanupCounts();
+	drawCleanMarks();
 }
 
 function cleanupCounts() {
@@ -500,6 +605,7 @@ function cleanupPick(all) {
 	if (all) for (const f of cleanupShown()) cleanSel.add(f.id); else cleanSel.clear();
 	document.querySelectorAll('#cList [data-fid]').forEach(c => { c.checked = cleanSel.has(+c.dataset.fid); c.closest('.sprow').classList.toggle('sel', c.checked); });
 	cleanupCounts();
+	styleCleanMarks();
 }
 
 document.getElementById('cFind').addEventListener('input', renderCleanup);
