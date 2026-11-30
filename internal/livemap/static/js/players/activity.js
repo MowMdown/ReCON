@@ -2,7 +2,7 @@
 
 let actData = null, actFor = null, actKind = '', deathKind = '';
 const ACT_KINDS = [['', 'All'], ['kill', 'Kills'], ['death', 'Deaths'], ['flag', 'Flags'], ['raid', 'Raids'], ['session', 'Sessions'], ['admin', 'Admin']];
-const ACT_GROUP = { kill: 'kill', death: 'death', join: 'session', leave: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
+const ACT_GROUP = { kill: 'kill', death: 'death', join: 'session', leave: 'session', respawn: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
 // The second row: what a death was, picked only while Deaths is.
 const DEATH_KINDS = [['', 'All'], ['player', 'By players'], ['infected', 'Infected'], ['animal', 'Animals'], ['env', 'Environment'], ['ailment', 'Ailments']];
 // Other deaths (no known cause) show under All only.
@@ -17,7 +17,7 @@ function saveFor(e) {
 	return (detail.recentKills || []).find(r => r.victimGuid === selGuid && r.saveId && Math.abs(Date.parse(r.at) - at) <= 10000) || null;
 }
 // Map marks: [symbol (text, or SVG: a death is the Deaths layer's red X), color].
-const ACT_MARK = { hit: ['✚', '#fdd663'], hurt: ['✖', '#f28b82'], kill: ['⚔', '#f28b82'], death: [DEATH_SVG, '#f28b82'], join: ['▶', '#81c995'],
+const ACT_MARK = { hit: ['✚', '#fdd663'], hurt: ['✖', '#f28b82'], kill: ['⚔', '#f28b82'], death: [DEATH_SVG, '#f28b82'], join: ['▶', '#81c995'], respawn: ['↻', '#81c995'],
 	leave: ['■', '#f28b82'], admin: ['★', '#c58af9'], raid: ['⚒', '#fcad70'], teleport: ['⚠', '#ff5c5c'], speed: ['⚠', '#ff5c5c'] };
 
 async function loadActivity() {

@@ -86,11 +86,14 @@ type actPoint struct {
 
 var act struct {
 	sync.Mutex
-	saved    map[string]actPoint  // the last point kept, by GUID
-	prev     map[string]actPoint  // where they were on the last sync
-	fast     map[string]int       // syncs in a row over speedLimit
-	online   map[string]string    // who was online on the last sync (GUID -> name)
-	tpAt     map[string]time.Time // when an admin last teleported them
+	saved  map[string]actPoint  // the last point kept, by GUID
+	prev   map[string]actPoint  // where they were on the last sync
+	fast   map[string]int       // syncs in a row over speedLimit
+	online map[string]string    // who was online on the last sync (GUID -> name)
+	tpAt   map[string]time.Time // when an admin last teleported them
+	// dead: who died and hasn't been seen alive since; the first time they
+	// are (still online, not having left) is their respawn.
+	dead     map[string]bool
 	prunedAt time.Time
 }
 
@@ -139,7 +142,7 @@ func recordActivity(players map[string]Player, events []Event, done []CommandSta
 
 	act.Lock()
 	if act.saved == nil || fresh {
-		act.saved, act.prev, act.fast = map[string]actPoint{}, map[string]actPoint{}, map[string]int{}
+		act.saved, act.prev, act.fast, act.dead = map[string]actPoint{}, map[string]actPoint{}, map[string]int{}, map[string]bool{}
 		if act.tpAt == nil {
 			act.tpAt = map[string]time.Time{}
 		}
@@ -172,20 +175,31 @@ func recordActivity(players map[string]Player, events []Event, done []CommandSta
 				delete(act.saved, g)
 				delete(act.prev, g)
 				delete(act.fast, g)
+				delete(act.dead, g) // left while dead: their next start isn't a respawn
 			}
 		}
 	}
 	act.online = map[string]string{}
 	died := map[string]bool{}
+	if act.dead == nil {
+		act.dead = map[string]bool{}
+	}
 	for _, e := range events {
 		if e.Type == "kill" {
 			died[guidOf(e.Victim)] = true
+			act.dead[guidOf(e.Victim)] = true
 		}
 	}
 	for g, p := range players {
 		act.online[g] = p.Name
 		inVeh := p.Vehicle != "" || p.VehicleID != 0
 		cur := actPoint{at: now, x: p.X, z: p.Z, h: p.Heading, alive: bool(p.Alive), vehicle: inVeh}
+		// The mod doesn't say when someone respawns: after a death, the first
+		// time they're seen alive (without having left) is it.
+		if act.dead[g] && cur.alive && !died[g] {
+			add(g, ActEvent{Kind: "respawn", X: cur.x, Z: cur.z, Text: "Respawned"})
+			delete(act.dead, g)
+		}
 		if prev, ok := act.prev[g]; ok && prev.alive && cur.alive && !died[g] && !inVeh && !prev.vehicle {
 			dist := math.Hypot(cur.x-prev.x, cur.z-prev.z)
 			dt := now.Sub(prev.at).Seconds()

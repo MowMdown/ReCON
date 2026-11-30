@@ -297,7 +297,6 @@ type HistorySlot struct {
 type HistoryItem struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
-	PID  string `json:"pid"`
 	At   int64  `json:"at"` // unix seconds
 }
 

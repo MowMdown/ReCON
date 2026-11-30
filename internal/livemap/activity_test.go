@@ -58,3 +58,49 @@ func TestActivityTrailEventsAndFlags(t *testing.T) {
 		t.Errorf("death text %q", m.Events[2].Text)
 	}
 }
+
+// A death, then the first time they're seen alive (still online) is a
+// respawn; dying and leaving before that isn't one.
+func TestActivityRespawn(t *testing.T) {
+	setup(t)
+	openTestDB(t)
+	now := time.Now()
+	a := PlayerState{SteamID: steamA, Name: "Wren", Alive: true, X: 1000, Z: 1000}
+	b := PlayerState{SteamID: steamB, Name: "Mossy", Alive: true, X: 3000, Z: 3000}
+	Sync(syncReq(a, b), now)
+	req := syncReq(a, b)
+	req.Events = []Event{
+		{Type: "kill", Victim: steamA, VictimName: "Wren", Cause: "fall", X: 1000, Z: 1000},
+		{Type: "kill", Victim: steamB, VictimName: "Mossy", Cause: "fall", X: 3000, Z: 3000},
+	}
+	Sync(req, now.Add(time.Second))
+	a.Alive, b.Alive = false, false
+	Sync(syncReq(a, b), now.Add(2*time.Second)) // the death screen
+	Sync(syncReq(a), now.Add(3*time.Second))    // Mossy leaves dead
+	a.Alive, a.X, a.Z = true, 7000, 2000
+	Sync(syncReq(a), now.Add(4*time.Second)) // Wren respawns
+	Sync(syncReq(a), now.Add(5*time.Second))
+	b.Alive, b.X = true, 5000
+	Sync(syncReq(a, b), now.Add(6*time.Second)) // Mossy comes back: a join
+
+	kinds := func(s string) string {
+		act, err := activityOf(guid(s), now.Add(-time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		k := []string{}
+		for _, e := range act.Events {
+			k = append(k, e.Kind)
+			if e.Kind == "respawn" && (e.X != 7000 || e.Z != 2000) {
+				t.Errorf("respawn at %v, %v", e.X, e.Z)
+			}
+		}
+		return strings.Join(k, ",")
+	}
+	if got := kinds(steamA); got != "death,respawn" {
+		t.Errorf("Wren: %s", got)
+	}
+	if got := kinds(steamB); got != "death,leave,join" {
+		t.Errorf("Mossy: %s", got)
+	}
+}
