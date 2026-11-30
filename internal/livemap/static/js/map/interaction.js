@@ -474,7 +474,7 @@ function openCleanup(pt, a, b) {
 // find the find box and kind leave (filled when selected; click one to
 // select it or not) ----
 
-let cleanMap = null, cleanMapPic = null, cleanMapBox = null, cleanMarks = null, cleanMarkBy = {}, cleanTab = 'list';
+let cleanMap = null, cleanMapPic = null, cleanMapBox = null, cleanMapRect = null, cleanMarks = null, cleanMarkBy = {}, cleanTab = 'list';
 
 function showCTab(t) {
 	cleanTab = t;
@@ -494,11 +494,18 @@ function drawCleanMap(fit) {
 	if (cleanTab !== 'map' || !cleanBox) return;
 	const el = document.getElementById('cMap');
 	if (!cleanMap) {
-		// Zooms like the big map: the same wheel, limits and +/- steps.
+		// Zooms like the big map (the same wheel, limits and +/- steps), but
+		// always about the middle: the search box stays there, and dragging
+		// the map under it searches the new spot on release.
 		cleanMap = L.map(el, { crs: L.CRS.Simple, preferCanvas: true, zoomSnap: 0, minZoom: -6, maxZoom: zoomForBar(SCALE_STEPS[0]),
 			scrollWheelZoom: false, doubleClickZoom: false, attributionControl: false, boxZoom: false, keyboard: false, zoomControl: false });
-		smoothWheel(cleanMap, el);
-		cleanMap.on('dblclick', e => cleanMap.setZoomAround(e.containerPoint, cleanMap.getZoom() + (e.originalEvent.shiftKey ? -1 : 1)));
+		smoothWheel(cleanMap, el, () => true);
+		cleanMap.on('dblclick', e => cleanMap.setZoom(cleanMap.getZoom() + (e.originalEvent.shiftKey ? -1 : 1)));
+		cleanMap.on('move', () => { if (cleanMapRect) cleanMapRect.setBounds(centeredBox(false)); });
+		cleanMap.on('dragend', () => {
+			const b = centeredBox(true);
+			if (cleanBox && (b.x !== cleanBox.x || b.z !== cleanBox.z)) moveCleanBox(b);
+		});
 		L.control.zoom({ position: 'bottomright' }).addTo(cleanMap);
 		// Recenter: back to the whole box.
 		const Recenter = L.Control.extend({
@@ -524,9 +531,32 @@ function drawCleanMap(fit) {
 	}
 	const bounds = [[cleanBox.z, cleanBox.x], [cleanBox.z2, cleanBox.x2]];
 	cleanMapBox.clearLayers();
-	L.rectangle(bounds, { color: '#f28b82', weight: 1.5, fillOpacity: 0.06, interactive: false }).addTo(cleanMapBox);
+	cleanMapRect = L.rectangle(bounds, { color: '#f28b82', weight: 1.5, fillOpacity: 0.06, interactive: false }).addTo(cleanMapBox);
 	if (fit) cleanMap.fitBounds(bounds, { padding: [16, 16], animate: false });
 	drawCleanMarks();
+}
+
+// centeredBox is the search box's size around the Map tab's middle: as
+// Leaflet bounds while dragging, or (snap) as a box with its corners on the
+// CLEAN_SNAP grid, kept inside the map.
+function centeredBox(snap) {
+	const c = cleanMap.getCenter(), w = cleanBox.x2 - cleanBox.x, h = cleanBox.z2 - cleanBox.z;
+	let x = c.lng - w / 2, z = c.lat - h / 2;
+	if (!snap) return [[z, x], [z + h, x + w]];
+	const g = v => Math.round(v / CLEAN_SNAP) * CLEAN_SNAP, top = size || Infinity;
+	x = Math.max(CLEAN_SNAP, Math.min(top - w, g(x))); z = Math.max(CLEAN_SNAP, Math.min(top - h, g(z)));
+	return { x, z, x2: x + w, z2: z + h };
+}
+
+// moveCleanBox searches box b instead (the Map tab's box dragged to a new spot).
+function moveCleanBox(b) {
+	cleanBox = b;
+	cleanRect.clearLayers();
+	L.rectangle([[b.z, b.x], [b.z2, b.x2]], { color: '#f28b82', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(cleanRect);
+	document.getElementById('cWhere').textContent = Math.round(b.x2 - b.x) + ' × ' + Math.round(b.z2 - b.z) + ' m · ' + grid(b.x, b.z);
+	cleanMap.panTo([(b.z + b.z2) / 2, (b.x + b.x2) / 2], { animate: true, duration: 0.2 }); // onto the snapped spot
+	cleanMarks.clearLayers(); cleanMarkBy = {};
+	cleanupSearch();
 }
 
 // drawCleanMarks makes a dot for each find shown (up to 1000: drawn on a
