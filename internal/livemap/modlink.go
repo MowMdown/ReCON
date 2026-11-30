@@ -19,7 +19,6 @@ import (
 	"fmt"
 	"log"
 	"math"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,7 +30,7 @@ import (
 const Protocol = 1
 
 // MinMod is the oldest recon-mod this ReCON takes syncs from.
-const MinMod = "1.0.6"
+const MinMod = "1.0.7"
 
 // modAtLeast says whether the mod's version v is at least want (both
 // "1.0.3"; a version with a suffix, "1.0.3-dev", counts as its numbers).
@@ -133,8 +132,8 @@ var state struct {
 	refused    string // the last refusal logged, so it isn't logged every second
 	// What the last cleanup searches found, by command id (cleanupFound).
 	found map[int][]Found
-	// The last item histories the mod sent, by command id (ItemHistory).
-	history map[int][]HistorySlot
+	// What the last lookups read from the mod's files, by command id (Lookup).
+	lookups map[int]Result
 }
 
 // keySource is the RCON password the mod must send (read on every sync,
@@ -171,11 +170,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	var chatCars []chatCarResult // chat cars the results reported, kept after the lock
 	var forgetCars []string      // chat cars !remove got rid of, forgotten after the lock
 	saveWorld := ""
-	type gotInv struct {
-		guid  string
-		items []Item
-	}
-	var gotInvs []gotInv // inventories the mod sent, saved as last known after the lock
+	var restoredSaves [][2]any // restoreDeath results: save id, how many given back in all; saved after the lock
 	state.Lock()
 	if w := strings.ToLower(req.World); w != "" && w != state.lastWorld {
 		state.lastWorld, saveWorld = w, w
@@ -265,7 +260,6 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 				items = []Item{}
 			}
 			state.inventory[guid] = Inventory{Items: items, At: now}
-			gotInvs = append(gotInvs, gotInv{guid, items})
 		}
 		p.Inv, p.Inventory = false, nil
 		players[guid] = Player{GUID: guid, PlayerState: p, Illnesses: Illnesses(p.Agents)}
@@ -293,8 +287,11 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		if c.Action == "cleanup" && c.Value == 0 {
 			keepFound(c.ID, r.Found)
 		}
-		if c.Action == "itemHistory" {
-			keepHistory(c.ID, r.History)
+		if lookupActions[c.Action] {
+			keepLookup(c.ID, r)
+		}
+		if c.Action == "restoreDeath" && r.Count > 0 { // also when some classes weren't made: the rest were
+			restoredSaves = append(restoredSaves, [2]any{c.Text, r.Count})
 		}
 		if c.RemoveFor != "" && (bool(r.OK) || r.Error == "it's already gone") {
 			forgetCars = append(forgetCars, c.RemoveFor)
@@ -302,7 +299,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		if bool(r.OK) && c.ChatCar && r.Entity != "" {
 			chatCars = append(chatCars, chatCarResult{c.GUID, r.Entity, c.Text})
 		}
-		if r.OK && c.GUID != "" && c.Action != "itemHistory" { // a lookup isn't an admin action
+		if bool(r.OK) && c.GUID != "" && !lookupActions[c.Action] { // a lookup isn't an admin action
 			done = append(done, *c)
 		}
 		if !r.OK {
@@ -340,16 +337,6 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 			reply.Watch = append(reply.Watch, p.SteamID)
 		}
 	}
-	// Keep everyone's last known inventory fresh (players.go).
-	online := make(map[string]string, len(players))
-	for g, p := range players {
-		online[g] = p.SteamID
-	}
-	for _, steam := range pollInventories(online, now) {
-		if !slices.Contains(reply.Watch, steam) {
-			reply.Watch = append(reply.Watch, steam)
-		}
-	}
 	sort.Strings(reply.Watch)
 	for g := range state.inventory {
 		if _, ok := players[g]; !ok {
@@ -370,9 +357,9 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	trimCommands()
 	state.Unlock()
 
-	for _, g := range gotInvs {
-		if err := saveLastInventory(g.guid, "watched", g.items, now); err != nil {
-			log.Printf("recon-mod: saving %s's last inventory: %v", g.guid, err)
+	for _, r := range restoredSaves {
+		if err := setRestored(r[0].(string), r[1].(int)); err != nil {
+			log.Printf("recon-mod: noting a restore: %v", err)
 		}
 	}
 
@@ -402,20 +389,12 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 				continue
 			}
 			k := Kill{At: now, VictimName: e.VictimName, KillerName: e.KillerName,
-				Weapon: e.Weapon, Cause: e.Cause, Agents: e.Agents, Distance: e.Distance, X: e.X, Z: e.Z}
+				Weapon: e.Weapon, Cause: e.Cause, Agents: e.Agents, Distance: e.Distance, X: e.X, Z: e.Z,
+				SaveID: e.SaveID, SaveItems: e.SaveItems}
 			k.VictimGUID = guidOf(e.Victim)
 			k.KillerGUID = guidOf(e.Killer)
-			id, err := addKill(k)
-			if err != nil {
+			if _, err := addKill(k); err != nil {
 				log.Printf("recon-mod: saving a kill: %v", err)
-			}
-			if k.VictimGUID != "" && len(e.Inventory) > 0 {
-				if err := saveDeath(k.VictimGUID, id, e.Inventory, now); err != nil {
-					log.Printf("recon-mod: saving %s's inventory at death: %v", k.VictimName, err)
-				}
-				if err := saveLastInventory(k.VictimGUID, "death", e.Inventory, now); err != nil {
-					log.Printf("recon-mod: saving %s's last inventory: %v", k.VictimName, err)
-				}
 			}
 		}
 	}
@@ -691,7 +670,7 @@ func Commands(guid string) []CommandStatus {
 // read only).
 var (
 	Actions = map[string]bool{"heal": true, "dry": true, "kill": true, "teleport": true, "teleportTo": true, "back": true, "set": true, "message": true, "spawn": true, "condition": true, "restore": true,
-		"god": true, "aiIgnore": true, "freeze": true, "cure": true, "curse": true}
+		"god": true, "aiIgnore": true, "freeze": true, "cure": true, "curse": true, "restoreDeath": true}
 	// Ailments a cure takes away, and the curses.
 	cures    = map[string]bool{"bleeding": true, "legs": true, "unconscious": true, "restrained": true, "illness": true}
 	curses   = map[string]bool{"bleed": true, "legs": true, "knockout": true}
@@ -721,6 +700,11 @@ func Queue(guid string, c Command, now time.Time) (CommandStatus, error) {
 	case "restore":
 		// Items are what to give back (players.go).
 		if len(c.Items) == 0 {
+			return CommandStatus{}, errors.New("pick the items to give back")
+		}
+	case "restoreDeath":
+		// Text is the save (RestoreDeath), IDs the items in it to give back.
+		if c.Text == "" || len(c.IDs) == 0 {
 			return CommandStatus{}, errors.New("pick the items to give back")
 		}
 	case "spawn":
@@ -899,12 +883,17 @@ func CleanupFound(id int) (CommandStatus, []Found, bool) {
 	return CommandStatus{}, nil, false
 }
 
-// ItemHistoryMod is the oldest recon-mod that keeps item histories.
-const ItemHistoryMod = "1.0.7"
+// lookupActions read a player's files on the game server (the mod keeps
+// them; ReCON asks when a page needs one): online or not, and not admin
+// actions. deathSave's Text is the save's id.
+var lookupActions = map[string]bool{"itemHistory": true, "deathSave": true, "lastInventory": true}
 
-// QueueItemHistory asks the mod for a player's item history, online or
-// not (their SteamID from the players table when they're offline).
-func QueueItemHistory(guid string, now time.Time) (CommandStatus, error) {
+// QueueLookup asks the mod for one of a player's files (lookupActions),
+// online or not: their SteamID from the players table when they're offline.
+func QueueLookup(guid, action, text string, now time.Time) (CommandStatus, error) {
+	if !lookupActions[action] {
+		return CommandStatus{}, errors.New("unknown lookup")
+	}
 	guid = strings.ToLower(guid)
 	steam := steamIDOf(guid)
 	state.Lock()
@@ -912,16 +901,13 @@ func QueueItemHistory(guid string, now time.Time) (CommandStatus, error) {
 	if !connected(now) {
 		return CommandStatus{}, errors.New("recon-mod isn't connected")
 	}
-	if !modAtLeast(state.mod, ItemHistoryMod) {
-		return CommandStatus{}, errors.New("item history needs recon-mod " + ItemHistoryMod + " or later")
-	}
 	if p, ok := state.players[guid]; ok {
 		steam = p.SteamID
 	}
 	if steam == "" {
 		return CommandStatus{}, errors.New("ReCON has no SteamID for them yet")
 	}
-	return add(Command{Action: "itemHistory", SteamID: steam}, guid, now), nil
+	return add(Command{Action: action, SteamID: steam, Text: text}, guid, now), nil
 }
 
 // steamIDOf is the SteamID64 ReCON keeps for guid ("" none).
@@ -936,33 +922,29 @@ func steamIDOf(guid string) string {
 	return s
 }
 
-// keepHistory keeps an item history the mod sent (state is locked), the
-// last few only.
-func keepHistory(id int, h []HistorySlot) {
-	if state.history == nil {
-		state.history = map[int][]HistorySlot{}
+// keepLookup keeps what a lookup read (state is locked), the last few only.
+func keepLookup(id int, r Result) {
+	if state.lookups == nil {
+		state.lookups = map[int]Result{}
 	}
-	if h == nil {
-		h = []HistorySlot{}
-	}
-	state.history[id] = h
-	for k := range state.history {
+	state.lookups[id] = r
+	for k := range state.lookups {
 		if k < id-20 {
-			delete(state.history, k)
+			delete(state.lookups, k)
 		}
 	}
 }
 
-// ItemHistory is an itemHistory command's status and, once done, the history.
-func ItemHistory(id int) (CommandStatus, []HistorySlot, bool) {
+// Lookup is a lookup's status and, once the mod answered, what it read.
+func Lookup(id int) (CommandStatus, Result, bool) {
 	state.Lock()
 	defer state.Unlock()
 	for _, c := range state.commands {
-		if c.ID == id && c.Action == "itemHistory" {
-			return *c, state.history[id], true
+		if c.ID == id && lookupActions[c.Action] {
+			return *c, state.lookups[id], true
 		}
 	}
-	return CommandStatus{}, nil, false
+	return CommandStatus{}, Result{}, false
 }
 
 // agentBit is v as one eAgents bit (1, 2, 4...), or 0 when it isn't one.

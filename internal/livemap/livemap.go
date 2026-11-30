@@ -80,17 +80,10 @@ func Start(h Host) error {
 	if h.DB == nil || h.RCONPassword == nil || h.AddRoute == nil || h.Page == nil {
 		return errors.New("recon-mod: ReCON didn't give the Live Map its database, RCON password, routes or pages")
 	}
-	if err := openInvSaves(h.DB); err != nil {
-		return fmt.Errorf("recon-mod: creating its inventory_saves table: %w", err)
-	}
-	go func() { // old saved inventories go, hourly
-		for {
-			cleanupSaves(time.Now())
-			time.Sleep(time.Hour)
-		}
-	}()
-	if err := openLastInv(h.DB); err != nil {
-		return fmt.Errorf("recon-mod: creating its last_inventory table: %w", err)
+	// Inventories saved at death and last known ones are the mod's files
+	// now (recon-mod 1.0.7): ReCON's old tables go.
+	if _, err := h.DB.Exec(`DROP TABLE IF EXISTS inventory_saves; DROP TABLE IF EXISTS last_inventory`); err != nil {
+		return fmt.Errorf("recon-mod: dropping its old inventory tables: %w", err)
 	}
 	if err := openLoadouts(h.DB); err != nil {
 		return fmt.Errorf("recon-mod: creating its loadouts table: %w", err)
@@ -135,28 +128,26 @@ func Start(h Host) error {
 	h.AddRoute("POST /api/mod/sync", handleModSync)                                // the mod's player data in, commands out
 	h.AddRoute("GET /api/mod/vehicles", handleModVehicles)                         // every vehicle on the server
 	h.AddRoute("GET /api/mod/eventspots", handleModEventSpots)                     // every place an event can spawn, and which are up
-	h.AddRoute("GET /api/mod/players/{guid}/saves", handleModSaves)                // their inventories saved at death
-	h.AddRoute("POST /api/mod/saves/{id}/restore", handleModRestore)               // {"items": [ids]}: give those back
-	h.AddRoute("GET /api/mod/saves/{id}", handleModSave)                           // one, with its items
+	h.AddRoute("POST /api/mod/players/{guid}/lookup/{what}", handleModLookupAsk)   // ask the mod for a file of theirs: itemhistory | deathsave ({"save"}) | lastinventory
+	h.AddRoute("GET /api/mod/lookup/{id}", handleModLookup)                        // its status and what the mod read
+	h.AddRoute("POST /api/mod/kills/{id}/restore", handleModRestoreDeath)          // {"items": [ids]}: give those back from what they died with
 	h.AddRoute("GET /api/mod/placed", handleModPlaced)                             // the objects players placed
 	h.AddRoute("GET /api/mod/placed/details", handleModPlacedDetails)              // several, with what is in them (?ids=1,2&ask=1)
 	h.AddRoute("GET /api/mod/placed/{id}", handleModPlacedOne)                     // one, with what is in it (?ask=1)
 	h.AddRoute("GET /api/mod/predators", handleModPredators)                       // bears, wolves and guard dogs
 	h.AddRoute("GET /api/mod/tiers", handleModTiers)
-	h.AddRoute("GET /api/mod/places", handleModPlaces)                              // the map's place names
-	h.AddRoute("GET /api/mod/deaths", handleModDeaths)                              // every death in the last ?hours=
-	h.AddRoute("GET /api/mod/vehicles/{id}", handleModVehicle)                      // one, with its damage zones, parts and cargo
-	h.AddRoute("GET /api/mod/items", handleModItems)                                // every item the server can spawn
-	h.AddRoute("GET /api/mod/players", handleModPlayers)                            // every online player's live state, the weather
-	h.AddRoute("GET /api/mod/players/{guid}", handleModPlayer)                      // one player's live state, kills, commands
-	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction)            // Actions
-	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)                      // WorldActions
-	h.AddRoute("GET /api/mod/players/{guid}/activity", handleModActivity)           // their trail, events and stats (?hours=)
-	h.AddRoute("POST /api/mod/players/{guid}/itemhistory", handleModItemHistoryAsk) // ask the mod for their item history
-	h.AddRoute("GET /api/mod/itemhistory/{id}", handleModItemHistory)               // its status and the history
-	h.AddRoute("GET /api/mod/cleanup/{id}", handleModCleanup)                       // a cleanup's status and what its search found
-	h.AddRoute("GET /api/mod/settings", handleModSettings)                          // server-wide settings: {"raidAlerts"}
-	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)                      // set them
+	h.AddRoute("GET /api/mod/places", handleModPlaces)                    // the map's place names
+	h.AddRoute("GET /api/mod/deaths", handleModDeaths)                    // every death in the last ?hours=
+	h.AddRoute("GET /api/mod/vehicles/{id}", handleModVehicle)            // one, with its damage zones, parts and cargo
+	h.AddRoute("GET /api/mod/items", handleModItems)                      // every item the server can spawn
+	h.AddRoute("GET /api/mod/players", handleModPlayers)                  // every online player's live state, the weather
+	h.AddRoute("GET /api/mod/players/{guid}", handleModPlayer)            // one player's live state, kills, commands
+	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction)  // Actions
+	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)            // WorldActions
+	h.AddRoute("GET /api/mod/players/{guid}/activity", handleModActivity) // their trail, events and stats (?hours=)
+	h.AddRoute("GET /api/mod/cleanup/{id}", handleModCleanup)             // a cleanup's status and what its search found
+	h.AddRoute("GET /api/mod/settings", handleModSettings)                // server-wide settings: {"raidAlerts"}
+	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
 	if h.AddNavLink != nil {
 		h.AddNavLink("live", "Live Map", "/live")
 	}

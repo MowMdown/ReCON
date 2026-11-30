@@ -251,8 +251,10 @@ type Event struct {
 	Part       string   `json:"part"`
 	How        string   `json:"how"`
 	Told       []string `json:"told"`
-	// A player victim's inventory as they died, kept for a restore (players.go).
-	Inventory []Item `json:"inventory"`
+	// A player victim's inventory as they died, kept by the mod in a file
+	// (ReCON asks for it with deathSave): its id ("" none) and how many items.
+	SaveID    string `json:"saveId"`
+	SaveItems int    `json:"saveItems"`
 }
 
 // Result is how a command went (ReCON_Result).
@@ -266,8 +268,22 @@ type Result struct {
 	Count int `json:"count"`
 	// cleanup search: what it found (the mod sends at most 1000).
 	Found []Found `json:"found"`
-	// itemHistory (recon-mod 1.0.7 on): the player's last items in each slot.
+	// itemHistory: the player's last items in each slot.
 	History []HistorySlot `json:"history"`
+	// deathSave: the inventory saved at a death.
+	Save *DeathSave `json:"save"`
+	// lastInventory: what they had when last seen, and when (unix; 0 none).
+	Inventory []Item `json:"inventory"`
+	At        int64  `json:"at"`
+}
+
+// DeathSave is an inventory the mod saved at a death (ReCON_DeathSave).
+type DeathSave struct {
+	ID       string `json:"id"`
+	SteamID  string `json:"steamId"`
+	At       int64  `json:"at"`
+	Items    []Item `json:"items"`
+	Restored []int  `json:"restored"` // the item ids given back so far
 }
 
 // HistorySlot is one of a player's slots and the last items put in it,

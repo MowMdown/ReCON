@@ -1,157 +1,108 @@
 package livemap
 
 import (
-	"encoding/json"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 )
 
-var deathItems = []Item{
-	{ID: 1, Type: "AssaultBag_Black", Slot: "Back", Health: 100, HealthMax: 100,
-		Cargo: []Item{{ID: 2, Type: "Apple", Row: 0, Col: 0, Health: 50, HealthMax: 50}}},
-	{ID: 3, Type: "M4A1", Slot: "Shoulder", Attachments: []Item{{ID: 4, Type: "Mag_STANAG_30Rnd", Slot: "magazine", Quantity: 30, QuantityMax: 30}}},
-}
-
-func deathSync(t *testing.T, items []Item) (time.Time, func()) {
+// A death's save (the mod's file) is noted on its kill: id and item count.
+func deathWithSave(t *testing.T, save string) (time.Time, Kill) {
+	t.Helper()
 	setup(t)
 	openTestDB(t)
 	now := time.Now()
-	return now, func() {
-		r := syncReq()
-		r.Events = []Event{{Type: "kill", Victim: steamA, VictimName: "A", Cause: "player", Inventory: items}}
-		Sync(r, now)
+	r := syncReq(PlayerState{SteamID: steamA, Name: "A", Alive: true})
+	r.Events = []Event{{Type: "kill", Victim: steamA, VictimName: "A", Cause: "player", SaveID: save, SaveItems: 4}}
+	Sync(r, now)
+	ks, err := killsOf(guid(steamA), 10)
+	if err != nil || len(ks) != 1 {
+		t.Fatalf("kills %+v %v", ks, err)
+	}
+	return now, ks[0]
+}
+
+func TestDeathKeepsSaveID(t *testing.T) {
+	_, k := deathWithSave(t, steamA+"_1764500000")
+	if k.SaveID != steamA+"_1764500000" || k.SaveItems != 4 || k.Restored != 0 {
+		t.Errorf("kill %+v", k)
 	}
 }
 
-func TestDeathSaveAlways(t *testing.T) {
-	_, die := deathSync(t, deathItems)
-	die()
-	saves := InventorySaves(guid(steamA))
-	if len(saves) != 1 || saves[0].Reason != "death" || saves[0].KillID == 0 || saves[0].Items != 4 {
-		t.Fatalf("%+v", saves)
+// Restore goes to the victim, names the save and the items, and the count
+// the mod sends back is noted on the kill.
+func TestRestoreDeath(t *testing.T) {
+	now, k := deathWithSave(t, steamA+"_1764500000")
+	if _, err := RestoreDeath(k.ID, nil, now); err == nil {
+		t.Error("restored nothing")
 	}
-	die() // a second death, the same gear: saved again (each death is its own)
-	if n := len(InventorySaves(guid(steamA))); n != 2 {
-		t.Errorf("%d saves, want 2", n)
+	c, err := RestoreDeath(k.ID, []int{1, 2}, now)
+	if err != nil || c.Action != "restoreDeath" || c.SteamID != steamA || c.Text != steamA+"_1764500000" || !reflect.DeepEqual(c.IDs, []int{1, 2}) {
+		t.Fatalf("command %+v %v", c, err)
 	}
-}
-
-func TestDeathWithoutInventoryNotSaved(t *testing.T) {
-	_, die := deathSync(t, nil)
-	die()
-	if n := len(InventorySaves(guid(steamA))); n != 0 {
-		t.Errorf("%d saves for a death the mod sent no inventory with", n)
-	}
-}
-
-func TestSaveRoundTrip(t *testing.T) {
-	_, die := deathSync(t, deathItems)
-	die()
-	s, err := InventorySave(InventorySaves(guid(steamA))[0].ID)
-	if err != nil || s.GUID != guid(steamA) || !reflect.DeepEqual(s.Items, deathItems) {
-		t.Errorf("%+v %v", s, err)
+	r := syncReq(PlayerState{SteamID: steamA, Name: "A", Alive: true})
+	Sync(r, now) // sends it
+	r.Results = []Result{{ID: c.ID, OK: true, Count: 3}}
+	Sync(r, now)
+	if ks, _ := killsOf(guid(steamA), 1); ks[0].Restored != 3 {
+		t.Errorf("restored %d", ks[0].Restored)
 	}
 }
 
-func TestSavesCleanup(t *testing.T) {
-	now, die := deathSync(t, deathItems)
-	die()
-	cleanupSaves(now.Add(keepSaves - time.Minute))
-	if n := len(InventorySaves(guid(steamA))); n != 1 {
-		t.Fatalf("removed too early: %d", n)
+func TestRestoreDeathWithoutSave(t *testing.T) {
+	now, k := deathWithSave(t, "")
+	if _, err := RestoreDeath(k.ID, []int{1}, now); err == nil {
+		t.Error("restored from a death with nothing saved")
 	}
-	cleanupSaves(now.Add(keepSaves + time.Minute))
-	if n := len(InventorySaves(guid(steamA))); n != 0 {
-		t.Errorf("kept past %v: %d", keepSaves, n)
+	if _, err := RestoreDeath(k.ID+99, []int{1}, now); err == nil {
+		t.Error("restored from no death")
 	}
 }
 
-func TestRestorePrunesTree(t *testing.T) {
-	// The bag (1) without its apple (2); the magazine (4) without its rifle (3).
-	roots := pruneSelected(deathItems, map[int]bool{1: true, 4: true})
-	if len(roots) != 2 || roots[0].ID != 1 || len(roots[0].Cargo) != 0 || roots[1].ID != 4 {
-		t.Errorf("roots %+v", roots)
-	}
-	// The rifle with its magazine: one root carrying it.
-	roots = pruneSelected(deathItems, map[int]bool{3: true, 4: true})
-	if len(roots) != 1 || roots[0].ID != 3 || len(roots[0].Attachments) != 1 {
-		t.Errorf("rifle %+v", roots)
-	}
-}
-
-func TestRestoreRecords(t *testing.T) {
-	now, die := deathSync(t, deathItems)
-	die()
-	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
-	Sync(syncReq(a), now)
-	id := InventorySaves(guid(steamA))[0].ID
-	c, err := RestoreSaved(id, []int{1, 2}, now)
-	// The items go as a list in the command, not JSON packed in a string
-	// (the mod's JSON reader broke on that: "Missing a closing quotation mark").
-	if err != nil || c.Action != "restore" || c.Text != "" || len(c.Items) != 1 || c.Items[0].ID != 1 || len(c.Items[0].Cargo) != 1 {
-		t.Fatalf("%+v %v", c, err)
-	}
-	sent, _ := json.Marshal(c.Command)
-	if strings.Contains(string(sent), "null") {
-		t.Errorf("the mod's JSON reader gets null for a list: %s", sent)
-	}
-	s, _ := InventorySave(id)
-	if !reflect.DeepEqual(s.RestoredIDs, []int{1, 2}) || s.Restored != 2 {
-		t.Errorf("restored %v", s.RestoredIDs)
-	}
-	RestoreSaved(id, []int{2, 3}, now)
-	if s, _ := InventorySave(id); !reflect.DeepEqual(s.RestoredIDs, []int{1, 2, 3}) {
-		t.Errorf("after a second restore %v", s.RestoredIDs)
-	}
-}
-
-func TestRestoreNeedsSelectionAndPlayer(t *testing.T) {
-	now, die := deathSync(t, deathItems)
-	die()
-	id := InventorySaves(guid(steamA))[0].ID
-	if _, err := RestoreSaved(id, nil, now); err == nil {
-		t.Error("restored nothing without an error")
-	}
-	if _, err := RestoreSaved(id, []int{1}, now); err == nil {
-		t.Error("restored to a player who isn't online") // deathSync has nobody online
-	}
-}
-
-// The inventory the mod sends while a player is watched is kept as their
-// last known one after they leave, and a death replaces it.
-func TestLastInventoryOutlivesLogout(t *testing.T) {
+// Lookups read a player's files on the game server, online or not (their
+// saved SteamID), and keep what the mod sends; they aren't admin actions.
+func TestLookups(t *testing.T) {
 	setup(t)
 	openTestDB(t)
-	now := time.Now().Truncate(time.Second)
-	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
-	if _, ok, err := LastInventory(guid(steamA)); ok || err != nil {
-		t.Fatalf("one kept before any was sent (err %v)", err)
-	}
-
-	vest := Item{ID: 7, Type: "PlateCarrierVest", Cargo: []Item{{ID: 8, Type: "Mag_STANAG_30Rnd", Quantity: 30}}}
-	a.Inv, a.Inventory = true, []Item{vest}
-	Sync(syncReq(a), now)
-	Sync(syncReq(), now.Add(time.Second)) // they leave
-	if _, ok := InventoryOf(guid(steamA), now.Add(time.Second)); ok {
-		t.Fatal("the live inventory stayed after they left")
-	}
-	inv, ok, err := LastInventory(guid(steamA))
-	if err != nil || !ok || inv.Why != "watched" || inv.Count != 2 || !inv.At.Equal(now) || inv.Items[0].Cargo[0].Quantity != 30 {
-		t.Fatalf("last inventory %+v, %v, %v", inv, ok, err)
-	}
-
-	// The same inventory again isn't rewritten (its time stays).
-	Sync(syncReq(a), now.Add(2*time.Second))
-	if inv, _, _ := LastInventory(guid(steamA)); !inv.At.Equal(now) {
-		t.Fatalf("rewritten at %v", inv.At)
-	}
-
-	if err := saveLastInventory(guid(steamA), "death", []Item{{ID: 9, Type: "Apple"}}, now.Add(3*time.Second)); err != nil {
+	if _, err := db.Exec(`CREATE TABLE players (guid TEXT PRIMARY KEY, steam_id TEXT);
+		INSERT INTO players (guid, steam_id) VALUES ('offline-guid', '76561190000000009')`); err != nil {
 		t.Fatal(err)
 	}
-	if inv, _, _ := LastInventory(guid(steamA)); inv.Why != "death" || inv.Count != 1 || inv.Items[0].Type != "Apple" {
-		t.Fatalf("after death %+v", inv)
+	now := time.Now()
+	if _, err := QueueLookup("offline-guid", "itemHistory", "", now); err == nil {
+		t.Fatal("asked with no mod connected")
+	}
+	req := syncReq(PlayerState{SteamID: steamA})
+	Sync(req, now)
+	if _, err := QueueLookup("offline-guid", "heal", "", now); err == nil {
+		t.Fatal("a lookup that isn't one")
+	}
+	if _, err := QueueLookup("nobody", "itemHistory", "", now); err == nil {
+		t.Fatal("asked for a player with no SteamID")
+	}
+	hist, err := QueueLookup("offline-guid", "itemHistory", "", now)
+	if err != nil || hist.SteamID != "76561190000000009" {
+		t.Fatalf("offline: %+v %v", hist, err)
+	}
+	save, _ := QueueLookup(guid(steamA), "deathSave", steamA+"_1", now)
+	inv, _ := QueueLookup(guid(steamA), "lastInventory", "", now)
+	if save.SteamID != steamA || save.Text != steamA+"_1" {
+		t.Fatalf("online: %+v", save)
+	}
+	Sync(req, now) // sends them
+	req.Results = []Result{
+		{ID: hist.ID, OK: true, History: []HistorySlot{{Slot: "Body", Items: []HistoryItem{{Type: "TShirt_Red", At: 1}}}}},
+		{ID: save.ID, OK: true, Save: &DeathSave{ID: steamA + "_1", Items: []Item{{ID: 1, Type: "Apple"}}, Restored: []int{1}}},
+		{ID: inv.ID, OK: true, Inventory: []Item{{ID: 2, Type: "Apple"}}, At: 5},
+	}
+	Sync(req, now)
+	if c, r, ok := Lookup(hist.ID); !ok || c.Status != "done" || r.History[0].Items[0].Type != "TShirt_Red" {
+		t.Errorf("history %+v %+v %v", c, r, ok)
+	}
+	if _, r, _ := Lookup(save.ID); r.Save == nil || r.Save.Items[0].Type != "Apple" || r.Save.Restored[0] != 1 {
+		t.Errorf("save %+v", r.Save)
+	}
+	if _, r, _ := Lookup(inv.ID); r.At != 5 || len(r.Inventory) != 1 {
+		t.Errorf("inventory %+v", r)
 	}
 }

@@ -374,15 +374,6 @@ func openTestDB(t *testing.T) {
 	if err := openActivity(d); err != nil {
 		t.Fatal(err)
 	}
-	if err := openInvSaves(d); err != nil {
-		t.Fatal(err)
-	}
-	if err := openLastInv(d); err != nil {
-		t.Fatal(err)
-	}
-	lastInvSent.Lock()
-	lastInvSent.m = map[string]lastInvMark{}
-	lastInvSent.Unlock()
 }
 
 // md5("BE" + the SteamID64 as 8 little-endian bytes), worked out apart
@@ -744,49 +735,5 @@ func TestPredators(t *testing.T) {
 	// Once the mod stops syncing, there are none.
 	if _, sent := Predators(now.Add(time.Hour)); sent {
 		t.Error("predators while the mod isn't connected")
-	}
-}
-
-// Item history: needs recon-mod 1.0.7, works for offline players by their
-// saved SteamID, and keeps what the mod sends (not as an admin action).
-func TestItemHistory(t *testing.T) {
-	setup(t)
-	openTestDB(t)
-	if _, err := db.Exec(`CREATE TABLE players (guid TEXT PRIMARY KEY, steam_id TEXT);
-		INSERT INTO players (guid, steam_id) VALUES ('offline-guid', '76561190000000009')`); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now()
-	if _, err := QueueItemHistory("offline-guid", now); err == nil {
-		t.Fatal("asked with no mod connected")
-	}
-	Sync(syncReq(PlayerState{SteamID: steamA}), now) // MinMod: 1.0.6
-	if _, err := QueueItemHistory("offline-guid", now); err == nil || !strings.Contains(err.Error(), ItemHistoryMod) {
-		t.Fatalf("old mod: %v", err)
-	}
-	req := syncReq(PlayerState{SteamID: steamA})
-	req.Mod = ItemHistoryMod
-	Sync(req, now)
-	if _, err := QueueItemHistory("nobody", now); err == nil {
-		t.Fatal("asked for a player with no SteamID")
-	}
-	off, err := QueueItemHistory("offline-guid", now)
-	if err != nil || off.SteamID != "76561190000000009" {
-		t.Fatalf("offline: %+v %v", off, err)
-	}
-	on, err := QueueItemHistory(guid(steamA), now)
-	if err != nil || on.SteamID != steamA {
-		t.Fatalf("online: %+v %v", on, err)
-	}
-	Sync(req, now) // sends both
-	hist := []HistorySlot{{Slot: "Body", Items: []HistoryItem{{Type: "TShirt_Red", Name: "T-Shirt", At: 1}}}}
-	req.Results = []Result{{ID: off.ID, OK: true, History: hist}, {ID: on.ID, OK: true}}
-	Sync(req, now)
-	c, h, ok := ItemHistory(off.ID)
-	if !ok || c.Status != "done" || len(h) != 1 || h[0].Items[0].Type != "TShirt_Red" {
-		t.Fatalf("offline history %+v %+v %v", c, h, ok)
-	}
-	if _, h, _ := ItemHistory(on.ID); h == nil || len(h) != 0 {
-		t.Fatalf("empty history %+v", h)
 	}
 }

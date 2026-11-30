@@ -42,6 +42,7 @@ details.src .kind.memory { color: #fdd663; border-color: #5c5224; }
 details.src .kind.db { color: #8ab4f8; border-color: #36507a; }
 details.src .kind.ext { color: #c58af9; border-color: #523a6e; }
 details.src .kind.flow { color: #81c995; border-color: #2f5a3b; }
+details.src .kind.mod { color: #f2a65a; border-color: #6b4524; }
 details.src .what { color: #888; font-size: 12px; }
 details.src pre { margin: 0; padding: 10px 12px; border-top: 1px solid #333; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; max-height: 480px; overflow: auto; }
 details.src .tw { border-top: 1px solid #333; overflow-x: auto; }
@@ -77,6 +78,9 @@ html[data-theme]:not([data-theme="default"]) table.vars th, html[data-theme]:not
 <script>
 (function () {
 	var players = [], filter = 'all', current = '', data = null, lastJSON = '';
+	// What recon-mod's files on the game server hold for the player, asked
+	// for when they're picked and on Refresh: [{title, note, data}].
+	var modFiles = [], modAsk = 0;
 	// Which sections are open, by title.
 	var open = {}; // every section starts collapsed
 	var listEl = document.getElementById('devrows'), qEl = document.getElementById('devq');
@@ -187,6 +191,9 @@ html[data-theme]:not([data-theme="default"]) table.vars th, html[data-theme]:not
 		(data.sources || []).forEach(function (s) {
 			box.append(section(s.kind, s.title, s.note, el('pre', '', s.data == null ? 'null' : JSON.stringify(s.data, null, 2))));
 		});
+		modFiles.forEach(function (s) {
+			box.append(section('mod', s.title, s.note, el('pre', '', s.data == null ? 'null' : JSON.stringify(s.data, null, 2))));
+		});
 		box.querySelectorAll('details.src').forEach(function (d) {
 			var pos = inner[d.querySelector('summary b').textContent], sc = d.querySelector('pre, .tw');
 			if (pos && sc) { sc.scrollTop = pos[0]; sc.scrollLeft = pos[1]; }
@@ -194,6 +201,43 @@ html[data-theme]:not([data-theme="default"]) table.vars th, html[data-theme]:not
 		window.scrollTo(0, y);
 		document.getElementById('devcopy').disabled = false;
 		document.getElementById('devexpand').disabled = false;
+	}
+
+	// askMod asks recon-mod for one of the player's files (what: itemhistory,
+	// deathsave, lastinventory) and waits for its answer (a sync or two).
+	async function askMod(guid, what, body) {
+		var r = await (await fetch('/api/mod/players/' + guid + '/lookup/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })).json();
+		if (!r.ok) throw new Error(r.error || 'not asked');
+		for (var i = 0; i < 30; i++) {
+			await new Promise(function (res) { setTimeout(res, 500); });
+			var d = await (await fetch('/api/mod/lookup/' + r.command.id, { cache: 'no-store' })).json();
+			if (!d.ok) continue;
+			if (d.command.status === 'done') return d;
+			if (d.command.status === 'failed' || d.command.status === 'expired') throw new Error(d.command.error || 'no answer');
+		}
+		throw new Error('no answer from the mod');
+	}
+
+	// loadModFiles reads the player's item history, last inventory and
+	// latest death saves from recon-mod.
+	async function loadModFiles(guid, saves) {
+		var ask = ++modAsk, steam = (data && data.steamId) || '<SteamID>';
+		var asks = [
+			['Item history (mod: item_history/' + steam + '.json)', 'itemhistory', null, function (d) { return d.history; }],
+			['Last inventory (mod: last_inventory/' + steam + '.json)', 'lastinventory', null, function (d) { return { at: d.at ? new Date(d.at * 1000).toISOString() : null, inventory: d.inventory }; }],
+		].concat(saves.map(function (id) {
+			return ['Death save (mod: deaths/' + id + '.json)', 'deathsave', { save: id }, function (d) { return d.save; }];
+		}));
+		modFiles = asks.map(function (a) { return { title: a[0], note: 'asking recon-mod…', data: null }; });
+		render();
+		await Promise.all(asks.map(async function (a, i) {
+			var f = { title: a[0], note: '', data: null };
+			try { f.data = a[3](await askMod(guid, a[1], a[2])); f.note = 'read from the game server at ' + new Date().toLocaleTimeString(); }
+			catch (e) { f.note = e.message; }
+			if (ask !== modAsk || guid !== current) return;
+			modFiles[i] = f;
+			render();
+		}));
 	}
 
 	async function loadPlayer() {
@@ -209,8 +253,10 @@ html[data-theme]:not([data-theme="default"]) table.vars th, html[data-theme]:not
 				return;
 			}
 			lastJSON = text;
+			var fresh = !data || data.guid !== d.guid || modFiles.length === 0;
 			data = d;
 			render();
+			if (fresh) loadModFiles(guid, d.modSaves || []);
 			document.getElementById('devwhen').textContent = 'Read at ' + new Date().toLocaleTimeString();
 		} catch (e) { /* the status bar shows the connection */ }
 	}
@@ -246,6 +292,7 @@ html[data-theme]:not([data-theme="default"]) table.vars th, html[data-theme]:not
 		var b = this;
 		b.disabled = true;
 		lastJSON = '';
+		modFiles = [];
 		await Promise.all([loadList(), loadPlayer()]);
 		b.disabled = false;
 	};

@@ -9,19 +9,14 @@ async function loadHistory() {
 	if (!g) return;
 	histFor = g;
 	msg.textContent = 'Asking the server…';
-	let id;
-	try { id = (await api('POST', '/api/mod/players/' + g + '/itemhistory')).command.id; }
-	catch (e) { if (ask === histAsk) { msg.textContent = e.message; setHTML(document.getElementById('histList'), ''); } return; }
-	for (let i = 0; i < 30 && ask === histAsk; i++) {
-		await new Promise(r => setTimeout(r, 500));
-		let d;
-		try { d = await api('GET', '/api/mod/itemhistory/' + id); } catch (e) { continue; }
+	try {
+		const d = await askMod(g, 'itemhistory');
 		if (ask !== histAsk || g !== selGuid) return;
-		const st = d.command.status;
-		if (st === 'done') { msg.textContent = ''; renderHistory(d.history || []); return; }
-		if (st === 'failed' || st === 'expired') { msg.textContent = d.command.error || 'The server didn\'t answer.'; return; }
+		msg.textContent = '';
+		renderHistory(d.history || []);
+	} catch (e) {
+		if (ask === histAsk) { msg.textContent = e.message; setHTML(document.getElementById('histList'), ''); }
 	}
-	if (ask === histAsk) msg.textContent = 'The server didn\'t answer.';
 }
 
 function renderHistory(slots) {

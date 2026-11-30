@@ -9,12 +9,12 @@ const DEATH_KINDS = [['', 'All'], ['player', 'By players'], ['infected', 'Infect
 
 function deathKindOf(e) { const c = CAUSES[(e.detail && e.detail.cause) || '']; return c ? c[0] : 'other'; }
 
-// saveFor is the inventory saved at death e (for Restore…): the save of
-// their death record within 10 s of it.
+// saveFor is death e's record when the mod saved what they had then (for
+// Restore…): their death within 10 s of it, with a saveId.
 function saveFor(e) {
 	if (!detail || actFor !== selGuid) return null;
-	const at = Date.parse(e.at), k = (detail.recentKills || []).find(r => r.victimGuid === selGuid && Math.abs(Date.parse(r.at) - at) <= 10000);
-	return k ? (detail.saves || []).find(sv => sv.killId === k.id) : null;
+	const at = Date.parse(e.at);
+	return (detail.recentKills || []).find(r => r.victimGuid === selGuid && r.saveId && Math.abs(Date.parse(r.at) - at) <= 10000) || null;
 }
 // Map marks: [symbol (text, or SVG: a death is the Deaths layer's red X), color].
 const ACT_MARK = { hit: ['✚', '#fdd663'], hurt: ['✖', '#f28b82'], kill: ['⚔', '#f28b82'], death: [DEATH_SVG, '#f28b82'], join: ['▶', '#81c995'],
@@ -56,7 +56,7 @@ function renderActivity() {
 	setHTML(document.getElementById('actList'), shown.length ? shown.map(e => {
 		const [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'];
 		const save = e.kind === 'death' && saveFor(e);
-		const rs = save ? '<button type="button" class="rs" data-save="' + save.id + '" title="Give back chosen items from what they had (' + save.items + ' items' +
+		const rs = save ? '<button type="button" class="rs" data-kill="' + save.id + '" title="Give back chosen items from what they had (' + save.saveItems + ' items' +
 			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
 		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
 			'<td><span style="color:' + col + '">' + sym + '</span> ' + esc(e.text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
@@ -76,8 +76,8 @@ document.getElementById('actDeathKinds').addEventListener('click', e => {
 // Clicking an event shows its spot on the big map, with the trail; Restore…
 // opens what they had when they died.
 document.getElementById('actList').addEventListener('click', e => {
-	const rb = e.target.closest('[data-save]');
-	if (rb) { openRestore(+rb.dataset.save); return; }
+	const rb = e.target.closest('[data-kill]');
+	if (rb) { const k = (detail.recentKills || []).find(r => r.id === +rb.dataset.kill); if (k) openRestore(k); return; }
 	const r = e.target.closest('[data-actid]');
 	if (!r || !actData) return;
 	const ev = actData.events.find(o => o.id === +r.dataset.actid);

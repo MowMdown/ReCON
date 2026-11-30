@@ -2,6 +2,7 @@
 
 function openPlayer(guid) {
 	map.closePopup(plPopup);
+	lastInv = null; // an offline player's last inventory is asked for again
 	resetMini();
 	calMode = false; calNote = '';
 	drag = null; pending = {}; staged = {};
@@ -363,15 +364,46 @@ function renderInv(p) {
 
 NARROW_INV.addEventListener('change', () => { if (selGuid) renderInv(byGuid[selGuid]); });
 
+// askMod asks the mod for one of player g's files on the game server (what:
+// itemhistory, deathsave, lastinventory; body: {save} for a deathsave) and
+// waits for the answer (a sync or two). It gives the answer, or throws why not.
+async function askMod(g, what, body) {
+	const id = (await api('POST', '/api/mod/players/' + g + '/lookup/' + what, body || {})).command.id;
+	for (let i = 0; i < 30; i++) {
+		await new Promise(r => setTimeout(r, 500));
+		let d;
+		try { d = await api('GET', '/api/mod/lookup/' + id); } catch (e) { continue; }
+		const st = d.command.status;
+		if (st === 'done') return d;
+		if (st === 'failed' || st === 'expired') throw new Error(d.command.error || 'The server didn\'t answer.');
+	}
+	throw new Error('The server didn\'t answer.');
+}
+
+// lastInv is an offline player's last known inventory, asked of the mod
+// once while their dialog stays on them: {guid, inv: {items, at} or null
+// while asking, err}.
+let lastInv = null;
+
+function askLastInv(g) {
+	if (lastInv && lastInv.guid === g) return;
+	const mine = lastInv = { guid: g, inv: null, err: '' };
+	askMod(g, 'lastinventory').then(d => {
+		mine.inv = d.at ? { items: d.inventory || [], at: d.at * 1000 } : { items: [], at: 0 };
+	}).catch(e => { mine.err = e.message; }).finally(() => { if (selGuid === g) renderInv(byGuid[g]); });
+}
+
 function renderInvBody(p) {
 	invRoot = null;
 	const list = document.getElementById('iList'), det = document.getElementById('iDet'), when = document.getElementById('invWhen');
-	// Until the live inventory comes (or while they're offline): the last known one.
-	const live = detail && detail.inventory, cached = !live && detail && detail.lastInventory;
-	const inv = live || cached;
-	if (!p && !cached) {
+	// Offline: their last known inventory, from the mod's file.
+	if (!p && selGuid) askLastInv(selGuid);
+	const live = p && detail && detail.inventory, cached = !p && lastInv && lastInv.guid === selGuid ? lastInv : null;
+	const inv = live || (cached && cached.inv && cached.inv.at ? cached.inv : null);
+	if (!p && !inv) {
 		when.textContent = '';
-		setHTML(list, '<div class="empty">They aren\'t on the server now.</div>');
+		setHTML(list, '<div class="empty">' + (cached && cached.err ? esc(cached.err) : cached && cached.inv ? 'They aren\'t on the server now, and nothing was kept of what they had.'
+			: 'They aren\'t on the server now. Asking the server what they had…') + '</div>');
 		setHTML(det, '');
 		return;
 	}
@@ -390,7 +422,7 @@ function renderInvBody(p) {
 		setHTML(det, '');
 		return;
 	}
-	when.textContent = cached ? '· as of ' + agoText(inv.at) + (p ? ' · loading…' : ' (last known)')
+	when.textContent = !p ? '· as of ' + agoText(inv.at) + ' (last known)'
 		: '· updated ' + Math.max(0, Math.round((Date.now() - new Date(inv.at)) / 1000)) + ' s ago';
 
 	const path = invSel != null ? pathTo(items, invSel) : null;
@@ -487,19 +519,24 @@ const CAUSES = {
 
 // Ticking an item ticks what is in and on it; Select all leaves out what was
 // given back already.
-let restoreSave = null;
+let restoreSave = null; // {kill: its id, items, restored}
 
-async function openRestore(id) {
-	const tree = document.getElementById('rTree');
+// openRestore opens the Restore dialog for kill k (a death of selGuid's
+// with a saveId): the save is asked of the mod, which keeps it.
+async function openRestore(k) {
+	const tree = document.getElementById('rTree'), g = selGuid;
 	restoreSave = null;
 	document.getElementById('rErr').textContent = '';
-	tree.innerHTML = '<div class="muted">Loading…</div>';
+	document.getElementById('rSub').textContent = '';
+	tree.innerHTML = '<div class="muted">Asking the server…</div>';
 	document.getElementById('rModal').style.display = 'flex';
-	try { restoreSave = (await api('GET', '/api/mod/saves/' + id)).save; }
+	let save;
+	try { save = (await askMod(g, 'deathsave', { save: k.saveId })).save; }
 	catch (e) { tree.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; return; }
-	const s = restoreSave, p = byGuid[s.guid];
-	document.getElementById('rSub').textContent = (p ? p.name + ' · ' : '') + 'saved at death ' + new Date(s.at).toLocaleString();
-	const done = new Set(s.restoredIds || []);
+	if (g !== selGuid || !save) return;
+	const s = restoreSave = { kill: k.id, items: save.items || [], restored: save.restored || [] }, p = byGuid[g];
+	document.getElementById('rSub').textContent = (p ? p.name + ' · ' : '') + 'saved at death ' + new Date(save.at * 1000).toLocaleString();
+	const done = new Set(s.restored);
 	const node = it => {
 		const kids = (it.attachments || []).concat(it.cargo || []);
 		const extra = qty(it);
@@ -538,7 +575,7 @@ document.getElementById('rGo').addEventListener('click', async () => {
 	const err = document.getElementById('rErr');
 	if (!picked.length) return;
 	err.textContent = '';
-	try { await api('POST', '/api/mod/saves/' + s.id + '/restore', { items: picked }); }
+	try { await api('POST', '/api/mod/kills/' + s.kill + '/restore', { items: picked }); }
 	catch (e) { err.textContent = e.message; return; }
 	closeRestore();
 	poll();

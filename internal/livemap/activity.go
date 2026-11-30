@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -67,6 +68,14 @@ const (
 
 // activityDays is how long points and events are kept (RECON_ACTIVITY_DAYS).
 var activityDays = envInt("RECON_ACTIVITY_DAYS", 3)
+
+// envInt is the environment variable name as a number over 0, or def.
+func envInt(name string, def int) int {
+	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(name))); err == nil && n > 0 {
+		return n
+	}
+	return def
+}
 
 type actPoint struct {
 	at      time.Time
