@@ -429,7 +429,7 @@ function cleanupCat(f) {
 // askCleanArea shows the box just drawn, from a to b, with a popup on it:
 // Redraw (drag another) or Search this Area (the cleanup dialog). Closing
 // the popup any other way drops the box too.
-const areaPopup = L.popup({ autoPan: false, offset: [0, -2] });
+const areaPopup = L.popup({ autoPan: false, offset: [0, -2], centered: true }); // always in the middle of the screen
 let areaRect = null, areaAB = null;
 areaPopup.on('remove', () => { if (areaRect) { areaRect.remove(); areaRect = null; } });
 
@@ -494,7 +494,24 @@ function drawCleanMap(fit) {
 	if (cleanTab !== 'map' || !cleanBox) return;
 	const el = document.getElementById('cMap');
 	if (!cleanMap) {
-		cleanMap = L.map(el, { crs: L.CRS.Simple, preferCanvas: true, zoomSnap: 0, zoomDelta: 0.5, minZoom: -6, maxZoom: 3, attributionControl: false, boxZoom: false, keyboard: false });
+		// Zooms like the big map: the same wheel, limits and +/- steps.
+		cleanMap = L.map(el, { crs: L.CRS.Simple, preferCanvas: true, zoomSnap: 0, minZoom: -6, maxZoom: zoomForBar(SCALE_STEPS[0]),
+			scrollWheelZoom: false, doubleClickZoom: false, attributionControl: false, boxZoom: false, keyboard: false, zoomControl: false });
+		smoothWheel(cleanMap, el);
+		cleanMap.on('dblclick', e => cleanMap.setZoomAround(e.containerPoint, cleanMap.getZoom() + (e.originalEvent.shiftKey ? -1 : 1)));
+		L.control.zoom({ position: 'bottomright' }).addTo(cleanMap);
+		// Recenter: back to the whole box.
+		const Recenter = L.Control.extend({
+			options: { position: 'topright' },
+			onAdd() {
+				const bar = L.DomUtil.create('div', 'leaflet-bar recenter'), a = L.DomUtil.create('a', '', bar);
+				a.href = '#'; a.setAttribute('role', 'button'); a.textContent = 'Recenter'; a.title = 'Zoom back out to the area searched';
+				L.DomEvent.disableClickPropagation(bar);
+				L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); if (cleanBox) cleanMap.fitBounds([[cleanBox.z, cleanBox.x], [cleanBox.z2, cleanBox.x2]], { padding: [16, 16] }); });
+				return bar;
+			},
+		});
+		new Recenter().addTo(cleanMap);
 		cleanMapBox = L.layerGroup().addTo(cleanMap);
 		cleanMarks = L.layerGroup().addTo(cleanMap);
 	}
