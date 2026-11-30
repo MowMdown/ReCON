@@ -133,6 +133,8 @@ var state struct {
 	refused    string // the last refusal logged, so it isn't logged every second
 	// What the last cleanup searches found, by command id (cleanupFound).
 	found map[int][]Found
+	// The last item histories the mod sent, by command id (ItemHistory).
+	history map[int][]HistorySlot
 }
 
 // keySource is the RCON password the mod must send (read on every sync,
@@ -291,13 +293,16 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		if c.Action == "cleanup" && c.Value == 0 {
 			keepFound(c.ID, r.Found)
 		}
+		if c.Action == "itemHistory" {
+			keepHistory(c.ID, r.History)
+		}
 		if c.RemoveFor != "" && (bool(r.OK) || r.Error == "it's already gone") {
 			forgetCars = append(forgetCars, c.RemoveFor)
 		}
 		if bool(r.OK) && c.ChatCar && r.Entity != "" {
 			chatCars = append(chatCars, chatCarResult{c.GUID, r.Entity, c.Text})
 		}
-		if r.OK && c.GUID != "" {
+		if r.OK && c.GUID != "" && c.Action != "itemHistory" { // a lookup isn't an admin action
 			done = append(done, *c)
 		}
 		if !r.OK {
@@ -889,6 +894,72 @@ func CleanupFound(id int) (CommandStatus, []Found, bool) {
 	for _, c := range state.commands {
 		if c.ID == id && c.Action == "cleanup" {
 			return *c, state.found[id], true
+		}
+	}
+	return CommandStatus{}, nil, false
+}
+
+// ItemHistoryMod is the oldest recon-mod that keeps item histories.
+const ItemHistoryMod = "1.0.7"
+
+// QueueItemHistory asks the mod for a player's item history, online or
+// not (their SteamID from the players table when they're offline).
+func QueueItemHistory(guid string, now time.Time) (CommandStatus, error) {
+	guid = strings.ToLower(guid)
+	steam := steamIDOf(guid)
+	state.Lock()
+	defer state.Unlock()
+	if !connected(now) {
+		return CommandStatus{}, errors.New("recon-mod isn't connected")
+	}
+	if !modAtLeast(state.mod, ItemHistoryMod) {
+		return CommandStatus{}, errors.New("item history needs recon-mod " + ItemHistoryMod + " or later")
+	}
+	if p, ok := state.players[guid]; ok {
+		steam = p.SteamID
+	}
+	if steam == "" {
+		return CommandStatus{}, errors.New("ReCON has no SteamID for them yet")
+	}
+	return add(Command{Action: "itemHistory", SteamID: steam}, guid, now), nil
+}
+
+// steamIDOf is the SteamID64 ReCON keeps for guid ("" none).
+func steamIDOf(guid string) string {
+	if db == nil {
+		return ""
+	}
+	var s string
+	if err := db.QueryRow(`SELECT COALESCE(steam_id, '') FROM players WHERE lower(guid) = lower(?)`, guid).Scan(&s); err != nil {
+		return ""
+	}
+	return s
+}
+
+// keepHistory keeps an item history the mod sent (state is locked), the
+// last few only.
+func keepHistory(id int, h []HistorySlot) {
+	if state.history == nil {
+		state.history = map[int][]HistorySlot{}
+	}
+	if h == nil {
+		h = []HistorySlot{}
+	}
+	state.history[id] = h
+	for k := range state.history {
+		if k < id-20 {
+			delete(state.history, k)
+		}
+	}
+}
+
+// ItemHistory is an itemHistory command's status and, once done, the history.
+func ItemHistory(id int) (CommandStatus, []HistorySlot, bool) {
+	state.Lock()
+	defer state.Unlock()
+	for _, c := range state.commands {
+		if c.ID == id && c.Action == "itemHistory" {
+			return *c, state.history[id], true
 		}
 	}
 	return CommandStatus{}, nil, false

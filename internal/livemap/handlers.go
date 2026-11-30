@@ -212,6 +212,33 @@ func handleModCleanup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": c, "found": found})
 }
 
+// handleModItemHistoryAsk serves POST /api/mod/players/{guid}/itemhistory:
+// ask the mod for their item history (see GET /api/mod/itemhistory/{id}).
+func handleModItemHistoryAsk(w http.ResponseWriter, r *http.Request) {
+	cs, err := QueueItemHistory(r.PathValue("guid"), time.Now())
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": cs})
+}
+
+// handleModItemHistory serves GET /api/mod/itemhistory/{id}: the ask's
+// status and, once the mod answered, the history.
+func handleModItemHistory(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such request")
+		return
+	}
+	c, h, ok := ItemHistory(id)
+	if !ok {
+		fail(w, http.StatusNotFound, "no such request")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": c, "history": h})
+}
+
 // handleModWorld serves POST /api/mod/world/{action}: queue one of
 // WorldActions (see checkWorld for each one's fields).
 func handleModWorld(w http.ResponseWriter, r *http.Request) {

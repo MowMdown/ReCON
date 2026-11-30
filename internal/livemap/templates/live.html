@@ -77,6 +77,7 @@
 			<button type="button" role="tab" data-ptab="inventory">Inventory</button>
 			<button type="button" role="tab" data-ptab="spawn">Spawn Item</button>
 			<button type="button" role="tab" data-ptab="activity">Activity</button>
+			<button type="button" role="tab" data-ptab="history">Item History</button>
 		</div>
 		<div class="ppane" data-ppane="stats">
 		<div class="statgrid">
@@ -140,6 +141,10 @@
 		<div class="killkinds" id="actKinds" role="group" aria-label="Show only"></div>
 		<div class="killkinds" id="actDeathKinds" role="group" aria-label="Deaths: show only"></div>
 		<table class="dt kills"><tbody id="actList"></tbody></table>
+		</div>
+		<div class="ppane" data-ppane="history" hidden>
+		<div class="muted histnote">The last 5 items put in each slot, newest first. <span id="histMsg"></span></div>
+		<table class="dt hist"><tbody id="histList"></tbody></table>
 		</div>
 		<div class="dlg-err" id="pErr"></div>
 		<div class="lastact" id="pLast"></div>

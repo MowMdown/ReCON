@@ -266,6 +266,23 @@ type Result struct {
 	Count int `json:"count"`
 	// cleanup search: what it found (the mod sends at most 1000).
 	Found []Found `json:"found"`
+	// itemHistory (recon-mod 1.0.7 on): the player's last items in each slot.
+	History []HistorySlot `json:"history"`
+}
+
+// HistorySlot is one of a player's slots and the last items put in it,
+// newest first (ReCON_HistorySlot).
+type HistorySlot struct {
+	Slot  string        `json:"slot"`
+	Items []HistoryItem `json:"items"`
+}
+
+// HistoryItem is an item put in a slot (ReCON_HistoryItem).
+type HistoryItem struct {
+	Type string `json:"type"`
+	Name string `json:"name"`
+	PID  string `json:"pid"`
+	At   int64  `json:"at"` // unix seconds
 }
 
 // Found is one thing a cleanup search found (ReCON_Found).

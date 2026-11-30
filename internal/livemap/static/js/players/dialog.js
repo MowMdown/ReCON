@@ -60,6 +60,7 @@ function showPTab(name) {
 	document.querySelectorAll('#pModal .ppane').forEach(p => p.hidden = p.dataset.ppane !== name);
 	if (name === 'spawn') loadItems();
 	if (name === 'activity') loadActivity();
+	if (name === 'history') loadHistory();
 }
 
 document.getElementById('pTabs').addEventListener('click', e => {

@@ -166,6 +166,14 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .killkinds button { margin: 0; padding: 2px 10px; font-size: 12px; border-radius: 10px; background: transparent; border: 1px solid var(--lm-line); color: var(--lm-muted); }
 .killkinds button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
 
+/* Item History tab */
+.histnote { font-size: 12.5px; margin-bottom: 8px; }
+.pbox table.hist td { vertical-align: top; }
+.pbox table.hist td.sl { white-space: nowrap; width: 1%; color: var(--lm-muted); }
+.pbox table.hist .hi { white-space: nowrap; }
+.pbox table.hist .hi small { color: var(--lm-muted); }
+.pbox table.hist .sep { color: var(--lm-muted); margin: 0 6px; }
+
 /* Activity tab and trail */
 .actbar { gap: 8px; margin-bottom: 10px; }
 .actbar .killbtn, .actbar .askpair { margin: 0 0 0 auto; }
