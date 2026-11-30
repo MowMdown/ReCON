@@ -5,7 +5,9 @@ th, td { padding: 9px; height: 42px; border-bottom: 1px solid #333; text-align: 
 th { font-size: 14px; }
 button { margin-right: 5px; padding: 6px 10px; }
 #status { margin-bottom: 15px; color: #aaa; }
-.modal { display: none; position: fixed; inset: 0; background: #0009; align-items: center; justify-content: center; }
+.modal { display: none; position: fixed; inset: 0; background: #0009; align-items: center; justify-content: center; overscroll-behavior: contain; }
+/* While a dialog is open the page behind it doesn't scroll (see the status bar's script). */
+html.modal-open, html.modal-open body { overflow: hidden !important; }
 .box { background: #222; padding: 20px; border-radius: 8px; width: min(420px, 90vw); }
 input, textarea { box-sizing: border-box; width: 100%; margin: 6px 0 14px; padding: 9px; background: #111; color: #eee; border: 1px solid #555; }
 /* Text fields: no browser focus highlight; the blinking cursor shows which
@@ -168,6 +170,26 @@ function pageMsg(id, text, kind) {
 	check();
 	setInterval(check, 5000);
 })();
+
+// While any dialog is open (a .modal showing, or a <dialog open>), the page
+// behind it doesn't scroll: html gets .modal-open. Watched on every page,
+// so each page's own open and close code needs nothing. Map popups aren't
+// dialogs and are left alone.
+(function () {
+	var queued = false;
+	function update() {
+		queued = false;
+		var open = !!document.querySelector('dialog[open]');
+		if (!open) {
+			var ms = document.querySelectorAll('.modal');
+			for (var i = 0; i < ms.length && !open; i++) open = getComputedStyle(ms[i]).display !== 'none';
+		}
+		document.documentElement.classList.toggle('modal-open', open);
+	}
+	function schedule() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+	new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'open', 'hidden'] });
+	update();
+})();
 </script>{{end}}
 
 {{define "reorder"}}<script>
@@ -312,7 +334,7 @@ shown grayed out as the placeholders. Save sends only the sections whose
 fields changed (RCON also when it isn't connected, to try again), then fires
 "recon-settings-saved" on window with detail {rcon, server} so the page can
 reload. */}}<style>
-#settingsModal { z-index: 50; } /* above the pages' positioned boxes */
+#settingsModal { z-index: 1000; } /* above the pages' positioned boxes and the status line (900) */
 .setbox { width: min(480px, 92vw); max-height: 92vh; overflow-y: auto; box-sizing: border-box; }
 .setbox h2 { margin: 0 0 14px; }
 .setbox h3 { margin: 0 0 4px; font-size: 15px; }
@@ -456,6 +478,7 @@ var openSettings, closeSettings, saveSettings;
 {{define "console"}}{{/* The RCON Console dialog shared by the Players and Server Info
 pages (GET/POST /api/console): openConsole() opens it. Its log-line helpers
 and dialog styles are also used by the Players page's Message dialog. */}}<style>
+#consoleModal { z-index: 1000; } /* above the pages' positioned boxes and the status line (900) */
 /* Console and Message dialogs: wider boxes on the shared .modal overlay. */
 .dlg { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
 .dlg.console { width: min(920px, 94vw); }

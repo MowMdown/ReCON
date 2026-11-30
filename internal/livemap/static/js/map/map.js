@@ -36,12 +36,12 @@ const POPUP_TOP = 6, POPUP_GAP = 8, POPUP_SMALL_W = 560, POPUP_SMALL_H = 480;
 	// On a small map (a phone: narrower than POPUP_SMALL_W or lower than
 	// POPUP_SMALL_H) the big map's popups open as a card in the middle of the
 	// screen, in front of the map, not tied to the marker. A tap beside it
-	// closes it.
+	// closes it. A popup made with { centered: true } always opens that way.
 	const add = L.Popup.prototype.onAdd, rem = L.Popup.prototype.onRemove, pos = L.Popup.prototype._updatePosition, anim = L.Popup.prototype._animateZoom;
 	L.Popup.prototype.onAdd = function (m) {
 		add.call(this, m);
 		const s = m.getSize();
-		this._centered = m === map && (s.x < POPUP_SMALL_W || s.y < POPUP_SMALL_H);
+		this._centered = m === map && (this.options.centered || s.x < POPUP_SMALL_W || s.y < POPUP_SMALL_H);
 		this._container.classList.toggle('centered', this._centered);
 		if (!this._centered) return;
 		let wrap = document.getElementById('popWrap');

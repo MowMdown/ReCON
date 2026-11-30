@@ -69,6 +69,7 @@ html[data-theme]:not([data-theme="default"]) .gridlbl span { border-color: var(-
 #cModal .splist { max-height: min(640px, 62vh); overflow-x: hidden; }
 #cModal .cpane[hidden] { display: none; }
 /* The Map tab: the area searched, as tall as the list. */
+#cMap .recenter a { width: auto; padding: 0 10px; font-size: 12.5px; }
 #cMap { height: min(640px, 62vh); background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 6px; }
 #cModal .crow { box-sizing: border-box; min-width: 0; } /* a label, not a button: padding inside the width */
 #cModal .crow input { width: auto; margin: 0 6px 0 0; vertical-align: -2px; }

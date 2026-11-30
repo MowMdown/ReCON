@@ -175,7 +175,7 @@ function setBoxMode(on, purpose) {
 	// The status at the top of the map, like Following; a click stops it.
 	const m = document.getElementById('modeBtn');
 	m.hidden = !on;
-	if (on) m.textContent = (boxFor === 'clean' ? 'Search Mode: drag a box around the area' : 'Zoom Mode: drag a box to zoom to it') + ' ✕';
+	if (on) m.textContent = (boxFor === 'clean' ? 'Search Mode' : 'Zoom Mode') + ' ✕';
 	setTouchDrag();
 	edgeBar();
 }
