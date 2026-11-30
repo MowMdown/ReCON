@@ -185,6 +185,7 @@ type Item struct {
 	Quantity    float64 `json:"quantity"`
 	QuantityMax float64 `json:"quantityMax"` // 0: it has no quantity
 	Unit        string  `json:"unit"`        // "rounds", "ml" or ""
+	Liquid      int     `json:"liquid"`      // a liquid container's liquid type (game LIQUID_*), 0 when none (mod 1.0.7 on)
 	Health      float64 `json:"health"`
 	HealthMax   float64 `json:"healthMax"`
 	HealthLevel int     `json:"healthLevel"` // 0 pristine .. 4 ruined

@@ -21,6 +21,7 @@ func TestActivityTrailEventsAndFlags(t *testing.T) {
 	req := syncReq(a, b)
 	req.Events = []Event{
 		{Type: "hit", Victim: steamB, VictimName: "Mossy", Killer: steamA, KillerName: "Wren", Weapon: "M4A1", Zone: "Head", Damage: 40, Distance: 90, X: 1100, Z: 1000},
+		{Type: "hit", Victim: steamA, VictimName: "Wren", Weapon: "ZmbM_HermitSkinny_Beige", Zone: "Torso", Damage: 0.2, Shock: 15, X: 1100, Z: 1000}, // no Health damage: skipped
 		{Type: "kill", Victim: steamB, VictimName: "Mossy", Killer: steamA, KillerName: "Wren", Weapon: "M4A1", Cause: "player", Distance: 1200, X: 1100, Z: 1000},
 	}
 	Sync(req, now.Add(3*time.Second))

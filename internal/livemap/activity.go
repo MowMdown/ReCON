@@ -275,6 +275,9 @@ func eventRows(e Event, now time.Time, staff map[string]int) []actRow {
 	}
 	switch e.Type {
 	case "hit":
+		if e.Damage < 0.5 { // no Health damage (would show "0 dmg"), e.g. most infected hits
+			break
+		}
 		d := map[string]any{"zone": e.Zone, "ammo": e.Ammo, "damage": round1(e.Damage), "blood": math.Round(e.BloodLoss),
 			"shock": round1(e.Shock), "health": round1(e.Health), "weapon": weapon, "distance": math.Round(e.Distance)}
 		far := e.Distance > longShot
