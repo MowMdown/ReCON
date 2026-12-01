@@ -183,33 +183,105 @@ async function saveRaidCool() {
 }
 
 // PvE mode (pve.go): the settings as last saved.
-let pve = { on: false, punish: [], teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0 };
+let pve = { mode: 'off', punish: [], teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0, zones: [], buffer: 0, zoneNotices: false };
+const PVE_MODE_TEXT = { off: 'Nothing happens on PvP.', strict: 'PvE everywhere: acts when a player hurts or kills another player.', mixed: 'PvE, except inside the PvP zones below.' };
 function showPvE() {
-	document.querySelectorAll('#setPvE [data-pveflag]').forEach(b => { const on = !!pve[b.dataset.pveflag]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-	document.querySelectorAll('#pvePunish [data-punish]').forEach(b => { const on = pve.punish.includes(b.dataset.punish); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-	const on = document.getElementById('pveOn'); on.textContent = 'PvE mode: ' + (pve.on ? 'on' : 'off');
-	const r = document.getElementById('pveReason'), m = document.getElementById('pveBan');
+	document.querySelectorAll('#setPvE input[data-pveflag]').forEach(c => { c.checked = !!pve[c.dataset.pveflag]; });
+	document.querySelectorAll('#pvePunish input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
+	document.getElementById('pveMode').value = pve.mode;
+	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as Strict until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
+	document.getElementById('pveZones').hidden = pve.mode !== 'mixed';
+	const r = document.getElementById('pveReason'), m = document.getElementById('pveBan'), bu = document.getElementById('pveBuffer');
 	if (document.activeElement !== r) r.value = pve.reason === 'PvP is against server rules' ? '' : pve.reason;
 	if (document.activeElement !== m) m.value = pve.banMinutes;
-	m.classList.remove('bad');
+	if (document.activeElement !== bu) bu.value = pve.buffer;
+	m.classList.remove('bad'); bu.classList.remove('bad');
+	showZones();
+	drawZones();
+}
+// showZones patches the zone list: rows added or removed, values changed
+// (a field being typed in is left alone).
+function showZones() {
+	const list = document.getElementById('pveZoneList'), want = new Set(pve.zones.map(z => String(z.id)));
+	for (const row of [...list.children]) if (!want.has(row.dataset.zone)) row.remove();
+	if (!pve.zones.length && !list.querySelector('.empty')) list.innerHTML = '<div class="empty muted">No zones yet.</div>';
+	if (pve.zones.length) list.querySelectorAll('.empty').forEach(e => e.remove());
+	for (const z of pve.zones) {
+		let row = list.querySelector('[data-zone="' + z.id + '"]');
+		if (!row) {
+			row = document.createElement('div');
+			row.className = 'inl zrow'; row.dataset.zone = z.id;
+			row.innerHTML = '<input class="grow" data-zf="name" maxlength="40" aria-label="Zone name">' +
+				'<input type="number" data-zf="radius" min="10" max="20000" step="1" style="width:84px" aria-label="Radius in meters"><span class="muted">m</span>' +
+				'<span class="muted zgrid"></span><button type="button" data-zact="show">Show</button><button type="button" data-zact="del">Remove</button>';
+			list.appendChild(row);
+		}
+		const n = row.querySelector('[data-zf="name"]'), rad = row.querySelector('[data-zf="radius"]');
+		if (document.activeElement !== n) n.value = z.name;
+		if (document.activeElement !== rad) rad.value = Math.round(z.radius);
+		row.querySelector('.zgrid').textContent = grid(z.x, z.z);
+	}
+}
+document.getElementById('pveZoneList').addEventListener('change', e => {
+	const f = e.target.dataset.zf, row = e.target.closest('[data-zone]');
+	if (!f || !row) return;
+	const id = +row.dataset.zone, v = f === 'radius' ? Number(e.target.value) : e.target.value.trim();
+	savePvE({ zones: pve.zones.map(z => z.id === id ? { ...z, [f]: v } : z) });
+});
+document.getElementById('pveZoneList').addEventListener('click', e => {
+	const b = e.target.closest('[data-zact]'), row = e.target.closest('[data-zone]');
+	if (!b || !row) return;
+	const id = +row.dataset.zone, z = pve.zones.find(x => x.id === id);
+	if (!z) return;
+	if (b.dataset.zact === 'del') savePvE({ zones: pve.zones.filter(x => x.id !== id) });
+	else { closeLiveSettings(); toggleZones(true); map.fitBounds([[z.z - z.radius, z.x - z.radius], [z.z + z.radius, z.x + z.radius]], { padding: [40, 40] }); }
+});
+// drawZones shows the PvP zones on the map: a layer only in mixed mode,
+// each zone with its buffer dashed around it.
+let zoneLayer = null, zonesOn = layerPref('zones', '1') === '1';
+function toggleZones(on) { zonesOn = on == null ? !zonesOn : on; setLayerPref('zones', zonesOn ? '1' : '0'); drawZones(); }
+function drawZones() {
+	if (!map) return;
+	if (!zoneLayer) zoneLayer = L.layerGroup().addTo(map);
+	zoneLayer.clearLayers();
+	const mixed = pve.mode === 'mixed';
+	document.getElementById('zoneBtn').hidden = !mixed;
+	layerButton('zoneBtn', zonesOn, 'PvP zones');
+	if (!mixed || !zonesOn) return;
+	for (const z of pve.zones) {
+		if (pve.buffer > 0) L.circle([z.z, z.x], { radius: z.radius * (1 + pve.buffer / 100), color: '#f28b82', weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer);
+		L.circle([z.z, z.x], { radius: z.radius, color: '#f28b82', weight: 1.5, fillOpacity: 0.1, interactive: false })
+			.bindTooltip(z.name, { permanent: true, direction: 'center', className: 'zonetip' }).addTo(zoneLayer);
+	}
+}
+// drawPvPZone closes Settings for a drag on the map (view.js); addPvPZone
+// keeps the circle drawn and opens Settings again.
+function drawPvPZone() { closeLiveSettings(); setBoxMode(true, 'zone'); }
+async function addPvPZone(at, radius) {
+	setBoxMode(false);
+	await savePvE({ zones: [...pve.zones, { id: 0, name: '', x: at.lng, z: at.lat, radius: radius }] });
+	toggleZones(true);
+	openLiveSettings('pve');
 }
 async function loadPvE() {
 	try { pve = await api('GET', '/api/mod/pve'); showPvE(); } catch (e) { }
 }
 async function savePvE(change) {
-	const err = document.getElementById('setErr'), m = document.getElementById('pveBan');
-	const next = { ...pve, punish: [...pve.punish], ...change, reason: document.getElementById('pveReason').value.trim() };
-	const mins = Number(m.value);
+	const err = document.getElementById('setErr'), m = document.getElementById('pveBan'), bu = document.getElementById('pveBuffer');
+	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: document.getElementById('pveMode').value, ...change, reason: document.getElementById('pveReason').value.trim() };
+	const mins = Number(m.value), buf = Number(bu.value);
 	if (!Number.isInteger(mins) || mins < 0 || mins > 525600) { m.classList.add('bad'); err.textContent = 'Ban minutes are 0 (permanent) to 525600.'; return; }
-	next.banMinutes = mins;
+	if (!Number.isInteger(buf) || buf < 0 || buf > 100) { bu.classList.add('bad'); err.textContent = 'The buffer is 0 to 100%.'; return; }
+	next.banMinutes = mins; next.buffer = buf;
 	err.textContent = '';
-	try { pve = await api('POST', '/api/mod/pve', next); showPvE(); }
+	try { pve = await api('POST', '/api/mod/pve', next); }
 	catch (e) { err.textContent = e.message; }
+	showPvE(); // a failed save puts the fields back
 }
-document.getElementById('setPvE').addEventListener('click', e => {
-	const f = e.target.closest('[data-pveflag]'), p = e.target.closest('[data-punish]');
-	if (f) savePvE({ [f.dataset.pveflag]: !pve[f.dataset.pveflag] });
-	if (p) { const k = p.dataset.punish; savePvE({ punish: pve.punish.includes(k) ? pve.punish.filter(x => x !== k) : [...pve.punish, k] }); }
+document.getElementById('setPvE').addEventListener('change', e => {
+	const c = e.target;
+	if (c.dataset.pveflag) savePvE({ [c.dataset.pveflag]: c.checked });
+	if (c.dataset.punish) { const k = c.dataset.punish; savePvE({ punish: c.checked ? [...pve.punish.filter(x => x !== k), k] : pve.punish.filter(x => x !== k) }); }
 });
 function showSetTab(t) {
 	document.querySelectorAll('#setTabs [data-stab]').forEach(b => { const on = b.dataset.stab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
@@ -218,9 +290,9 @@ function showSetTab(t) {
 }
 document.getElementById('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (b) showSetTab(b.dataset.stab); });
 
-function openLiveSettings() {
+function openLiveSettings(tab) {
 	document.getElementById('setErr').textContent = '';
-	showRaid(); loadRaid(); showPvE(); loadPvE(); showSetTab('raid');
+	showRaid(); loadRaid(); showPvE(); loadPvE(); showSetTab(tab === 'pve' ? 'pve' : 'raid');
 	document.getElementById('setModal').style.display = 'flex';
 }
 function closeLiveSettings() { document.getElementById('setModal').style.display = 'none'; }
@@ -268,6 +340,7 @@ document.addEventListener('keydown', e => {
 for (const [id, close] of DIALOGS) document.getElementById(id).addEventListener('mousedown', e => { if (e.target.id === id) close(); });
 
 initMap();
+loadPvE(); // the PvP zones on the map
 
 map.on('popupclose', e => {
 	confirming = null;

@@ -12,12 +12,14 @@ func pveSetup(t *testing.T, s PvESettings) {
 	setup(t)
 	reset := func() {
 		pve.Lock()
-		pve.s, pve.warned, pve.cut, pve.comp, pve.ruin, pve.kick, pve.ban = PvESettings{}, nil, nil, nil, nil, nil, nil
+		pve.s, pve.warned, pve.cut, pve.comp, pve.ruin, pve.inZone, pve.kick, pve.ban = PvESettings{}, nil, nil, nil, nil, nil, nil, nil
 		pve.Unlock()
 	}
 	reset()
 	t.Cleanup(reset)
-	s.On = true
+	if s.Mode == "" {
+		s.Mode = pveStrict
+	}
 	if err := checkPvE(&s); err != nil {
 		t.Fatal(err)
 	}
@@ -200,5 +202,108 @@ func TestPvESettingsChecked(t *testing.T) {
 	s := PvESettings{Punish: []string{"kick", "kick", "ban"}, Reason: "  no  "}
 	if err := checkPvE(&s); err != nil || !slices.Equal(s.Punish, []string{"kick", "ban"}) || s.Reason != "no" {
 		t.Errorf("%+v, %v", s, err)
+	}
+}
+
+func TestPvEMixedZones(t *testing.T) {
+	zone := PvPZone{Name: "Tisy", X: 1000, Z: 1000, Radius: 100}
+	pveSetup(t, PvESettings{Mode: pveMixed, Zones: []PvPZone{zone}, Buffer: 50, Bleed: true})
+	now := time.Now()
+	seen := map[int]bool{}
+	cut := func(at time.Duration, ax, vx float64) []string {
+		a := PlayerState{SteamID: steamA, Name: "A", Alive: true, X: ax, Z: 1000}
+		b := PlayerState{SteamID: steamB, Name: "B", Alive: true, X: vx, Z: 1000}
+		req := syncReq(a, b)
+		e := hit(steamA, steamB, 50)
+		e.X, e.Z = vx, 1000
+		req.Events = []Event{e}
+		Sync(req, now.Add(at))
+		return pveDid(steamA, seen)
+	}
+	if got := cut(0, 1000, 1050); len(got) != 0 {
+		t.Errorf("both in the zone: %v", got)
+	}
+	if got := cut(2*time.Second, 1140, 1000); len(got) != 0 {
+		t.Errorf("the attacker in the buffer (140 m of 150): %v", got)
+	}
+	if got := cut(4*time.Second, 1200, 1000); !slices.Equal(got, []string{"curse bleed"}) {
+		t.Errorf("the attacker outside: %v", got)
+	}
+	if got := cut(6*time.Second, 1000, 1200); !slices.Equal(got, []string{"curse bleed"}) {
+		t.Errorf("the victim outside: %v", got)
+	}
+	// PvE mode ignores the zones.
+	pve.Lock()
+	pve.s.Mode = pveStrict
+	pve.Unlock()
+	if got := cut(8*time.Second, 1000, 1050); !slices.Equal(got, []string{"curse bleed"}) {
+		t.Errorf("PvE mode in a zone: %v", got)
+	}
+}
+
+func TestPvEZoneNotices(t *testing.T) {
+	pveSetup(t, PvESettings{Mode: pveMixed, Zones: []PvPZone{{Name: "Tisy", X: 1000, Z: 1000, Radius: 100}}, Buffer: 100, ZoneNotices: true})
+	now := time.Now()
+	seen := map[int]bool{}
+	at := func(sec int, x float64) []string {
+		Sync(syncReq(PlayerState{SteamID: steamA, Name: "A", Alive: true, X: x, Z: 1000}), now.Add(time.Duration(sec)*time.Second))
+		return pveDid(steamA, seen)
+	}
+	if got := at(0, 1500); len(got) != 0 {
+		t.Fatalf("outside: %v", got)
+	}
+	if got := at(1, 1150); len(got) != 0 {
+		t.Fatalf("in the buffer only (notices use the zone's own edge): %v", got)
+	}
+	if got := at(2, 1050); !slices.Equal(got, []string{"message You entered the PvP zone Tisy. PvP is allowed here."}) {
+		t.Fatalf("entering: %v", got)
+	}
+	if got := at(3, 1060); len(got) != 0 {
+		t.Fatalf("still in: %v", got)
+	}
+	if got := at(4, 1300); !slices.Equal(got, []string{"message You left the PvP zone Tisy."}) {
+		t.Fatalf("leaving: %v", got)
+	}
+}
+
+func TestPvEZonesChecked(t *testing.T) {
+	for _, s := range []PvESettings{{Mode: "pvp"}, {Buffer: 101}, {Zones: []PvPZone{{X: 0, Z: 5, Radius: 50}}}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 5}}}} {
+		if checkPvE(&s) == nil {
+			t.Errorf("%+v passed", s)
+		}
+	}
+	s := PvESettings{Zones: []PvPZone{{ID: 4, X: 5, Z: 5, Radius: 50}, {Name: " Tisy ", X: 5, Z: 5, Radius: 50}}}
+	if err := checkPvE(&s); err != nil || s.Mode != pveOff || s.Zones[1].ID != 5 || s.Zones[0].Name != "Zone 4" || s.Zones[1].Name != "Tisy" {
+		t.Errorf("%+v, %v", s, err)
+	}
+}
+
+func TestPvELoadsTheOldOnSwitch(t *testing.T) {
+	setup(t)
+	openTestDB(t)
+	if err := openMapState(db); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pve.Lock(); pve.s = PvESettings{}; pve.Unlock() })
+	if _, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('pve', '{"on":true,"punish":["warn"]}')`); err != nil {
+		t.Fatal(err)
+	}
+	loadPvE()
+	if s := PvE(); s.Mode != pveStrict || !slices.Equal(s.Punish, []string{"warn"}) {
+		t.Errorf("loaded %+v", s)
+	}
+}
+
+func TestPvEMixedWithoutZonesIsStrict(t *testing.T) {
+	pveSetup(t, PvESettings{Mode: pveMixed, Buffer: 100, Bleed: true, ZoneNotices: true})
+	a := PlayerState{SteamID: steamA, Name: "A", Alive: true, X: 1000, Z: 1000}
+	b := PlayerState{SteamID: steamB, Name: "B", Alive: true, X: 1000, Z: 1000}
+	req := syncReq(a, b)
+	e := hit(steamA, steamB, 50)
+	e.X, e.Z = 1000, 1000
+	req.Events = []Event{e}
+	Sync(req, time.Now())
+	if got := pveDid(steamA, map[int]bool{}); !slices.Equal(got, []string{"curse bleed"}) {
+		t.Errorf("no zones drawn: %v, want the strict rules", got)
 	}
 }

@@ -2,7 +2,9 @@ package livemap
 
 // pve.go is PvE mode: a player who hurts or kills another player is warned,
 // cut and punished, and the one they killed can be put back where they died
-// (their gear is left to an admin). It runs on the mod's events, with the mod's
+// (their gear is left to an admin). That is strict mode; mixed mode is the
+// same outside the PvP zones drawn on the Live Map: PvP is allowed when attacker and victim are
+// both in a zone (made larger by the buffer). It runs on the mod's events, with the mod's
 // own player actions; nothing here is in the mod.
 
 import (
@@ -31,17 +33,42 @@ const (
 	pveMaxReason     = 200
 	pveMaxBanMinutes = 525600 // a year
 	pveTitle         = "PvE Server"
+	pveZoneTitle     = "PvP Zone"
+	pveMaxZones      = 50
+	pveMaxZoneName   = 40
+	pveMinRadius     = 10
+	pveMaxRadius     = 20000
 )
+
+// PvE modes.
+const (
+	pveOff    = "off"
+	pveStrict = "strict" // PvE everywhere
+	pveMixed  = "mixed"  // PvE outside the PvP zones
+)
+
+// PvPZone is a circle where PvP is allowed in mixed mode (x and z in
+// meters, as the map's).
+type PvPZone struct {
+	ID     int     `json:"id"`
+	Name   string  `json:"name"`
+	X      float64 `json:"x"`
+	Z      float64 `json:"z"`
+	Radius float64 `json:"radius"`
+}
 
 // PvESettings is PvE mode as set on the Live Map (kept in live_map_state).
 type PvESettings struct {
-	On          bool     `json:"on"`
-	Punish      []string `json:"punish"`      // the punishments to pick from
-	Teleport    bool     `json:"teleport"`    // put the victim back where they died
-	Bleed       bool     `json:"bleed"`       // every PvP hit cuts the attacker
-	HitWarnings bool     `json:"hitWarnings"` // warn an attacker when they hit a player
-	Reason      string   `json:"reason"`      // the kick and ban reason
-	BanMinutes  int      `json:"banMinutes"`  // 0: permanent
+	Mode        string    `json:"mode"`        // off, strict or mixed
+	Zones       []PvPZone `json:"zones"`       // mixed: where PvP is allowed
+	Buffer      int       `json:"buffer"`      // mixed: % added to each zone's radius for the PvP check (0-100)
+	ZoneNotices bool      `json:"zoneNotices"` // mixed: tell a player when they enter or leave a zone
+	Punish      []string  `json:"punish"`      // the punishments to pick from
+	Teleport    bool      `json:"teleport"`    // put the victim back where they died
+	Bleed       bool      `json:"bleed"`       // every PvP hit cuts the attacker
+	HitWarnings bool      `json:"hitWarnings"` // warn an attacker when they hit a player
+	Reason      string    `json:"reason"`      // the kick and ban reason
+	BanMinutes  int       `json:"banMinutes"`  // 0: permanent
 }
 
 // pveComp is a victim to put back where they died once they respawn.
@@ -59,6 +86,7 @@ var pve struct {
 	cut    map[string]time.Time // attacker GUID: last bleed cut
 	comp   map[string]*pveComp  // victim GUID
 	ruin   map[string]time.Time // killer GUID: asked for their inventory then
+	inZone map[string]int       // player GUID: the zone they are in (0: none), for notices
 	kick   func(guid, reason string) error
 	ban    func(guid, name string, minutes int, reason string) error
 }
@@ -72,6 +100,10 @@ func PvE() PvESettings {
 
 func pveCopy(s PvESettings) PvESettings {
 	s.Punish = append([]string{}, s.Punish...)
+	s.Zones = append([]PvPZone{}, s.Zones...)
+	if s.Mode == "" {
+		s.Mode = pveOff
+	}
 	if s.Reason == "" {
 		s.Reason = pveDefaultReason
 	}
@@ -99,6 +131,42 @@ func checkPvE(s *PvESettings) error {
 	if s.BanMinutes < 0 || s.BanMinutes > pveMaxBanMinutes {
 		return errors.New("the ban is 0 (permanent) to 525600 minutes")
 	}
+	switch s.Mode {
+	case "":
+		s.Mode = pveOff
+	case pveOff, pveStrict, pveMixed:
+	default:
+		return errors.New("the mode is off, strict or mixed")
+	}
+	if s.Buffer < 0 || s.Buffer > 100 {
+		return errors.New("the zone buffer is 0 to 100%")
+	}
+	if len(s.Zones) > pveMaxZones {
+		return errors.New("50 PvP zones at most")
+	}
+	next := 1
+	for _, z := range s.Zones {
+		next = max(next, z.ID+1)
+	}
+	for i := range s.Zones {
+		z := &s.Zones[i]
+		z.Name = strings.TrimSpace(z.Name)
+		if z.ID <= 0 {
+			z.ID, next = next, next+1
+		}
+		if z.Name == "" {
+			z.Name = "Zone " + strconv.Itoa(z.ID)
+		}
+		if len(z.Name) > pveMaxZoneName {
+			return errors.New("a zone name is 40 characters at most")
+		}
+		if z.X <= 0 || z.Z <= 0 {
+			return errors.New(z.Name + " isn't on the map")
+		}
+		if z.Radius < pveMinRadius || z.Radius > pveMaxRadius {
+			return errors.New(z.Name + "'s radius is 10 to 20000 m")
+		}
+	}
 	return nil
 }
 
@@ -111,13 +179,20 @@ func loadPvE() {
 	if err := db.QueryRow(`SELECT value FROM live_map_state WHERE key = 'pve'`).Scan(&v); err != nil {
 		return
 	}
-	var s PvESettings
-	if err := json.Unmarshal([]byte(v), &s); err != nil || checkPvE(&s) != nil {
+	var s struct {
+		PvESettings
+		On bool `json:"on"` // before the modes: on was strict
+	}
+	err := json.Unmarshal([]byte(v), &s)
+	if err == nil && s.Mode == "" && s.On {
+		s.Mode = pveStrict
+	}
+	if err != nil || checkPvE(&s.PvESettings) != nil {
 		log.Printf("live map: the saved PvE settings are unreadable; PvE mode is off")
 		return
 	}
 	pve.Lock()
-	pve.s = s
+	pve.s = s.PvESettings
 	pve.Unlock()
 }
 
@@ -190,14 +265,23 @@ func runPvE(players map[string]Player, events []Event, now time.Time) {
 	s := pveCopy(pve.s)
 	if pve.warned == nil {
 		pve.warned, pve.cut, pve.comp, pve.ruin = map[string]time.Time{}, map[string]time.Time{}, map[string]*pveComp{}, map[string]time.Time{}
+		pve.inZone = map[string]int{}
 	}
 	pve.Unlock()
-	if !s.On {
+	if s.Mode != pveStrict && s.Mode != pveMixed {
 		pve.Lock()
 		clear(pve.comp)
 		clear(pve.ruin)
+		clear(pve.inZone)
 		pve.Unlock()
 		return
+	}
+	if s.Mode == pveMixed && s.ZoneNotices {
+		pveZoneNotices(s, players, now)
+	} else {
+		pve.Lock()
+		clear(pve.inZone)
+		pve.Unlock()
 	}
 	// Who killed whom this sync: those hits don't warn.
 	killed := map[[2]string]bool{}
@@ -212,6 +296,9 @@ func runPvE(players map[string]Player, events []Event, now time.Time) {
 		}
 		attacker, victim := guidOf(e.Killer), guidOf(e.Victim)
 		if attacker == "" || victim == "" {
+			continue
+		}
+		if s.Mode == pveMixed && pvpAllowed(s, players[attacker], e) {
 			continue
 		}
 		switch e.Type {
@@ -234,6 +321,71 @@ func pvp(e Event) bool {
 		return false
 	}
 	return e.Cause != "admin" && e.Cause != "suicide"
+}
+
+// pvpAllowed says whether, in mixed mode (as strict until a zone is drawn), the attacker (where they are
+// now) and the victim (where they were hit or died) are both in a PvP zone,
+// each zone made larger by the buffer. An attacker ReCON can't place is
+// outside.
+func pvpAllowed(s PvESettings, attacker Player, e Event) bool {
+	if attacker.X <= 0 || attacker.Z <= 0 {
+		return false
+	}
+	grow := 1 + float64(s.Buffer)/100
+	return zoneAt(s.Zones, attacker.X, attacker.Z, grow) != nil && zoneAt(s.Zones, e.X, e.Z, grow) != nil
+}
+
+// zoneAt is the first zone x, z is in, each radius times grow (nil: none).
+func zoneAt(zones []PvPZone, x, z, grow float64) *PvPZone {
+	for i := range zones {
+		dx, dz := x-zones[i].X, z-zones[i].Z
+		r := zones[i].Radius * grow
+		if dx*dx+dz*dz <= r*r {
+			return &zones[i]
+		}
+	}
+	return nil
+}
+
+// pveZoneNotices tells live players when they enter or leave a PvP zone
+// (its own edge, not the buffer's).
+func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
+	names := map[int]string{}
+	for _, z := range s.Zones {
+		names[z.ID] = z.Name
+	}
+	type notice struct{ guid, text string }
+	var out []notice
+	pve.Lock()
+	for g := range pve.inZone {
+		if _, on := players[g]; !on || names[pve.inZone[g]] == "" {
+			delete(pve.inZone, g) // gone, or their zone was removed
+		}
+	}
+	for g, p := range players {
+		if !bool(p.Alive) {
+			continue
+		}
+		id := 0
+		if z := zoneAt(s.Zones, p.X, p.Z, 1); z != nil {
+			id = z.ID
+		}
+		was := pve.inZone[g]
+		if id == was {
+			continue
+		}
+		if id == 0 {
+			delete(pve.inZone, g)
+			out = append(out, notice{g, "You left the PvP zone " + names[was] + "."})
+			continue
+		}
+		pve.inZone[g] = id
+		out = append(out, notice{g, "You entered the PvP zone " + names[id] + ". PvP is allowed here."})
+	}
+	pve.Unlock()
+	for _, n := range out {
+		pveQueue(n.guid, Command{Action: "message", Title: pveZoneTitle, Text: n.text, Seconds: 6}, now)
+	}
 }
 
 // pveHit warns and cuts an attacker (a killing hit doesn't warn).

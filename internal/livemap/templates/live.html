@@ -36,6 +36,7 @@
 					<button type="button" id="predBtn" onclick="togglePredators()" title="Show the bears, wolves and guard dogs">Predators</button>
 					<button type="button" id="townBtn" onclick="toggleTowns()" title="Show the map's town and place names">Towns</button>
 					<button type="button" id="gridBtn" onclick="toggleGrid()" title="Show the 1 km grid and its numbers">Grid</button>
+					<button type="button" id="zoneBtn" onclick="toggleZones()" title="Show the PvP zones (Mixed mode)" hidden>PvP zones</button>
 					<div class="ovrow"><button type="button" id="deathBtn" onclick="toggleDeaths()" title="Show where players died">Deaths</button>
 					<select id="deathHours" aria-label="Deaths in the last" hidden><option value="1">last hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option></select></div>
 					<button type="button" id="placedBtn" class="ovhead" onclick="togglePlacedOpen()" aria-expanded="false" aria-controls="placedKinds" title="What players placed: bases, tents, storage, traps">Placed objects</button>
@@ -257,7 +258,7 @@
 
 <!-- Live map settings -->
 <div id="setModal" class="modal">
-	<div class="box" role="dialog" aria-labelledby="setTitle">
+	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Settings</h2></div>
 		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid</button><button type="button" role="tab" data-stab="pve">PvE Mode</button></div>
 		<div id="setRaid">
@@ -270,25 +271,48 @@
 		</div>
 		</div>
 		<div id="setPvE" hidden>
-		<div class="wsec first"><h3>PvE mode</h3>
-			<div class="inl"><button type="button" id="pveOn" data-pveflag="on" aria-pressed="false">PvE mode</button>
-				<span class="muted">Acts when a player hurts or kills another player.</span></div>
+		<div class="wsec first"><h3>Mode</h3>
+			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Off</option><option value="strict">Strict</option><option value="mixed">Mixed</option></select>
+				<span class="muted" id="pveModeText"></span></div>
+		</div>
+		<div class="wsec" id="pveZones" hidden><h3>PvP zones</h3>
+			<p class="muted">PvP is allowed when the attacker and the victim are both in a zone.</p>
+			<div class="zlist" id="pveZoneList"></div>
+			<div class="inl"><button type="button" onclick="drawPvPZone()">Draw a zone</button><span class="muted">Drag on the map from the center out.</span></div>
+			<div class="inl"><label for="pveBuffer">Buffer</label>
+				<input id="pveBuffer" type="number" min="0" max="100" step="1" style="width:72px" onchange="savePvE()"><span class="muted">% added to each zone for the PvP check; 100% doubles it</span></div>
+			<div class="pvelist">
+				<label class="pvechk"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup to a player when they enter or leave a zone.</span></label>
+			</div>
 		</div>
 		<div class="wsec"><h3>Punishment</h3>
-			<div class="inl" id="pvePunish"><button type="button" data-punish="kill">Instant death</button><button type="button" data-punish="legs">Broken legs</button><button type="button" data-punish="knockout">Unconscious</button><button type="button" data-punish="freeze">Frozen</button><button type="button" data-punish="ruin">Ruin all gear</button><button type="button" data-punish="drain">Drain</button><button type="button" data-punish="warn">Warn</button><button type="button" data-punish="kick">Kick</button><button type="button" data-punish="ban">Ban</button></div>
-			<p class="muted">One is picked at random per kill. Frozen lasts until an admin unfreezes them, they log out or die. Drain: blood 2501, food and water 0.</p>
+			<p class="muted">One of the checked ones is picked at random for each kill.</p>
+			<div class="pvelist" id="pvePunish">
+				<label class="pvechk"><input type="checkbox" data-punish="kill"><span>Instant death</span><span class="muted">Killed on the spot.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="legs"><span>Broken legs</span><span class="muted">Both legs broken; they fall prone.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="knockout"><span>Unconscious</span><span class="muted">Knocked out; they wake up as usual.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="freeze"><span>Frozen</span><span class="muted">Held in place until an admin unfreezes them, or they log out or die.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="ruin"><span>Ruin all gear</span><span class="muted">Everything they carry is set to Ruined.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="drain"><span>Drain</span><span class="muted">Blood 2501, food and water 0. Health stays.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="warn"><span>Warn</span><span class="muted">A popup saying PvP is against the rules.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="kick"><span>Kick</span><span class="muted">Kicked with the reason below.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="ban"><span>Ban</span><span class="muted">Banned with the reason and time below.</span></label>
+			</div>
 			<div class="inl"><label for="pveReason">Kick and ban reason</label>
 				<input id="pveReason" class="grow" maxlength="200" placeholder="PvP is against server rules" autocomplete="off" onchange="savePvE()"></div>
 			<div class="inl"><label for="pveBan">Ban for</label>
 				<input id="pveBan" type="number" min="0" max="525600" step="1" style="width:96px" onchange="savePvE()"><span class="muted">minutes, 0 is permanent</span></div>
 		</div>
 		<div class="wsec"><h3>Victim</h3>
-			<div class="inl"><button type="button" data-pveflag="teleport">Teleport back</button>
-				<span class="muted">To where they died, on respawn, after a 5 s countdown. Gear is left to an admin.</span></div>
+			<div class="pvelist">
+				<label class="pvechk"><input type="checkbox" data-pveflag="teleport"><span>Teleport back</span><span class="muted">On respawn, after a 5 s countdown, to where they died. Gear is left to an admin.</span></label>
+			</div>
 		</div>
 		<div class="wsec"><h3>Attacker</h3>
-			<div class="inl"><button type="button" data-pveflag="hitWarnings">Hit warnings</button><button type="button" data-pveflag="bleed">PvP bleed</button></div>
-			<p class="muted">Warnings: once per 5 s. Bleed: a cut per second of hits, up to 15 at once.</p>
+			<div class="pvelist">
+				<label class="pvechk"><input type="checkbox" data-pveflag="hitWarnings"><span>Hit warnings</span><span class="muted">A popup when they hit a player, once per 5 s.</span></label>
+				<label class="pvechk"><input type="checkbox" data-pveflag="bleed"><span>PvP bleed</span><span class="muted">A cut per second of hits, up to 15 at once.</span></label>
+			</div>
 		</div>
 		</div>
 		<div class="dlg-err" id="setErr"></div>

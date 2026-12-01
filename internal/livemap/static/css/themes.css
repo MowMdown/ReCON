@@ -54,9 +54,16 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .wsec h3 { margin: 0 0 10px; font-size: 14px; color: var(--lm-text); }
 .inl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .inl button { margin: 0; }
-#setModal .inl button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
 #setModal p.muted { margin: 8px 0; font-size: 12.5px; }
 #setModal .inl .grow { flex: 1; min-width: 160px; }
+#setModal .pvelist { display: grid; gap: 6px; margin: 0 0 12px; }
+#setModal .pvechk { display: grid; grid-template-columns: 16px 116px 1fr; gap: 10px; align-items: baseline; font-size: 13px; cursor: pointer; }
+#setModal .pvechk input { margin: 0; align-self: center; }
+#setModal .pvechk .muted { font-size: 12.5px; }
+#setModal .zlist { display: grid; gap: 6px; margin: 0 0 10px; }
+#setModal .zrow .zgrid { font-family: ui-monospace, monospace; }
+.leaflet-tooltip.zonetip { background: rgba(0, 0, 0, .55); color: #fff; border: none; box-shadow: none; font-size: 11px; padding: 1px 6px; }
+.leaflet-tooltip.zonetip::before { display: none; }
 .seg { display: inline-flex; border: 1px solid var(--lm-line2); border-radius: 6px; overflow: hidden; }
 .seg button { margin: 0; border: none; border-radius: 0; border-right: 1px solid var(--lm-line2); }
 .seg button:last-child { border-right: none; }
