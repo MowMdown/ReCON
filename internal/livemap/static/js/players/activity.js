@@ -58,7 +58,7 @@ function renderActivity() {
 	const runs = [];
 	for (const e of shown) {
 		const r = runs[runs.length - 1], last = r && r[r.length - 1];
-		if (last && (e.kind === 'hurt' || e.kind === 'hit') && e.kind === last.kind && actShort(e) === actShort(last) && last.at - e.at <= 10000) r.push(e);
+		if (last && (e.kind === 'hurt' || e.kind === 'hit') && e.kind === last.kind && actShort(e) === actShort(last) && Date.parse(last.at) - Date.parse(e.at) <= 10000) r.push(e); // at: a date string
 		else runs.push([e]);
 	}
 	setHTML(document.getElementById('actList'), runs.length ? runs.map(run => {
@@ -179,7 +179,7 @@ function openActStack(m) {
 		for (let j = left.length - 1; j >= 0; j--)
 			if (boxesTouch(boxes[i], left[j][1], pad)) { got.push(left[j][0]); boxes.push(left[j][1]); left.splice(j, 1); }
 	if (got.length < 2) return;
-	const evs = got.map(x => x._act).sort((a, b) => b.at - a.at);
+	const evs = got.map(x => x._act).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 	const rows = evs.map(e => {
 		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
 		return '<button type="button" title="' + esc(e.text + ' · ' + new Date(e.at).toLocaleString()) + '" onclick="event.stopPropagation(); map.closePopup(actPopup); map.setView([' + e.z + ',' + e.x + '], map.getMaxZoom() - 1)">' +
