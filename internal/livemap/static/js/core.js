@@ -52,13 +52,11 @@ function hud(stat, v) {
 
 // temp is the HUD's heat comfort (-1 to 1), per PlayerConstants.THRESHOLD_HEAT_COMFORT_*.
 function temp(h) {
-	if (h >= 0.75) return ['var(--hud-red)', true, 'overheating'];
-	if (h > 0.45) return ['var(--hud-red)', false, 'very hot'];
-	if (h > 0.15) return ['var(--hud-yellow)', false, 'hot'];
-	if (h <= -0.75) return ['var(--hud-blue)', true, 'freezing'];
-	if (h < -0.45) return ['var(--hud-blue)', false, 'very cold'];
-	if (h < -0.15) return ['var(--hud-lblue)', false, 'cold'];
-	return ['var(--hud-white)', false, 'comfortable'];
+	if (h > 0.45) return ['var(--hud-red)', h >= 0.75, 'Hot'];
+	if (h > 0.15) return ['var(--hud-yellow)', false, 'Warm'];
+	if (h < -0.45) return ['var(--hud-blue)', h <= -0.75, 'Freezing'];
+	if (h < -0.15) return ['var(--hud-lblue)', false, 'Cold'];
+	return ['var(--hud-white)', false, 'Normal'];
 }
 
 // ---- The page's requests to ReCON ----

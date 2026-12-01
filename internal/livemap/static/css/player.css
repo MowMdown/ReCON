@@ -36,7 +36,6 @@
 .track .mark { position: absolute; top: -2px; width: 3px; height: 13px; border-radius: 2px; }
 /* A cap on the bar: stamina's load limit, comfort's clothing limit. */
 .track .cap { position: absolute; top: -2px; width: 3px; height: 13px; margin-left: -1.5px; background: var(--lm-text); border-radius: 2px; z-index: 1; }
-.blink .fill, .blink .v, .blink .mark { animation: hudblink 1s steps(2, start) infinite; }
 /* Draggable stat bars: a handle on hover; the new level striped while dragging. */
 .bar.can .track { cursor: ew-resize; touch-action: none; overflow: visible; }
 .bar.can .fill { border-radius: 4px; }
@@ -56,7 +55,6 @@
 .savebar button { margin: 0; }
 .savebar.none { color: var(--lm-muted); }
 .savebar button:disabled { opacity: .45; cursor: default; }
-@keyframes hudblink { to { visibility: hidden; } }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .chip { font-size: 12px; padding: 2px 9px; border-radius: 10px; border: 1px solid var(--lm-line); color: var(--lm-muted); }
 .chip.blue { border-color: #2f4f7a; color: var(--lm-accent); }
