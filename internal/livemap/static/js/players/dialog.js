@@ -480,8 +480,8 @@ function cmdText(c) {
 		case 'freeze': return c.value ? 'Freeze' : 'Unfreeze';
 		case 'cure': return 'Cure ' + (c.text === 'illness' ? 'an illness' : ({ bleeding: 'bleeding', legs: 'broken legs', unconscious: 'knocked out', restrained: 'restraints' })[c.text] || esc(c.text));
 		case 'curse': return ({ bleed: 'Curse: bleed', legs: 'Curse: break legs', knockout: 'Curse: knock out' })[c.text] || 'Curse';
-		case 'broadcast': return 'Message everyone “' + esc(c.text) + '”' + (c.status === 'done' ? ' · ' + c.count + ' got it' : '');
-		case 'cleanup': return c.value ? 'Clean up' + (c.status === 'done' ? ': removed ' + c.count : '') : 'Search an area' + (c.status === 'done' ? ': ' + c.count + ' found' : '');
+		case 'broadcast': return 'Message everyone “' + esc(c.text) + '”' + (c.status === 'done' ? ' · ' + (c.count || 0) + ' got it' : '');
+		case 'cleanup': return c.value ? 'Clean up' + (c.status === 'done' ? ': removed ' + (c.count || 0) : '') : 'Search an area' + (c.status === 'done' ? ': ' + (c.count || 0) + ' found' : '');
 		case 'deleteVehicle': return 'Delete a vehicle';
 		case 'restore': return 'Restore saved items';
 		case 'removeEntity': return 'Remove ' + esc(c.stat ? item(c.stat) : 'an object');
