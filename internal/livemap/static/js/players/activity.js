@@ -1,6 +1,7 @@
 // ---- A player's activity: stats, events, and their trail on the map ----
 
 let actData = null, actFor = null, actKind = '', deathKind = '';
+const actOpen = new Set(); // the grouped Activity rows opened (by their newest event's id)
 const ACT_KINDS = [['', 'All'], ['kill', 'Kills'], ['death', 'Deaths'], ['flag', 'Flags'], ['raid', 'Raids'], ['session', 'Sessions'], ['admin', 'Admin']];
 const ACT_GROUP = { kill: 'kill', death: 'death', join: 'session', leave: 'session', respawn: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
 // The second row: what a death was, picked only while Deaths is.
@@ -53,14 +54,33 @@ function renderActivity() {
 		(actKind !== 'death' || (k && !counts[k]) ? ' disabled' : '') + '>' + t + ' ' + (k ? counts[k] || 0 : deaths.length) + '</button>').join(''));
 	const shown = a.events.filter(e => !actKind || (actKind === 'flag' ? e.flag : ACT_GROUP[e.kind] === actKind) &&
 		(actKind !== 'death' || !deathKind || deathKindOf(e) === deathKind)).reverse();
-	setHTML(document.getElementById('actList'), shown.length ? shown.map(e => {
+	// Hits and hurts in a row from the same one (5 hits by infected, none
+	// more than 10 s apart) are one row, the newest, "×5".
+	const runs = [];
+	for (const e of shown) {
+		const r = runs[runs.length - 1], last = r && r[r.length - 1];
+		if (last && (e.kind === 'hurt' || e.kind === 'hit') && e.kind === last.kind && actShort(e) === actShort(last) && Date.parse(last.at) - Date.parse(e.at) <= 10000) r.push(e); // at: a date string
+		else runs.push([e]);
+	}
+	// A row for one event (sub: one inside an opened group).
+	const evRow = (e, sub) => {
 		const [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'];
 		const save = e.kind === 'death' && saveFor(e);
 		const rs = save ? '<button type="button" class="rs" data-kill="' + save.id + '" title="Give back chosen items from what they had (' + save.saveItems + ' items' +
 			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
-		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
+		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + (sub ? ' sub' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
 			'<td><span style="color:' + col + '">' + sym + '</span> ' + esc(e.text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
-	}).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');
+	};
+	// A group's row opens or closes it (its events listed under it); hovering
+	// it lists them too.
+	const grpRow = run => {
+		const e = run[0], [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'], open = actOpen.has(e.id);
+		return '<tr data-actgrp="' + e.id + '" class="grp' + (open ? ' open' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
+			'<td title="' + esc(run.map(x => x.text + ' · ' + new Date(x.at).toLocaleTimeString()).join('\n')) + '"><span style="color:' + col + '">' + sym + '</span> ' + esc(actShort(e) + ' ×' + run.length) +
+			' <span class="caret">' + (open ? '▾' : '▸') + '</span></td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol"></td></tr>' +
+			(open ? run.map(x => evRow(x, true)).join('') : '');
+	};
+	setHTML(document.getElementById('actList'), runs.length ? runs.map(run => run.length > 1 ? grpRow(run) : evRow(run[0])).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');
 }
 
 document.getElementById('actKinds').addEventListener('click', e => {
@@ -78,6 +98,8 @@ document.getElementById('actDeathKinds').addEventListener('click', e => {
 document.getElementById('actList').addEventListener('click', e => {
 	const rb = e.target.closest('[data-kill]');
 	if (rb) { const k = (detail.recentKills || []).find(r => r.id === +rb.dataset.kill); if (k) openRestore(k); return; }
+	const gr = e.target.closest('[data-actgrp]');
+	if (gr) { const id = +gr.dataset.actgrp; if (!actOpen.delete(id)) actOpen.add(id); renderActivity(); return; }
 	const r = e.target.closest('[data-actid]');
 	if (!r || !actData) return;
 	const ev = actData.events.find(o => o.id === +r.dataset.actid);
@@ -147,6 +169,17 @@ function actBox(m) {
 	return [b.left, b.top, b.right, b.bottom];
 }
 
+// actShort is an event's text for the stack list: a hit or hurt keeps who or
+// what did it ("Hurt - Infected", "Hit By Name"), not damage, body part or range.
+function actShort(e) {
+	if (e.kind === 'hit') return 'Hit ' + (e.otherName || '');
+	if (e.kind !== 'hurt') return e.text;
+	if (e.otherName) return 'Hit By ' + e.otherName;
+	const w = (e.detail && e.detail.weapon) || '';
+	const by = /^Zmb/i.test(w) ? 'Infected' : /^Animal_/i.test(w) ? 'Animal' : w;
+	return 'Hurt' + (by ? ' - ' + by : '');
+}
+
 // openActStack lists the event marks touching mark m on screen (and those
 // touching them), newest first, in a scrolling popup; a row zooms to it.
 // A mark touching nothing keeps just its tooltip.
@@ -159,11 +192,11 @@ function openActStack(m) {
 		for (let j = left.length - 1; j >= 0; j--)
 			if (boxesTouch(boxes[i], left[j][1], pad)) { got.push(left[j][0]); boxes.push(left[j][1]); left.splice(j, 1); }
 	if (got.length < 2) return;
-	const evs = got.map(x => x._act).sort((a, b) => b.at - a.at);
+	const evs = got.map(x => x._act).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 	const rows = evs.map(e => {
 		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
-		return '<button type="button" title="' + esc(e.text) + '" onclick="event.stopPropagation(); map.closePopup(actPopup); map.setView([' + e.z + ',' + e.x + '], map.getMaxZoom() - 1)">' +
-			'<span style="color:' + col + '">' + sym + '</span><span class="nm">' + esc(e.text) + '</span><span class="ct">' + esc(new Date(e.at).toLocaleString()) + '</span></button>';
+		return '<button type="button" title="' + esc(e.text + ' · ' + new Date(e.at).toLocaleString()) + '" onclick="event.stopPropagation(); map.closePopup(actPopup); map.setView([' + e.z + ',' + e.x + '], map.getMaxZoom() - 1)">' +
+			'<span style="color:' + col + '">' + sym + '</span><span class="nm">' + esc(actShort(e)) + '</span></button>';
 	}).join('');
 	m.closeTooltip();
 	actPopup.setLatLng(m.getLatLng()).setContent('<div class="vpop gpop spop" data-noicon><h4>' + evs.length + ' Events</h4><div class="ty">' + grid(m.getLatLng().lng, m.getLatLng().lat) + '</div>' +

@@ -15,7 +15,9 @@ html[data-theme]:not([data-theme="default"]) {
 /* HUD colors and thresholds come from DayZ's scripts (Bohemia Interactive,
    DayZ Public License; see NOTICE). */
 :root { --hud-white: rgb(220,220,220); --hud-yellow: rgb(220,220,0); --hud-red: rgb(220,0,0); --hud-lblue: rgb(0,206,209); --hud-blue: rgb(30,144,220); }
-.live { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; height: calc(100vh - 210px); min-height: 420px; }
+/* --live-room (view.js) is the space above .live plus the status bar and a
+   16px gap, so the map and player list reach down to the status bar. */
+.live { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; height: calc(100vh - var(--live-room, 210px)); min-height: 420px; }
 @media (max-width: 760px) { .live { grid-template-columns: minmax(0, 1fr); height: auto; } .mapwrap { height: 70vh; } }
 /* << on a wide screen: the player list is taken out and the map takes its
    place, so nothing is left under the map to click or to widen the page. */
@@ -86,7 +88,7 @@ html[data-theme]:not([data-theme="default"]) {
 .vmark svg { position: absolute; left: -9px; top: -9px; overflow: visible; }
 .amark svg { position: absolute; left: -6px; top: -6px; overflow: visible; }
 .vpop a, .idet .props a { color: #8ab4f8; }
-.vmark .vname { position: absolute; left: 11px; top: -8px; white-space: nowrap; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+.vmark .vname { position: absolute; left: 11px; top: -8px; white-space: nowrap; font-size: 12px; color: var(--lm-text); cursor: pointer; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; } /* as a player's name (.pmark span): the same with Vehicles on or off */
 .vmark .vname.r { left: 19px; } /* after the ruined X */
 .amark span { position: absolute; left: 9px; top: -8px; white-space: nowrap; font-size: 11px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
 .leaflet-popup-content-wrapper { position: relative; } /* holds the close button */
@@ -120,8 +122,8 @@ html[data-theme]:not([data-theme="default"]) {
 .vpop .st { font-size: 12px; }
 button.danger { color: #f28b82 !important; border-color: #5c3533 !important; }
 button.danger.go { background: #5c3533 !important; color: #fff !important; border-color: #f28b82 !important; }
-/* Default theme: no red; danger buttons look like the rest (revert, not system colors: any color set flattens the browser's own button shape). */
-html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go, html[data-theme="default"] button.bad { color: revert !important; background: revert !important; border-color: revert !important; }
+/* Default theme: no red; danger buttons look like the rest (revert, not system colors: any color set flattens the browser's own button shape). Not menu items: reverted they turn into white buttons. */
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go, html[data-theme="default"] button.bad:not(.ctx button) { color: revert !important; background: revert !important; border-color: revert !important; }
 .vpop .err { color: #f28b82; font-size: 12px; margin-top: 4px; }
 .vpop .err:empty { display: none; }
 .askpair { display: inline-flex; gap: 6px; }

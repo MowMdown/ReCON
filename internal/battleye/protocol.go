@@ -61,12 +61,6 @@ func ParsePacket(data []byte) (ptype byte, payload []byte, ok bool) {
 	return body[1], body[2:], true
 }
 
-// isTimeout reports whether err is a network timeout (a read deadline expiring).
-func isTimeout(err error) bool {
-	var ne net.Error
-	return errors.As(err, &ne) && ne.Timeout()
-}
-
 // errLoginRejected is returned when the server answers the login packet with
 // "failed". Usually a wrong password or the client IP not being whitelisted.
 var errLoginRejected = errors.New("RCON login rejected (wrong password or IP not allowed)")

@@ -31,6 +31,7 @@
 .ctx .msg { padding: 4px 8px; font-size: 12px; }
 .ctx .msg:empty { display: none; }
 .ctx button.bad { color: #f28b82; }
+html[data-theme="default"] .ctx button.bad { color: var(--lm-text); } /* the default theme has no red */
 .ctx .ask { display: flex; align-items: center; gap: 4px; padding: 2px 0 2px 8px; }
 .ctx .ask span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lm-text-hi); }
 .ctx .ask button { display: inline-block; width: auto; padding: 3px 8px; border: 1px solid var(--lm-line); }

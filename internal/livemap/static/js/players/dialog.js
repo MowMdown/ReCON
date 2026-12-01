@@ -85,20 +85,25 @@ let drag = null, pending = {}, staged = {};
 
 const STAT_LABEL = { health: 'health', blood: 'blood', water: 'water', energy: 'food', heatBuffer: 'comfort' };
 
-function statText(stat, v, max) { return stat === 'heatBuffer' ? Math.round(100 * v / max) + '%' : num(v); }
+// comfortStage is the HUD's heat buffer mark for v of max (HeatBufferMdfr.STAGE_THRESHOLDS).
+function comfortStage(v, max) { const f = v / max; return f <= 0 ? '-' : f < 0.6 ? '+' : f < 0.85 ? '++' : '+++'; }
 
-function dragBar(stat, label, v, max, color, blink, text, extra) {
-	const now = Math.max(0, Math.min(100, 100 * v / max));
+function statText(stat, v, max) { return stat === 'heatBuffer' ? comfortStage(v, max) : num(v); }
+
+// min: the bar's low end (0 unless set).
+function dragBar(stat, label, v, max, color, blink, text, extra, min = 0) {
+	const pct = x => Math.max(0, Math.min(100, 100 * (x - min) / (max - min)));
+	const now = pct(v);
 	const pend = pending[stat], st = pend ? undefined : staged[stat];
 	const fmt = x => statText(stat, x, max);
 	let shown = text, ghost = '', at = now;
 	if (pend) shown = '<span class="pend">setting ' + fmt(pend.value) + '…</span>';
 	else if (st !== undefined) {
-		at = Math.max(0, Math.min(100, 100 * st / max));
+		at = pct(st);
 		ghost = '<div class="ghost" style="left:' + Math.min(now, at) + '%;width:' + Math.abs(at - now) + '%"></div>';
 		shown = esc(fmt(v)) + ' → <span class="to">' + esc(fmt(st)) + '</span>';
 	}
-	return '<div class="bar can' + (st !== undefined ? ' staged' : '') + (blink && !pend ? ' blink' : '') + '" data-stat="' + stat + '" data-max="' + max + '" data-v="' + v + '">' +
+	return '<div class="bar can' + (st !== undefined ? ' staged' : '') + (blink && !pend ? ' blink' : '') + '" data-stat="' + stat + '" data-max="' + max + '" data-min="' + min + '" data-v="' + v + '">' +
 		'<span class="k">' + label + '</span><div class="track" title="Drag to set ' + STAT_LABEL[stat] + ', then Save">' +
 		'<div class="fill" style="width:' + now + '%;background:' + color + '"></div>' + extra + ghost +
 		'<div class="handle" style="left:' + at + '%"></div></div>' +
@@ -107,16 +112,17 @@ function dragBar(stat, label, v, max, color, blink, text, extra) {
 
 // valueAt is the stat's value under the pointer, rounded to a sensible step.
 function valueAt(row, clientX) {
-	const r = row.querySelector('.track').getBoundingClientRect(), max = +row.dataset.max;
+	const r = row.querySelector('.track').getBoundingClientRect(), max = +row.dataset.max, min = +row.dataset.min || 0;
 	const frac = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
 	const step = max >= 1000 ? 50 : max > 30 ? 1 : max / 100;
-	return Math.round(frac * max / step) * step;
+	return min + Math.round(frac * (max - min) / step) * step;
 }
 
 function dragText(row, v) { return statText(row.dataset.stat, v, +row.dataset.max); }
 
 function showDrag(v) {
-	const row = drag.row, max = +row.dataset.max, from = 100 * drag.from / max, to = 100 * v / max;
+	const row = drag.row, max = +row.dataset.max, min = +row.dataset.min || 0;
+	const pct = x => Math.max(0, Math.min(100, 100 * (x - min) / (max - min))), from = pct(drag.from), to = pct(v);
 	const track = row.querySelector('.track');
 	track.querySelectorAll('.ghost, .tip').forEach(e => e.remove());
 	track.insertAdjacentHTML('beforeend', '<div class="ghost" style="left:' + Math.min(from, to) + '%;width:' + Math.abs(to - from) + '%"></div>' +
@@ -207,21 +213,21 @@ function renderPlayer() {
 	document.getElementById('pPos').innerHTML = p ? 'Grid <b>' + grid(p.x, p.z) + '</b>' : '';
 	if (p) {
 		let h = '';
-		for (const [k, label, max] of [['health', 'Health', 100], ['blood', 'Blood', 5000], ['water', 'Water', 5000], ['energy', 'Food', 5000]]) {
+		// Blood starts at 2500 (below it they die). Values only, no "/ max".
+		for (const [k, label, max, min] of [['health', 'Health', 100, 0], ['blood', 'Blood', 5000, 2500], ['water', 'Water', 5000, 0], ['energy', 'Food', 5000, 0]]) {
 			const [c, b] = hud(k, p[k]);
-			h += dragBar(k, label, p[k], max, c, b, num(p[k]) + ' / ' + num(max), '');
+			h += dragBar(k, label, p[k], max, c, b, num(p[k]), '', min);
 		}
-		h += bar('Shock', p.shock, 100, 'var(--lm-muted)', false, num(p.shock) + ' / 100');
+		h += bar('Shock', p.shock, 100, 'var(--lm-muted)', false, num(p.shock));
 		// Stamina, with a mark at the cap their load sets.
 		const sMax = p.staminaMax || 100, sCap = p.staminaCap > 0 ? Math.min(p.staminaCap, sMax) : sMax;
 		h += '<div class="bar"><span class="k">Stamina</span><div class="track"><div class="fill" style="width:' + Math.max(0, Math.min(100, 100 * p.stamina / sMax)) + '%;background:var(--lm-muted)"></div>' +
 			(sCap < sMax ? '<div class="cap" style="left:' + (100 * sCap / sMax) + '%" title="The most their load lets them have"></div>' : '') +
-			'</div><span class="v" style="color:var(--lm-muted)">' + num(p.stamina) + ' / ' + num(sMax) + (sCap < sMax - 0.5 ? ' · cap ' + num(sCap) : '') + '</span></div>';
+			'</div><span class="v" style="color:var(--lm-muted)">' + num(p.stamina) + (sCap < sMax - 0.5 ? ' · cap ' + num(sCap) : '') + '</span></div>';
 		const [tc, tb, tt] = temp(p.heat);
 		h += '<div class="bar' + (tb ? ' blink' : '') + '"><span class="k">Temp</span><div class="track temp"><div class="mark" style="left:calc(' + (50 + 50 * Math.max(-1, Math.min(1, p.heat))) + '% - 1px);background:' + tc + '"></div></div><span class="v" style="color:' + tc + '">' + tt + '</span></div>';
-		const hbFrac = Math.max(0, Math.min(1, p.heatBuffer / (p.heatBufferMax || 30)));
-		const stage = ['none', '+', '++', '+++'][p.heatBufferStage] || 'none';
-		h += dragBar('heatBuffer', 'Comfort', p.heatBuffer, p.heatBufferMax || 30, 'var(--hud-white)', false, stage + ' · ' + Math.round(100 * hbFrac) + '%',
+		const stage = ['-', '+', '++', '+++'][p.heatBufferStage] || '-';
+		h += dragBar('heatBuffer', 'Comfort', p.heatBuffer, p.heatBufferMax || 30, 'var(--hud-white)', false, stage,
 			p.heatBufferCap > 0 ? '<div class="cap" style="left:' + (100 * p.heatBufferCap) + '%" title="The most their clothes allow"></div>' : '');
 		const n = Object.keys(staged).length;
 		// Always there; the buttons are grayed out until a bar is moved.

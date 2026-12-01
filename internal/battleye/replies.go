@@ -94,16 +94,6 @@ func ParsePlayersReply(out string) []Player {
 	return players
 }
 
-// findPlayerByID returns the connected player with the given ID, if any.
-func findPlayerByID(out string, id int) (Player, bool) {
-	for _, p := range ParsePlayersReply(out) {
-		if p.ID == id {
-			return p, true
-		}
-	}
-	return Player{}, false
-}
-
 // BareName drops the "(Lobby)" tag BattlEye adds while a player is loading.
 func BareName(name string) string {
 	return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(name), LobbySuffix))
