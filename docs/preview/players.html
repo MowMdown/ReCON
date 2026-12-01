@@ -18,7 +18,9 @@ th, td { padding: 9px; height: 42px; border-bottom: 1px solid #333; text-align: 
 th { font-size: 14px; }
 button { margin-right: 5px; padding: 6px 10px; }
 #status { margin-bottom: 15px; color: #aaa; }
-.modal { display: none; position: fixed; inset: 0; background: #0009; align-items: center; justify-content: center; }
+.modal { display: none; position: fixed; inset: 0; background: #0009; align-items: center; justify-content: center; overscroll-behavior: contain; }
+ 
+html.modal-open, html.modal-open body { overflow: hidden !important; }
 .box { background: #222; padding: 20px; border-radius: 8px; width: min(420px, 90vw); }
 input, textarea { box-sizing: border-box; width: 100%; margin: 6px 0 14px; padding: 9px; background: #111; color: #eee; border: 1px solid #555; }
  
@@ -28,7 +30,6 @@ input:focus, textarea:focus { outline: none; }
 nav { margin-bottom: 16px; }
 nav a { color: #8ab4f8; margin-right: 16px; text-decoration: none; }
 nav a.active { color: #eee; font-weight: bold; }
-nav a#resetCols { float: right; margin-right: 0; color: #888; font-size: 13px; }
 th[draggable="true"] { cursor: grab; user-select: none; }
 th.dragging { opacity: 0.4; }
 th.drag-over-left { box-shadow: inset 3px 0 0 #8ab4f8; }
@@ -38,19 +39,21 @@ th.drag-over-right { box-shadow: inset -3px 0 0 #8ab4f8; }
 .tablewrap.pin { padding-bottom: 12px; overscroll-behavior-x: none; }
 .tablewrap.pin tr > .act:last-child { position: sticky; right: 0; background: #111; text-align: right; }
 td.act button:last-child { margin-right: 0; }
-.statusbar { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; font-size: 13px; color: #aaa; }
+ 
+.statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 16px; padding: 4px 10px; font-size: 12px; color: #aaa; background: var(--color-bg, #111); border-top: 1px solid #222; }
+.statusbar .sts { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.statusbar .sep { color: #555; }
+body { padding-bottom: 32px; }
  
 .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .top h1 { margin: 0; }
 .top button { margin-right: 0; }
 .statusbar b { font-weight: 600; }
- 
-.verline { position: fixed; right: 10px; bottom: 6px; z-index: 900; font-size: 11px; color: #777; opacity: .75; pointer-events: none; white-space: nowrap; }
+.verline { margin-left: auto; color: #777; white-space: nowrap; }
 html[data-theme]:not([data-theme="default"]) .verline { color: var(--color-neutral-500); }
 .st.connected { color: #81c995; }
 .st.retrying { color: #fdd663; }
 .st.unavailable { color: #f28b82; }
-.statusbar .retry { color: #777; font-size: 12px; margin-left: 6px; font-variant-numeric: tabular-nums; }
  
 .box.importbox { width: min(560px, 95vw); max-height: 88vh; display: flex; flex-direction: column; box-sizing: border-box; }
 .importbox h2 { margin: 0 0 6px; }
@@ -67,11 +70,19 @@ html[data-theme]:not([data-theme="default"]) .verline { color: var(--color-neutr
  
 button.danger { color: #f28b82; border-color: #5c3533; }
 button.danger.go { background: #5c3533; color: #fff; border-color: #f28b82; }
+ 
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go { color: revert !important; background: revert !important; border-color: revert !important; }
 .askpair { display: inline-flex; gap: 6px; }
 .pagemsg, .formerr { margin: 6px 0; font-size: 13px; white-space: pre-line; }
 .pagemsg:empty, .formerr:empty { display: none; }
 .pagemsg.bad, .formerr { color: #f28b82; }
 .pagemsg.warn { color: #fdd663; }
+ 
+@media (max-width: 600px), (max-height: 500px) {
+	.modal > .box, dialog[open] { width: 100vw !important; max-width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important; margin: 0; border: 0; border-radius: 0 !important; box-sizing: border-box; overflow-y: auto; }
+	dialog[open] { inset: 0; }
+	.modal { padding: 0 !important; }  
+}
 </style>
 <link rel="stylesheet" href="assets/leaflet/leaflet.css">
 <script src="assets/leaflet/leaflet.js"></script>
@@ -87,20 +98,6 @@ td:nth-child(3), td:nth-child(4) { white-space: nowrap; text-overflow: ellipsis;
  
 .hdrbtn { width: 104px; justify-content: center; box-sizing: border-box; }
 
- 
-.rcset input::placeholder { color: #666; }
-.rcset .row { display: flex; gap: 10px; }
-.rcset .row > div:first-child { flex: 1; }
-.rcset .row > div:last-child { width: 110px; }
-.rcset .now { font-size: 13px; margin: -4px 0 14px; }
-.rcset .now.on { color: #81c995; }
-.rcset .now.off { color: #f28b82; }
-.rcset .now b { font-weight: 600; }
-.rcset #rcsMsg { font-size: 13px; margin: 0 0 10px; min-height: 1em; white-space: pre-line; }
-.rcset #rcsMsg.ok { color: #81c995; }
-.rcset #rcsMsg.err { color: #f28b82; }
-.rcset .buttons { display: flex; gap: 8px; align-items: center; }
-.rcset .buttons .spacer { flex: 1; }
 td { white-space: nowrap; }
 
  
@@ -207,39 +204,9 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 .dfoot button { margin: 0; }
 @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
- 
-.dlg { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
-.dlg.console { width: min(920px, 94vw); }
 .dlg.chat { width: min(720px, 94vw); }
-.dlg-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.dlg-head h2 { margin: 0; font-size: 20px; }
-.dlg-head .sub { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #aaa; }
-.dlg-head .close { margin: 0 0 0 auto; }
-.live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #81c995; }
-.live.off { color: #f28b82; }
-.log { background: #111; border: 1px solid #333; border-radius: 4px; overflow-y: auto; padding: 10px 12px; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.65; }
-#consoleLog { height: min(380px, 55vh); }
 #chatLog { height: min(260px, 45vh); }
-.log .ln { display: flex; gap: 12px; white-space: pre-wrap; word-break: break-word; }
-.log .t { color: #888; flex: none; min-width: 64px; }
-.log .empty { color: #888; }
- 
-.k-connect { color: #81c995; }
-.k-disconnect { color: #9aa0a6; }
-.k-guid { color: #777; }
-.k-kick, .k-error { color: #f28b82; }
-.k-chat, .k-in { color: #eee; }
-.k-admin { color: #fdd663; }
-.k-sent, .k-out { color: #8ab4f8; }
-.k-reply { color: #c8c8c8; }
-.k-other { color: #aaa; }
-.cmdrow { display: flex; gap: 8px; align-items: stretch; }
-.cmdrow input { flex: 1; min-width: 0; margin: 0; }
-.cmdrow button { margin: 0; padding: 6px 16px; }
-.cmdrow .prompt { display: flex; align-items: center; padding: 0 2px 0 4px; font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: #8ab4f8; }
-#consoleInput { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
-.dlg-err { color: #f28b82; font-size: 13px; }
-.dlg-err:empty { display: none; }
+@media (max-width: 600px), (max-height: 500px) { #chatLog { flex: 1; height: auto; min-height: 0; } }
 
  
 .callout.good { background: #15241a; border: 1px solid #2b5c37; }
@@ -263,16 +230,16 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 <script src="assets/recon-icons.js" defer></script>
 </head>
 <body>
-<nav><a href="/server">Server Info</a><a class="active" href="/players">Players</a><a href="/bans">Server Bans</a><a href="/flows">Flows</a><a href="#" id="resetCols">Reset columns</a></nav>
+<nav><a href="/server">Server Info</a><a class="active" href="/players">Players</a><a href="/bans">Server Bans</a><a href="/flows">Flows</a></nav>
 <div class="statusbar">
-	<span>RCON Status - <b id="rconStatus" class="st">Loading...</b><span id="rconRetry" class="retry"></span></span>
-	<span>WebGUI Status - <b id="webStatus" class="st">Loading...</b></span>
+	<span class="sts"><span>RCON: <b id="rconStatus" class="st">Loading...</b></span><span class="sep">|</span><span>WebGUI: <b id="webStatus" class="st">Loading...</b></span><span class="sep">|</span><span>ReCON Mod: <b id="modStatus" class="st">Loading...</b></span></span>
+	<span class="verline" id="verLine" aria-label="Versions"></span>
 </div>
-<div class="verline" id="verLine" aria-label="Versions"></div>
 <script>
 
 
-function inlineConfirm(btn, label, go) {
+
+function inlineConfirm(btn, label, go, cancel) {
 	if (!btn || btn.dataset.asking) return;
 	btn.dataset.asking = '1';
 	var wrap = document.createElement('span');
@@ -284,7 +251,7 @@ function inlineConfirm(btn, label, go) {
 	yes.className = 'danger go';
 	wrap.append(no, yes);
 	function done() { wrap.remove(); btn.hidden = false; delete btn.dataset.asking; }
-	no.onclick = function(e) { e.stopPropagation(); done(); };
+	no.onclick = function(e) { e.stopPropagation(); done(); if (cancel) cancel(); };
 	yes.onclick = function(e) { e.stopPropagation(); done(); go(); };
 	btn.hidden = true;
 	btn.after(wrap);
@@ -303,74 +270,58 @@ function pageMsg(id, text, kind) {
 
 
 
-
-
-
-
-
-
-
-
-var setStatusCount;
 (function () {
 	var fails = 0;
-	var text = { connected: 'Connected', retrying: 'Retrying ...', unavailable: 'Unavailable' };
-	var state = {}, count = {};
-	var retryAt = 0; 
-	var waiting = false; 
+	var text = { connected: 'Connected', retrying: 'Reconnecting', unavailable: 'Disconnected' };
 	function show(id, s) {
-		if (s) state[id] = s;
 		var el = document.getElementById(id);
-		if (!state[id]) return;
-		var label = text[state[id]] || state[id];
-		var cls = state[id];
-		if (id === 'rconStatus' && state[id] !== 'connected') {
-			
-			
-			label = waiting ? 'Connecting - Waiting for the server...' : 'Unavailable - Retrying...';
-			cls = waiting ? 'retrying' : 'unavailable';
-		}
-		el.textContent = label + (state[id] === 'connected' && count[id] ? ' - ' + count[id] : '');
-		el.className = 'st ' + cls;
+		el.textContent = text[s] || s;
+		el.className = 'st ' + s;
 	}
-	
-	function tickRetry() {
-		var el = document.getElementById('rconRetry');
-		if (state.rconStatus === 'connected' || !retryAt) { el.textContent = ''; return; }
-		var s = Math.ceil((retryAt - Date.now()) / 1000);
-		el.textContent = s > 0 ? 'next try in ' + (s >= 60 ? Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's' : s + 's') : 'trying now...';
-	}
-	setStatusCount = function (t) {
-		count.webStatus = t;
-		show('webStatus');
-	};
 	async function check() {
 		try {
 			var d = await (await fetch('/api/status', { cache: 'no-store' })).json();
 			fails = 0;
-			retryAt = typeof d.retryInMs === 'number' ? Date.now() + d.retryInMs : 0;
-			waiting = !!d.waiting;
 			show('webStatus', 'connected');
-			show('rconStatus', d.rcon);
-			document.getElementById('verLine').textContent = 'ReCON ' + (d.version || '?') + ' · recon-mod ' + (d.mod || '—');
+			
+			show('rconStatus', d.rcon === 'connected' ? 'connected' : d.waiting || d.rcon === 'retrying' ? 'retrying' : 'unavailable');
+			show('modStatus', d.modConnected ? 'connected' : 'unavailable');
+			document.getElementById('verLine').textContent = 'ReCON: ' + (d.version || '?') + ' | ReCON Mod: ' + (d.mod ? d.mod.replace(/^v?/, 'v') : '—');
 		} catch (e) {
 			fails++;
-			retryAt = 0;
-			waiting = false;
 			var state = fails >= 3 ? 'unavailable' : 'retrying';
 			show('webStatus', state);
 			show('rconStatus', state);
+			show('modStatus', state);
 		}
-		tickRetry();
 	}
 	check();
 	setInterval(check, 5000);
-	setInterval(tickRetry, 1000);
+})();
+
+
+
+
+
+(function () {
+	var queued = false;
+	function update() {
+		queued = false;
+		var open = !!document.querySelector('dialog[open]');
+		if (!open) {
+			var ms = document.querySelectorAll('.modal');
+			for (var i = 0; i < ms.length && !open; i++) open = getComputedStyle(ms[i]).display !== 'none';
+		}
+		document.documentElement.classList.toggle('modal-open', open);
+	}
+	function schedule() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+	new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'open', 'hidden'] });
+	update();
 })();
 </script>
 <div class="toolbar">
 	<div>
-		<button type="button" class="icon-btn hdrbtn" onclick="openRconSettings()" title="RCON Settings">
+		<button type="button" class="icon-btn hdrbtn" onclick="openSettings()" title="Settings">
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
 			Settings
 		</button>
@@ -540,26 +491,184 @@ var setStatusCount;
 	</div>
 </div>
 
-
-<div id="rconSettingsModal" class="modal" onclick="if (event.target === this) closeRconSettings()">
-	<div class="box rcset" role="dialog" aria-labelledby="rcsTitle">
-		<h2 id="rcsTitle">RCON Settings</h2>
-		<p class="now" id="rcsNow"></p>
-		<div class="row">
-			<div><label for="rcsHost">Server IP</label><input id="rcsHost" type="text" autocomplete="off" spellcheck="false"></div>
-			<div><label for="rcsPort">Port</label><input id="rcsPort" type="text" inputmode="numeric" autocomplete="off"></div>
-		</div>
-		<label for="rcsPassword">RCON password</label>
-		<input id="rcsPassword" type="text" autocomplete="off" spellcheck="false">
-		<p id="rcsMsg"></p>
+<style>
+#settingsModal { z-index: 1000; }  
+.setbox { width: min(480px, 92vw); max-height: 92vh; overflow-y: auto; box-sizing: border-box; }
+.setbox h2 { margin: 0 0 14px; }
+.setbox h3 { margin: 0 0 4px; font-size: 15px; }
+.setbox section + section { border-top: 1px solid #333; padding-top: 14px; }
+.setbox input::placeholder { color: #666; }
+.setbox .row { display: flex; gap: 10px; }
+.setbox .row > div:first-child { flex: 1; min-width: 0; }
+.setbox .row > div:last-child { width: 130px; }
+.setbox .now { font-size: 13px; margin: 0 0 10px; min-height: 1em; }
+.setbox .now.on, .setbox .msg.ok { color: #81c995; }
+.setbox .now.off, .setbox .msg.err { color: #f28b82; }
+.setbox .now b { font-weight: 600; }
+.setbox .msg { font-size: 13px; margin: -6px 0 12px; white-space: pre-line; }
+.setbox .msg:empty { display: none; }
+.setbox .buttons { display: flex; gap: 8px; align-items: center; }
+.setbox .buttons .spacer { flex: 1; }
+.setbox .buttons button { margin: 0; }
+@media (max-width: 600px), (max-height: 500px) { .setbox { display: flex; flex-direction: column; } .setbox .buttons { margin-top: auto; padding-top: 12px; } }
+</style>
+<div id="settingsModal" class="modal" onclick="if (event.target === this) closeSettings()">
+	<div class="box setbox" role="dialog" aria-labelledby="setTitle">
+		<h2 id="setTitle">Settings</h2>
+		<section>
+			<h3>RCON</h3>
+			<p class="now" id="rcsNow"></p>
+			<div class="row">
+				<div><label for="rcsHost">Server IP</label><input id="rcsHost" type="text" autocomplete="off" spellcheck="false"></div>
+				<div><label for="rcsPort">RCON port</label><input id="rcsPort" type="text" inputmode="numeric" autocomplete="off"></div>
+			</div>
+			<label for="rcsPassword">RCON password</label>
+			<input id="rcsPassword" type="text" autocomplete="off" spellcheck="false">
+			<p class="msg" id="rcsMsg"></p>
+		</section>
+		<section>
+			<h3>Server Info</h3>
+			<p class="now" id="sisNow"></p>
+			<label for="sisPort">Query port</label>
+			<input id="sisPort" type="text" inputmode="numeric" autocomplete="off">
+			<div class="row">
+				<div><label for="sisTime">Server time (serverTime)</label><input id="sisTime" type="text" autocomplete="off" spellcheck="false"></div>
+				<div><label for="sisLat">Latitude</label><input id="sisLat" type="text" inputmode="decimal" autocomplete="off"></div>
+			</div>
+			<p class="msg" id="sisMsg"></p>
+		</section>
 		<div class="buttons">
 			<span class="spacer"></span>
-			<button type="button" onclick="closeRconSettings()">Cancel</button>
-			<button type="button" id="rcsConnect" onclick="connectRcon()">Connect</button>
+			<button type="button" onclick="closeSettings()">Cancel</button>
+			<button type="button" id="setSave" onclick="saveSettings()">Save</button>
 		</div>
 	</div>
 </div>
+<script>
+var openSettings, closeSettings, saveSettings;
+(function () {
+	var RCS = { host: 'rcsHost', port: 'rcsPort', password: 'rcsPassword' };
+	var SIS = { queryPort: 'sisPort', serverTime: 'sisTime', latitude: 'sisLat' };
+	var loaded = { rcon: null, server: null }, rconUp = false;
+	function $(id) { return document.getElementById(id); }
+	function msg(id, text, cls) { var m = $(id); m.textContent = text || ''; m.className = 'msg' + (cls ? ' ' + cls : ''); }
+	function now(id, ok, onText, offText, address) {
+		var el = $(id), b = document.createElement('b');
+		b.textContent = address || '';
+		el.className = 'now ' + (ok ? 'on' : 'off');
+		el.textContent = ok ? onText : offText;
+		el.append(b);
+	}
+	function values(map) { var v = {}; for (var k in map) v[k] = $(map[k]).value; return v; }
+	function changed(map, was) { if (!was) return true; for (var k in map) if ($(map[k]).value !== (was[k] || '')) return true; return false; }
+	function fill(map, d) {
+		for (var k in map) { var f = $(map[k]); f.value = d.settings[k] || ''; f.placeholder = d.defaults[k] || ''; }
+	}
+	async function get(url) {
+		try { return await (await fetch(url, { cache: 'no-store' })).json(); }
+		catch (e) { return { ok: false, error: 'ReCON could not be reached.' }; }
+	}
+	async function post(url, body) {
+		try { return await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); }
+		catch (e) { return { ok: false, error: 'ReCON could not be reached; nothing was changed.' }; }
+	}
+	openSettings = async function () {
+		msg('rcsMsg'); msg('sisMsg');
+		$('rcsNow').textContent = $('sisNow').textContent = '';
+		loaded.rcon = loaded.server = null;
+		$('settingsModal').style.display = 'flex';
+		$('rcsHost').focus();
+		var r = await get('/api/rcon-settings'), s = await get('/api/server/settings');
+		if (r.ok) {
+			fill(RCS, r);
+			if (!r.defaults.password) $('rcsPassword').placeholder = 'No default password set';
+			loaded.rcon = values(RCS);
+			rconUp = r.rcon === 'connected';
+			now('rcsNow', rconUp, 'Connected to ', 'Can\'t reach ', r.address);
+		} else msg('rcsMsg', r.error || 'Could not read the settings.', 'err');
+		if (s.ok) {
+			fill(SIS, s);
+			loaded.server = values(SIS);
+			now('sisNow', s.answered, 'Answering on ', 'No answer from ', s.address);
+		} else msg('sisMsg', s.error || 'Could not read the settings.', 'err');
+	};
+	closeSettings = function () { $('settingsModal').style.display = 'none'; };
+	saveSettings = async function () {
+		var btn = $('setSave');
+		if (btn.disabled) return; 
+		var doR = changed(RCS, loaded.rcon) || !rconUp, doS = changed(SIS, loaded.server);
+		msg('rcsMsg'); msg('sisMsg');
+		if (!doR && !doS) { msg('sisMsg', 'Nothing changed.'); return; }
+		btn.disabled = true;
+		var done = { rcon: false, server: false };
+		try {
+			if (doR) {
+				msg('rcsMsg', 'Connecting...');
+				var r = await post('/api/rcon-settings', values(RCS));
+				if (r.ok) {
+					loaded.rcon = values(RCS); rconUp = done.rcon = true;
+					msg('rcsMsg', 'Saved.', 'ok');
+					now('rcsNow', true, 'Connected to ', 'Can\'t reach ', r.address);
+				} else msg('rcsMsg', r.error || 'Connect failed.', 'err');
+			}
+			if (doS) {
+				msg('sisMsg', 'Saving and asking the server...');
+				var s = await post('/api/server/settings', values(SIS));
+				if (s.ok) {
+					loaded.server = values(SIS); done.server = true;
+					now('sisNow', s.answered, 'Answering on ', 'No answer from ', s.address);
+					msg('sisMsg', s.answered ? 'Saved.' : 'Saved, but the server isn\'t answering on that port' + (s.error ? ' (' + s.error + ')' : '') + '.', s.answered ? 'ok' : 'err');
+				} else msg('sisMsg', s.error || 'Save failed.', 'err');
+			}
+		} finally { btn.disabled = false; }
+		if (done.rcon || done.server) window.dispatchEvent(new CustomEvent('recon-settings-saved', { detail: done }));
+	};
+	$('settingsModal').addEventListener('keydown', function (e) {
+		if (e.key === 'Enter' && e.target.tagName === 'INPUT') saveSettings();
+		if (e.key === 'Escape') { e.stopPropagation(); closeSettings(); }
+	});
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape' && $('settingsModal').style.display === 'flex') closeSettings();
+	});
+})();
+</script>
 
+<style>
+#consoleModal { z-index: 1000; }  
+ 
+.dlg { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.dlg.console { width: min(920px, 94vw); }
+.dlg-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dlg-head h2 { margin: 0; font-size: 20px; }
+.dlg-head .sub { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #aaa; }
+.dlg-head .close { margin: 0 0 0 auto; }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #81c995; }
+.live.off { color: #f28b82; }
+.log { background: #111; border: 1px solid #333; border-radius: 4px; overflow-y: auto; padding: 10px 12px; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.65; }
+#consoleLog { height: min(380px, 55vh); }
+ 
+@media (max-width: 600px), (max-height: 500px) { #consoleLog { flex: 1; height: auto; min-height: 0; } }
+.log .ln { display: flex; gap: 12px; white-space: pre-wrap; word-break: break-word; }
+.log .t { color: #888; flex: none; min-width: 64px; }
+.log .empty { color: #888; }
+ 
+.k-connect { color: #81c995; }
+.k-disconnect { color: #9aa0a6; }
+.k-guid { color: #777; }
+.k-kick, .k-error { color: #f28b82; }
+.k-chat, .k-in { color: #eee; }
+.k-admin { color: #fdd663; }
+.k-sent, .k-out { color: #8ab4f8; }
+.k-reply { color: #c8c8c8; }
+.k-other { color: #aaa; }
+.cmdrow { display: flex; gap: 8px; align-items: stretch; }
+.cmdrow input { flex: 1; min-width: 0; margin: 0; }
+.cmdrow button { margin: 0; padding: 6px 16px; }
+.cmdrow .prompt { display: flex; align-items: center; padding: 0 2px 0 4px; font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: #8ab4f8; }
+#consoleInput { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.dlg-err { color: #f28b82; font-size: 13px; }
+.dlg-err:empty { display: none; }
+</style>
 
 <div id="consoleModal" class="modal">
 	<div class="box dlg console" role="dialog" aria-labelledby="consoleTitle">
@@ -577,6 +686,146 @@ var setStatusCount;
 		<div id="consoleErr" class="dlg-err"></div>
 	</div>
 </div>
+<script>
+
+
+
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+
+function logTime(iso) {
+	let d = new Date(iso);
+	if (isNaN(d)) return '';
+	if (d.toDateString() !== new Date().toDateString()) {
+		return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+	}
+	return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+}
+
+
+
+
+function logLine(time, kind, text, fmt) {
+	let row = document.createElement('div');
+	row.className = 'ln';
+	let t = document.createElement('span');
+	t.className = 't';
+	t.textContent = (fmt || logTime)(time);
+	let x = document.createElement('span');
+	x.className = 'k-' + (kind || 'other');
+	x.textContent = text;
+	row.append(t, x);
+	return row;
+}
+
+function emptyLine(text) {
+	let e = document.createElement('div');
+	e.className = 'empty';
+	e.textContent = text;
+	return e;
+}
+
+function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 40; }
+
+
+
+
+
+let consoleLast = 0;      
+let consoleTimer = null;
+let consoleBusy = false;
+let cmdHistory = [];      
+let cmdIndex = 0;
+
+async function pollConsole() {
+	if (consoleBusy) return;
+	consoleBusy = true;
+	let live = document.getElementById('consoleLive');
+	try {
+		let d = await (await fetch('/api/console?after=' + consoleLast, { cache: 'no-store' })).json();
+		if (d.ok) {
+			let log = document.getElementById('consoleLog');
+			let stick = nearBottom(log);
+			if (d.last < consoleLast) log.textContent = ''; 
+			if (d.events.length) {
+				let empty = log.querySelector('.empty');
+				if (empty) empty.remove();
+				for (let ev of d.events) {
+					log.appendChild(logLine(ev.time, ev.kind, ev.text));
+				}
+				while (log.childElementCount > 1000) log.firstElementChild.remove();
+			} else if (!log.childElementCount) {
+				log.appendChild(emptyLine('Waiting for messages from the server...'));
+			}
+			consoleLast = d.last;
+			if (stick) log.scrollTop = log.scrollHeight;
+		}
+		
+		live.classList.toggle('off', d.connected === false);
+		live.lastElementChild.textContent = d.connected === false ? 'Offline' : 'Live';
+	} catch (e) {
+		live.classList.add('off');
+		live.lastElementChild.textContent = 'Reconnecting...';
+	}
+	consoleBusy = false;
+}
+
+function openConsole() {
+	document.getElementById('consoleModal').style.display = 'flex';
+	let log = document.getElementById('consoleLog');
+	log.scrollTop = log.scrollHeight;
+	pollConsole();
+	clearInterval(consoleTimer);
+	consoleTimer = setInterval(pollConsole, 1000);
+	document.getElementById('consoleInput').focus();
+}
+
+function closeConsole() {
+	document.getElementById('consoleModal').style.display = 'none';
+	clearInterval(consoleTimer);
+	consoleTimer = null;
+}
+
+document.getElementById('consoleForm').onsubmit = async (e) => {
+	e.preventDefault();
+	let input = document.getElementById('consoleInput');
+	let err = document.getElementById('consoleErr');
+	let cmd = input.value.trim();
+	if (!cmd) return;
+	input.value = '';
+	err.textContent = '';
+	if (cmdHistory[cmdHistory.length - 1] !== cmd) cmdHistory.push(cmd);
+	cmdIndex = cmdHistory.length;
+	let log = document.getElementById('consoleLog');
+	log.scrollTop = log.scrollHeight; 
+	try {
+		let r = await fetch('/api/console', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ command: cmd })
+		});
+		let d = await r.json();
+		if (!d.ok && r.status === 400) err.textContent = d.error || 'Command not sent';
+	} catch (e2) {
+		err.textContent = 'ReCON could not be reached; the command may not have been sent.';
+	}
+	pollConsole();
+};
+
+
+document.getElementById('consoleInput').addEventListener('keydown', (e) => {
+	if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+	if (!cmdHistory.length) return;
+	e.preventDefault();
+	cmdIndex = Math.max(0, Math.min(cmdHistory.length, cmdIndex + (e.key === 'ArrowUp' ? -1 : 1)));
+	e.target.value = cmdHistory[cmdIndex] || '';
+});
+
+document.addEventListener('keydown', (e) => {
+	if (e.key === 'Escape' && document.getElementById('consoleModal').style.display === 'flex') closeConsole();
+});
+</script>
 
 
 <div id="chatModal" class="modal">
@@ -671,10 +920,9 @@ async function refresh() {
 	try {
 		let r = await api('/api/players');
 		let d = await r.json();
-		if (!d.ok) { setStatusCount(''); return; } 
+		if (!d.ok) return;
 		
 		
-		setStatusCount(d.connected ? d.count + ' player(s) online' : '');
 		document.getElementById('onlineMsg').hidden = d.connected;
 		document.getElementById('players').innerHTML = !d.connected ? '' :
 			d.players.map(function(p) {
@@ -720,7 +968,6 @@ async function refresh() {
 		}).join('');
 		setTimeout(() => fitWideColumn(document.getElementById('offlineTable')), 0);
 	} catch(e) {
-		setStatusCount(''); 
 	}
 }
 
@@ -868,146 +1115,11 @@ async function bansChanged() {
 }
 
 
-
-
-
-function pad2(n) { return String(n).padStart(2, '0'); }
-
-
-function logTime(iso) {
-	let d = new Date(iso);
-	if (isNaN(d)) return '';
-	if (d.toDateString() !== new Date().toDateString()) {
-		return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-	}
-	return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
-}
-
-
 function chatTime(iso) {
 	let d = new Date(iso);
 	if (isNaN(d)) return '';
 	return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
-
-
-
-
-function logLine(time, kind, text, fmt) {
-	let row = document.createElement('div');
-	row.className = 'ln';
-	let t = document.createElement('span');
-	t.className = 't';
-	t.textContent = (fmt || logTime)(time);
-	let x = document.createElement('span');
-	x.className = 'k-' + (kind || 'other');
-	x.textContent = text;
-	row.append(t, x);
-	return row;
-}
-
-function emptyLine(text) {
-	let e = document.createElement('div');
-	e.className = 'empty';
-	e.textContent = text;
-	return e;
-}
-
-function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 40; }
-
-
-
-
-
-let consoleLast = 0;      
-let consoleTimer = null;
-let consoleBusy = false;
-let cmdHistory = [];      
-let cmdIndex = 0;
-
-async function pollConsole() {
-	if (consoleBusy) return;
-	consoleBusy = true;
-	let live = document.getElementById('consoleLive');
-	try {
-		let d = await (await fetch('/api/console?after=' + consoleLast, { cache: 'no-store' })).json();
-		if (d.ok) {
-			let log = document.getElementById('consoleLog');
-			let stick = nearBottom(log);
-			if (d.last < consoleLast) log.textContent = ''; 
-			if (d.events.length) {
-				let empty = log.querySelector('.empty');
-				if (empty) empty.remove();
-				for (let ev of d.events) {
-					log.appendChild(logLine(ev.time, ev.kind, ev.text));
-				}
-				while (log.childElementCount > 1000) log.firstElementChild.remove();
-			} else if (!log.childElementCount) {
-				log.appendChild(emptyLine('Waiting for messages from the server...'));
-			}
-			consoleLast = d.last;
-			if (stick) log.scrollTop = log.scrollHeight;
-		}
-		
-		live.classList.toggle('off', d.connected === false);
-		live.lastElementChild.textContent = d.connected === false ? 'Offline' : 'Live';
-	} catch (e) {
-		live.classList.add('off');
-		live.lastElementChild.textContent = 'Reconnecting...';
-	}
-	consoleBusy = false;
-}
-
-function openConsole() {
-	document.getElementById('consoleModal').style.display = 'flex';
-	let log = document.getElementById('consoleLog');
-	log.scrollTop = log.scrollHeight;
-	pollConsole();
-	clearInterval(consoleTimer);
-	consoleTimer = setInterval(pollConsole, 1000);
-	document.getElementById('consoleInput').focus();
-}
-
-function closeConsole() {
-	document.getElementById('consoleModal').style.display = 'none';
-	clearInterval(consoleTimer);
-	consoleTimer = null;
-}
-
-document.getElementById('consoleForm').onsubmit = async (e) => {
-	e.preventDefault();
-	let input = document.getElementById('consoleInput');
-	let err = document.getElementById('consoleErr');
-	let cmd = input.value.trim();
-	if (!cmd) return;
-	input.value = '';
-	err.textContent = '';
-	if (cmdHistory[cmdHistory.length - 1] !== cmd) cmdHistory.push(cmd);
-	cmdIndex = cmdHistory.length;
-	let log = document.getElementById('consoleLog');
-	log.scrollTop = log.scrollHeight; 
-	try {
-		let r = await fetch('/api/console', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ command: cmd })
-		});
-		let d = await r.json();
-		if (!d.ok && r.status === 400) err.textContent = d.error || 'Command not sent';
-	} catch (e2) {
-		err.textContent = 'ReCON could not be reached; the command may not have been sent.';
-	}
-	pollConsole();
-};
-
-
-document.getElementById('consoleInput').addEventListener('keydown', (e) => {
-	if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-	if (!cmdHistory.length) return;
-	e.preventDefault();
-	cmdIndex = Math.max(0, Math.min(cmdHistory.length, cmdIndex + (e.key === 'ArrowUp' ? -1 : 1)));
-	e.target.value = cmdHistory[cmdIndex] || '';
-});
 
 
 
@@ -1845,83 +1957,7 @@ function renderSteam(d) {
 }
 
 
-
-
-
-function rcsMsg(text, cls) {
-	let m = document.getElementById('rcsMsg');
-	m.textContent = text;
-	m.className = cls || '';
-}
-
-
-
-
-async function openRconSettings() {
-	rcsMsg('');
-	document.getElementById('rcsNow').textContent = '';
-	document.getElementById('rconSettingsModal').style.display = 'flex';
-	let d;
-	try { d = await (await fetch('/api/rcon-settings', { cache: 'no-store' })).json(); }
-	catch (e) { rcsMsg('ReCON could not be reached.', 'err'); return; }
-	if (!d.ok) { rcsMsg(d.error || 'Could not read the settings.', 'err'); return; }
-	let host = document.getElementById('rcsHost'), port = document.getElementById('rcsPort'), pw = document.getElementById('rcsPassword');
-	host.value = d.settings.host || '';
-	port.value = d.settings.port || '';
-	pw.value = d.settings.password || '';
-	host.placeholder = d.defaults.host;
-	port.placeholder = d.defaults.port;
-	pw.placeholder = d.defaults.password || 'No default password set';
-	showRconNow(d.address, d.rcon === 'connected');
-	host.focus();
-}
-
-
-
-function showRconNow(address, connected) {
-	let now = document.getElementById('rcsNow');
-	let b = document.createElement('b');
-	b.textContent = address;
-	now.className = 'now ' + (connected ? 'on' : 'off');
-	now.textContent = connected ? 'Connected to ' : 'Can\'t reach ';
-	now.append(b);
-}
-
-function closeRconSettings() { document.getElementById('rconSettingsModal').style.display = 'none'; }
-
-
-
-
-async function connectRcon() {
-	let btn = document.getElementById('rcsConnect');
-	if (btn.disabled) return; 
-	btn.disabled = true;
-	rcsMsg('Connecting...');
-	let d;
-	try {
-		d = await (await fetch('/api/rcon-settings', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({
-				host: document.getElementById('rcsHost').value,
-				port: document.getElementById('rcsPort').value,
-				password: document.getElementById('rcsPassword').value
-			})
-		})).json();
-	} catch (e) {
-		d = { ok: false, error: 'ReCON could not be reached; nothing was changed.' };
-	} finally {
-		btn.disabled = false;
-	}
-	if (!d.ok) { rcsMsg(d.error || 'Connect failed.', 'err'); return; }
-	rcsMsg('Saved.', 'ok');
-	showRconNow(d.address, true);
-	refresh();
-}
-
-document.getElementById('rconSettingsModal').addEventListener('keydown', (e) => {
-	if (e.key === 'Enter' && e.target.tagName === 'INPUT') connectRcon();
-});
+window.addEventListener('recon-settings-saved', () => refresh());
 
 
 
@@ -1983,9 +2019,7 @@ document.addEventListener('keydown', (e) => {
 	if (e.key !== 'Escape') return;
 	if (document.getElementById('delModal').style.display === 'flex') closeDelete();
 	else if (document.getElementById('modal').style.display === 'flex') closeModal();
-	else if (document.getElementById('rconSettingsModal').style.display === 'flex') closeRconSettings();
 	else if (document.getElementById('chatModal').style.display === 'flex') closeChat();
-	else if (document.getElementById('consoleModal').style.display === 'flex') closeConsole();
 	else if (document.getElementById('detailsModal').style.display === 'flex') closeDetails();
 });
 
@@ -2008,7 +2042,6 @@ setInterval(refresh, 5000);
 
 
 (function () {
-	var resets = [];
 
 	function readOrder(storeKey, keys) {
 		try {
@@ -2117,23 +2150,10 @@ setInterval(refresh, 5000);
 			});
 		});
 
-		resets.push(function () {
-			order = keys.slice();
-			saveOrder(storeKey, order, true);
-			applyAll();
-		});
 		applyAll();
 	}
 
 	Array.prototype.forEach.call(document.querySelectorAll('table'), setup);
-
-	var link = document.getElementById('resetCols');
-	if (link) {
-		link.addEventListener('click', function (e) {
-			e.preventDefault();
-			resets.forEach(function (fn) { fn(); });
-		});
-	}
 })();
 </script>
 </body>

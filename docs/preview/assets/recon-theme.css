@@ -23,13 +23,15 @@ nav { display: flex; align-items: center; gap: var(--space-6); padding-bottom: v
 nav a { display: inline-flex; align-items: center; gap: 7px; color: var(--color-neutral-400) !important; margin: 0 !important; font-size: 14px; }
 nav a:hover { color: var(--color-text) !important; }
 nav a.active { color: var(--color-accent) !important; font-weight: 500 !important; }
-nav a#resetCols { margin-left: auto !important; float: none !important; color: var(--color-neutral-500) !important; font-size: 13px; }
-nav a#resetCols:hover { color: var(--color-accent) !important; }
 
 /* status bar */
 .statusbar { color: var(--color-neutral-500) !important; }
 .st.connected { color: var(--rc-ok) !important; } .st.retrying { color: var(--rc-warn) !important; } .st.unavailable { color: var(--rc-err) !important; }
 .statusbar b.st::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; box-shadow: 0 0 8px currentColor; vertical-align: 1px; }
+
+/* hidden means hidden: the button rule below (display: inline-flex), and any
+   other display, would otherwise show what a page hides with [hidden] */
+[hidden] { display: none !important; }
 
 /* buttons — outlined, never filled */
 button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 500 13px/1.2 var(--font-body); color: var(--color-text); background: transparent; border: 1px solid var(--color-divider); border-radius: var(--radius-md); padding: 6px 11px; cursor: pointer; }

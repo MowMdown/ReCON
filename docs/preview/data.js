@@ -436,7 +436,7 @@ window.RECON_PREVIEW_DATA = {
 					]
 				},
 				{
-					"key": "cancelled",
+					"key": "canceled",
 					"label": "Not confirmed (to the player: another message, or 30 s passed)",
 					"def": "Loadout not equipped",
 					"ph": []
@@ -517,7 +517,7 @@ window.RECON_PREVIEW_DATA = {
 			"on": true,
 			"cool": "0",
 			"msgs": {
-				"cancelled": "Loadout not equipped",
+				"canceled": "Loadout not equipped",
 				"confirm": "Replace your gear with your saved loadout ({count} items)? Type confirm within 30 s",
 				"equipped": "Loadout equipped: {count} items",
 				"none": "No loadout saved, use !save first"

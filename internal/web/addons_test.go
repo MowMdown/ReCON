@@ -61,7 +61,7 @@ func TestAddonPageRouteAndNav(t *testing.T) {
 func TestNavWithoutAddons(t *testing.T) {
 	rec := httptest.NewRecorder()
 	buildWebRoutes().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/players", nil))
-	if !strings.Contains(rec.Body.String(), `<nav><a href="/server">Server Info</a><a class="active" href="/players">Players</a><a href="/bans">Server Bans</a><a href="/flows">Flows</a><a href="#" id="resetCols">`) {
+	if !strings.Contains(rec.Body.String(), `<nav><a href="/server">Server Info</a><a class="active" href="/players">Players</a><a href="/bans">Server Bans</a><a href="/flows">Flows</a></nav>`) {
 		t.Error("the Players page's nav changed")
 	}
 }
