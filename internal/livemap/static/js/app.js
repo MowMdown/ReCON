@@ -58,7 +58,6 @@ function openWorld() {
 	if (!mod || !mod.connected) return;
 	moved = {}; lightningMoved = false;
 	document.getElementById('wErr').textContent = '';
-	showRaid(); loadRaid();
 	const d = mod.date;
 	document.getElementById('wDate').value = d[0] + '-' + pad(d[1]) + '-' + pad(d[2]);
 	document.getElementById('wTime').value = pad(d[3]) + ':' + pad(d[4]);
@@ -142,8 +141,15 @@ function showRaid() { const b = document.getElementById('raidBtn'); b.classList.
 async function loadRaid() { try { raidOn = !!(await api('GET', '/api/mod/settings')).raidAlerts; showRaid(); } catch (e) { } }
 async function toggleRaid() {
 	try { raidOn = !!(await api('POST', '/api/mod/settings', { raidAlerts: !raidOn })).raidAlerts; showRaid(); }
-	catch (e) { document.getElementById('wErr').textContent = e.message; }
+	catch (e) { document.getElementById('setErr').textContent = e.message; }
 }
+
+function openLiveSettings() {
+	document.getElementById('setErr').textContent = '';
+	showRaid(); loadRaid();
+	document.getElementById('setModal').style.display = 'flex';
+}
+function closeLiveSettings() { document.getElementById('setModal').style.display = 'none'; }
 
 function toggleFreeze() { worldAct('freezeTime', { value: mod.weather && mod.weather.timeFrozen ? 0 : 1 }); }
 
@@ -170,7 +176,7 @@ function setRainRange() {
 // ---- Startup, dialog closing and the refresh loop ----
 
 // The dialogs, topmost first, and how each closes (Esc, or a click outside it).
-const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['pModal', closePlayer]];
+const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['setModal', closeLiveSettings], ['pModal', closePlayer]];
 
 function isOpen(id) { return document.getElementById(id).style.display === 'flex'; }
 

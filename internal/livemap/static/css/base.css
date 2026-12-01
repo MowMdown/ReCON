@@ -33,6 +33,7 @@ html[data-theme]:not([data-theme="default"]) {
 	.live .plist > .empty { grid-column: 1 / -1; }
 }
 .side { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.side .icon-btn { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0; }
 .modline { display: flex; align-items: center; gap: 8px; color: var(--lm-muted); font-size: 13px; }
 .modline .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #81c995; box-shadow: 0 0 6px #81c995; }
 .modline .dot.off { background: #f28b82; box-shadow: 0 0 6px #f28b82; }
