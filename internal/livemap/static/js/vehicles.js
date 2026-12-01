@@ -61,11 +61,12 @@ function arrowHidden(p) { return inShownVehicle(p) || crewWith(p)[0] !== p; }
 
 function inShownVehicle(p) { return vehOn && p.seat >= 0 && vehicles.some(v => v.id === p.vehicleId); }
 
-// vehColor: the driver's color; blue with passengers only; green parked
-// with the engine running; gray parked.
+// vehColor: the color of who leads its crew (the driver, else the first
+// seat); blue with a crew not in the player list; green parked with the
+// engine running; gray parked.
 function vehColor(v) {
-	const driver = crewOf(v).find(p => p.driver);
-	if (driver) return colorOf(driver.guid);
+	const lead = crewOf(v)[0];
+	if (lead) return colorOf(lead.guid);
 	return v.crew || crewOf(v).length ? '#8ab4f8' : v.engine ? '#81c995' : '#e8eaed';
 }
 
