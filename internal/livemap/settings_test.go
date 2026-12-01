@@ -17,10 +17,10 @@ func TestRaidCooldownSetting(t *testing.T) {
 	old := raidCooldown.Load()
 	t.Cleanup(func() { raidCooldown.Store(old) })
 	raidCooldown.Store(0)
-	if got := RaidCooldown(); got != DefaultRaidCooldown {
-		t.Errorf("unset cooldown = %d, want %d", got, DefaultRaidCooldown)
+	if got := RaidCooldown(); got != 0 {
+		t.Errorf("unset cooldown = %d, want 0 (the mod's own)", got)
 	}
-	for _, bad := range []string{`{"raidCooldown":0}`, `{"raidCooldown":-5}`, `{"raidCooldown":86401}`} {
+	for _, bad := range []string{`{"raidCooldown":-5}`, `{"raidCooldown":86401}`} {
 		if w := postModSettings(bad); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: status %d, want 400", bad, w.Code)
 		}
@@ -28,6 +28,10 @@ func TestRaidCooldownSetting(t *testing.T) {
 	if w := postModSettings(`{"raidCooldown":90}`); w.Code != http.StatusOK || RaidCooldown() != 90 {
 		t.Errorf("a valid cooldown: status %d, now %d", w.Code, RaidCooldown())
 	}
+	if w := postModSettings(`{"raidCooldown":0}`); w.Code != http.StatusOK || RaidCooldown() != 0 {
+		t.Errorf("clearing the cooldown: status %d, now %d", w.Code, RaidCooldown())
+	}
+	postModSettings(`{"raidCooldown":90}`)
 	// A request without raidCooldown leaves it alone, and one without raidAlerts leaves that.
 	before := RaidAlerts()
 	if w := postModSettings(`{"raidAlerts":true}`); w.Code != http.StatusOK || RaidCooldown() != 90 {

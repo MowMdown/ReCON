@@ -263,8 +263,8 @@
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button>
 				<span class="muted">When a base part is destroyed or dismantled, the flag pole's owner gets a popup.</span></div>
 			<div class="inl"><label for="raidCool">Wait between alerts</label>
-				<input id="raidCool" class="dur" type="text" placeholder="5m" title="Seconds, or h m s such as 1m30s" autocomplete="off" spellcheck="false" onchange="saveRaidCool()">
-				<span class="muted">per flag: 1s, 1m, 1h, 1m30s, 1h5m47s</span></div>
+				<input id="raidCool" class="dur" type="text" placeholder="mod's setting" title="Seconds, or h m s such as 1m30s; blank uses the mod's raidCooldown (ReCON.json)" autocomplete="off" spellcheck="false" onchange="saveRaidCool()">
+				<span class="muted">per flag: 1s, 1m, 1h, 1m30s, 1h5m47s; blank: the mod's (ReCON.json)</span></div>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
 		<div class="dfoot"><span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>

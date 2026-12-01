@@ -154,7 +154,7 @@ function fmtDur(n) {
 	return (h ? h + 'h' : '') + (m ? m + 'm' : '') + (s || !n ? s + 's' : '');
 }
 const RAID_COOL_MAX = 86400; // a day
-function showRaidCool(secs) { const i = document.getElementById('raidCool'); i.value = fmtDur(secs); i.classList.remove('bad'); }
+function showRaidCool(secs) { const i = document.getElementById('raidCool'); i.value = secs ? fmtDur(secs) : ''; i.classList.remove('bad'); } // 0: blank, the mod's own
 async function loadRaid() {
 	try {
 		const s = await api('GET', '/api/mod/settings');
@@ -168,6 +168,11 @@ async function toggleRaid() {
 async function saveRaidCool() {
 	const i = document.getElementById('raidCool'), err = document.getElementById('setErr'), v = parseDur(i.value);
 	err.textContent = '';
+	if (i.value.trim() === '') { // blank: the mod's own setting
+		try { showRaidCool((await api('POST', '/api/mod/settings', { raidCooldown: 0 })).raidCooldown); }
+		catch (e) { i.classList.add('bad'); err.textContent = e.message; }
+		return;
+	}
 	if (v == null || v < 1 || v > RAID_COOL_MAX) {
 		i.classList.add('bad');
 		err.textContent = 'Use 1s to 1d: seconds, or h m s such as 1m30s.';
