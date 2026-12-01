@@ -72,6 +72,10 @@ type Host struct {
 	// DataDir is ReCON's data folder; a picture of a map in its maps
 	// folder (maps/chernarusplus.jpg) is drawn under the Live Map's grid.
 	DataDir string
+	// Kick and Ban are PvE mode's kick and ban (a ban reaches an offline
+	// player too; minutes 0 is permanent).
+	Kick func(guid, reason string) error
+	Ban  func(guid, name string, minutes int, reason string) error
 }
 
 // Start adds the Live Map page and recon-mod's API to ReCON. Call it once,
@@ -92,6 +96,7 @@ func Start(h Host) error {
 		return fmt.Errorf("recon-mod: creating its live_map_state table: %w", err)
 	}
 	loadSettings()
+	loadPvE()
 	if err := openActivity(h.DB); err != nil {
 		return fmt.Errorf("recon-mod: creating its activity tables: %w", err)
 	}
@@ -102,6 +107,7 @@ func Start(h Host) error {
 		return fmt.Errorf("recon-mod: creating its mod_kills table: %w", err)
 	}
 	keySource, saveSteamID = h.RCONPassword, h.SaveSteamID
+	pve.kick, pve.ban = h.Kick, h.Ban
 	dataDir = h.DataDir
 
 	page, err := fs.Sub(templateFiles, "templates")
@@ -148,6 +154,8 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/mod/cleanup/{id}", handleModCleanup)             // a cleanup's status and what its search found
 	h.AddRoute("GET /api/mod/settings", handleModSettings)                // server-wide settings: {"raidAlerts"}
 	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
+	h.AddRoute("GET /api/mod/pve", handlePvE)                             // PvE mode's settings
+	h.AddRoute("POST /api/mod/pve", handlePvESet)                         // replace them
 	if h.AddNavLink != nil {
 		h.AddNavLink("live", "Live Map", "/live")
 	}

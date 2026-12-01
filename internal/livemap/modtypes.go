@@ -415,6 +415,7 @@ type CommandStatus struct {
 	From    *Position `json:"from,omitempty"`
 	Back    bool      `json:"back,omitempty"`
 	ChatCar bool      `json:"chatCar,omitempty"` // a vehicle chat command's spawn (vehicles.go)
+	By      string    `json:"by,omitempty"`      // "PvE": PvE mode queued it, not an admin (pve.go)
 	// !remove: the player whose chat car this removeEntity is (vehicles.go).
 	RemoveFor string    `json:"removeFor,omitempty"`
 	Status    string    `json:"status"`          // queued, sent, done, failed, expired

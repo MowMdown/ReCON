@@ -182,9 +182,45 @@ async function saveRaidCool() {
 	catch (e) { i.classList.add('bad'); err.textContent = e.message; }
 }
 
+// PvE mode (pve.go): the settings as last saved.
+let pve = { on: false, punish: [], teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0 };
+function showPvE() {
+	document.querySelectorAll('#setPvE [data-pveflag]').forEach(b => { const on = !!pve[b.dataset.pveflag]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+	document.querySelectorAll('#pvePunish [data-punish]').forEach(b => { const on = pve.punish.includes(b.dataset.punish); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+	const on = document.getElementById('pveOn'); on.textContent = 'PvE mode: ' + (pve.on ? 'on' : 'off');
+	const r = document.getElementById('pveReason'), m = document.getElementById('pveBan');
+	if (document.activeElement !== r) r.value = pve.reason === 'PvP is against server rules' ? '' : pve.reason;
+	if (document.activeElement !== m) m.value = pve.banMinutes;
+	m.classList.remove('bad');
+}
+async function loadPvE() {
+	try { pve = await api('GET', '/api/mod/pve'); showPvE(); } catch (e) { }
+}
+async function savePvE(change) {
+	const err = document.getElementById('setErr'), m = document.getElementById('pveBan');
+	const next = { ...pve, punish: [...pve.punish], ...change, reason: document.getElementById('pveReason').value.trim() };
+	const mins = Number(m.value);
+	if (!Number.isInteger(mins) || mins < 0 || mins > 525600) { m.classList.add('bad'); err.textContent = 'Ban minutes are 0 (permanent) to 525600.'; return; }
+	next.banMinutes = mins;
+	err.textContent = '';
+	try { pve = await api('POST', '/api/mod/pve', next); showPvE(); }
+	catch (e) { err.textContent = e.message; }
+}
+document.getElementById('setPvE').addEventListener('click', e => {
+	const f = e.target.closest('[data-pveflag]'), p = e.target.closest('[data-punish]');
+	if (f) savePvE({ [f.dataset.pveflag]: !pve[f.dataset.pveflag] });
+	if (p) { const k = p.dataset.punish; savePvE({ punish: pve.punish.includes(k) ? pve.punish.filter(x => x !== k) : [...pve.punish, k] }); }
+});
+function showSetTab(t) {
+	document.querySelectorAll('#setTabs [data-stab]').forEach(b => { const on = b.dataset.stab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+	document.getElementById('setRaid').hidden = t !== 'raid';
+	document.getElementById('setPvE').hidden = t !== 'pve';
+}
+document.getElementById('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (b) showSetTab(b.dataset.stab); });
+
 function openLiveSettings() {
 	document.getElementById('setErr').textContent = '';
-	showRaid(); loadRaid();
+	showRaid(); loadRaid(); showPvE(); loadPvE(); showSetTab('raid');
 	document.getElementById('setModal').style.display = 'flex';
 }
 function closeLiveSettings() { document.getElementById('setModal').style.display = 'none'; }

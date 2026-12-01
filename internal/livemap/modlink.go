@@ -383,6 +383,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		}
 	}
 	recordActivity(players, req.Events, done, fresh, now)
+	runPvE(players, req.Events, now)
 	if db != nil {
 		for _, e := range req.Events {
 			if e.Type != "kill" {

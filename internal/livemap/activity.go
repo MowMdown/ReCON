@@ -157,7 +157,11 @@ func recordActivity(players map[string]Player, events []Event, done []CommandSta
 				if t == "" {
 					t = c.Action
 				}
-				add(c.GUID, ActEvent{Kind: "admin", X: p.X, Z: p.Z, Text: "Admin: " + t})
+				who := "Admin: "
+				if c.By != "" {
+					who = c.By + ": "
+				}
+				add(c.GUID, ActEvent{Kind: "admin", X: p.X, Z: p.Z, Text: who + t})
 			}
 		}
 	}

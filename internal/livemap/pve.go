@@ -1,0 +1,408 @@
+package livemap
+
+// pve.go is PvE mode: a player who hurts or kills another player is warned,
+// cut and punished, and the one they killed can be put back where they died
+// (their gear is left to an admin). It runs on the mod's events, with the mod's
+// own player actions; nothing here is in the mod.
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"math/rand/v2"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Punishments, one picked at random per PvP death.
+var pvePunishments = map[string]bool{"kill": true, "legs": true, "knockout": true, "freeze": true, "ruin": true,
+	"warn": true, "kick": true, "ban": true, "drain": true}
+
+const (
+	pveWarnEvery     = 5 * time.Second  // hit warnings: one per attacker per round (fixed)
+	pveCutEvery      = time.Second      // PvP bleed: one cut per second of hits
+	pveCountdown     = 5 * time.Second  // "Teleporting you in 5..."
+	pveCompKeep      = 30 * time.Minute // a death's teleport waits this long for a respawn
+	pveRuinWait      = 30 * time.Second // ruin waits this long for the killer's inventory
+	pveDefaultReason = "PvP is against server rules"
+	pveMaxReason     = 200
+	pveMaxBanMinutes = 525600 // a year
+	pveTitle         = "PvE Server"
+)
+
+// PvESettings is PvE mode as set on the Live Map (kept in live_map_state).
+type PvESettings struct {
+	On          bool     `json:"on"`
+	Punish      []string `json:"punish"`      // the punishments to pick from
+	Teleport    bool     `json:"teleport"`    // put the victim back where they died
+	Bleed       bool     `json:"bleed"`       // every PvP hit cuts the attacker
+	HitWarnings bool     `json:"hitWarnings"` // warn an attacker when they hit a player
+	Reason      string   `json:"reason"`      // the kick and ban reason
+	BanMinutes  int      `json:"banMinutes"`  // 0: permanent
+}
+
+// pveComp is a victim to put back where they died once they respawn.
+type pveComp struct {
+	died    time.Time
+	gone    bool // seen dead or offline since: alive again is a respawn
+	x, y, z float64
+	fireAt  time.Time // after the countdown
+}
+
+var pve struct {
+	sync.Mutex
+	s      PvESettings
+	warned map[string]time.Time // attacker GUID: last hit warning
+	cut    map[string]time.Time // attacker GUID: last bleed cut
+	comp   map[string]*pveComp  // victim GUID
+	ruin   map[string]time.Time // killer GUID: asked for their inventory then
+	kick   func(guid, reason string) error
+	ban    func(guid, name string, minutes int, reason string) error
+}
+
+// PvE is the current PvE settings.
+func PvE() PvESettings {
+	pve.Lock()
+	defer pve.Unlock()
+	return pveCopy(pve.s)
+}
+
+func pveCopy(s PvESettings) PvESettings {
+	s.Punish = append([]string{}, s.Punish...)
+	if s.Reason == "" {
+		s.Reason = pveDefaultReason
+	}
+	return s
+}
+
+// checkPvE cleans s and says what is wrong with it.
+func checkPvE(s *PvESettings) error {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, p := range s.Punish {
+		if !pvePunishments[p] {
+			return errors.New("unknown punishment " + p)
+		}
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	s.Punish = out
+	s.Reason = strings.TrimSpace(s.Reason)
+	if len(s.Reason) > pveMaxReason {
+		return errors.New("the reason is longer than 200 characters")
+	}
+	if s.BanMinutes < 0 || s.BanMinutes > pveMaxBanMinutes {
+		return errors.New("the ban is 0 (permanent) to 525600 minutes")
+	}
+	return nil
+}
+
+// loadPvE reads the settings back (the table exists: openMapState).
+func loadPvE() {
+	if db == nil {
+		return
+	}
+	var v string
+	if err := db.QueryRow(`SELECT value FROM live_map_state WHERE key = 'pve'`).Scan(&v); err != nil {
+		return
+	}
+	var s PvESettings
+	if err := json.Unmarshal([]byte(v), &s); err != nil || checkPvE(&s) != nil {
+		log.Printf("live map: the saved PvE settings are unreadable; PvE mode is off")
+		return
+	}
+	pve.Lock()
+	pve.s = s
+	pve.Unlock()
+}
+
+// setPvE keeps s (checked) and uses it from now on.
+func setPvE(s PvESettings) error {
+	if db != nil {
+		b, err := json.Marshal(s)
+		if err != nil {
+			return err
+		}
+		if _, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('pve', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, string(b)); err != nil {
+			return err
+		}
+	}
+	pve.Lock()
+	pve.s = s
+	pve.Unlock()
+	return nil
+}
+
+// handlePvE serves GET /api/mod/pve.
+func handlePvE(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, PvE())
+}
+
+// handlePvESet serves POST /api/mod/pve: all the settings, replaced.
+func handlePvESet(w http.ResponseWriter, r *http.Request) {
+	var s PvESettings
+	if err := decodeBody(w, r, &s, 1<<12); err != nil {
+		fail(w, http.StatusBadRequest, "bad JSON")
+		return
+	}
+	if err := checkPvE(&s); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := setPvE(s); err != nil {
+		log.Printf("live map: keeping the PvE settings: %v", err)
+		fail(w, http.StatusInternalServerError, "couldn't save the settings")
+		return
+	}
+	writeJSON(w, http.StatusOK, PvE())
+}
+
+// pveQueue queues c for guid, marked as PvE mode's doing.
+func pveQueue(guid string, c Command, now time.Time) {
+	cs, err := Queue(guid, c, now)
+	if err != nil {
+		log.Printf("pve: %s for %s: %v", c.Action, guid, err)
+		return
+	}
+	state.Lock()
+	for _, x := range state.commands {
+		if x.ID == cs.ID {
+			x.By = "PvE"
+			break
+		}
+	}
+	state.Unlock()
+}
+
+// pveTell shows guid a PvE popup.
+func pveTell(guid, text string, secs float64, now time.Time) {
+	pveQueue(guid, Command{Action: "message", Title: pveTitle, Text: text, Seconds: secs}, now)
+}
+
+// runPvE acts on a sync's events and players (state isn't locked).
+func runPvE(players map[string]Player, events []Event, now time.Time) {
+	pve.Lock()
+	s := pveCopy(pve.s)
+	if pve.warned == nil {
+		pve.warned, pve.cut, pve.comp, pve.ruin = map[string]time.Time{}, map[string]time.Time{}, map[string]*pveComp{}, map[string]time.Time{}
+	}
+	pve.Unlock()
+	if !s.On {
+		pve.Lock()
+		clear(pve.comp)
+		clear(pve.ruin)
+		pve.Unlock()
+		return
+	}
+	// Who killed whom this sync: those hits don't warn.
+	killed := map[[2]string]bool{}
+	for _, e := range events {
+		if e.Type == "kill" {
+			killed[[2]string{e.Killer, e.Victim}] = true
+		}
+	}
+	for _, e := range events {
+		if !pvp(e) {
+			continue
+		}
+		attacker, victim := guidOf(e.Killer), guidOf(e.Victim)
+		if attacker == "" || victim == "" {
+			continue
+		}
+		switch e.Type {
+		case "hit":
+			pveHit(s, attacker, e.Health <= 0 || killed[[2]string{e.Killer, e.Victim}], now)
+		case "kill":
+			pveKill(s, attacker, victim, e, players, now)
+		}
+	}
+	pveRuin(now)
+	pveRespawns(players, now)
+}
+
+// pvp says whether e is one player hurting or killing another.
+func pvp(e Event) bool {
+	if e.Type != "hit" && e.Type != "kill" {
+		return false
+	}
+	if e.Victim == "" || e.Killer == "" || e.Killer == e.Victim {
+		return false
+	}
+	return e.Cause != "admin" && e.Cause != "suicide"
+}
+
+// pveHit warns and cuts an attacker (a killing hit doesn't warn).
+func pveHit(s PvESettings, attacker string, fatal bool, now time.Time) {
+	pve.Lock()
+	warn := s.HitWarnings && !fatal && now.Sub(pve.warned[attacker]) >= pveWarnEvery
+	if warn {
+		pve.warned[attacker] = now
+	}
+	cut := s.Bleed && now.Sub(pve.cut[attacker]) >= pveCutEvery
+	if cut {
+		pve.cut[attacker] = now
+	}
+	pve.Unlock()
+	if warn {
+		pveTell(attacker, "PvP is against the server rules. Stop attacking players.", 5, now)
+	}
+	if cut {
+		// At 15 cuts the mod has nowhere to cut and says so; once one is
+		// bandaged, the next one cuts again.
+		pveQueue(attacker, Command{Action: "curse", Text: "bleed"}, now)
+	}
+}
+
+// pveKill punishes the killer and sets up the victim's teleport back.
+func pveKill(s PvESettings, killer, victim string, e Event, players map[string]Player, now time.Time) {
+	if len(s.Punish) > 0 {
+		pvePunish(s, s.Punish[rand.IntN(len(s.Punish))], killer, e.KillerName, players, now)
+	}
+	if !s.Teleport {
+		return
+	}
+	pve.Lock()
+	pve.comp[victim] = &pveComp{died: now, x: e.X, y: e.Y, z: e.Z}
+	pve.Unlock()
+}
+
+// pvePunish does punishment p to the killer. Only a ban reaches one who is
+// dead or offline; the rest are skipped.
+func pvePunish(s PvESettings, p, killer, name string, players map[string]Player, now time.Time) {
+	pl, online := players[killer]
+	pve.Lock()
+	kick, ban := pve.kick, pve.ban
+	pve.Unlock()
+	if p == "ban" {
+		if ban != nil {
+			go func() {
+				if err := ban(killer, name, s.BanMinutes, s.Reason); err != nil {
+					log.Printf("pve: banning %s: %v", killer, err)
+				}
+			}()
+		}
+		return
+	}
+	if !online || !bool(pl.Alive) {
+		log.Printf("pve: %s isn't online and alive; %s skipped", killer, p)
+		return
+	}
+	why := "PvP is against the server rules. "
+	switch p {
+	case "kill":
+		pveTell(killer, why+"You were killed.", 8, now)
+		pveQueue(killer, Command{Action: "kill"}, now)
+	case "legs", "knockout":
+		pveTell(killer, why+map[string]string{"legs": "Your legs were broken.", "knockout": "You were knocked out."}[p], 8, now)
+		pveQueue(killer, Command{Action: "curse", Text: p}, now)
+	case "freeze":
+		pveTell(killer, why+"You are frozen until an admin lets you go.", 10, now)
+		pveQueue(killer, Command{Action: "freeze", Value: 1}, now)
+	case "ruin":
+		pveTell(killer, why+"Your gear was ruined.", 8, now)
+		Watch(killer, now)
+		pve.Lock()
+		pve.ruin[killer] = now
+		pve.Unlock()
+	case "warn":
+		pveTell(killer, why+"This is your warning.", 10, now)
+	case "kick":
+		if kick != nil {
+			go func() {
+				if err := kick(killer, s.Reason); err != nil {
+					log.Printf("pve: kicking %s: %v", killer, err)
+				}
+			}()
+		}
+	case "drain":
+		pveTell(killer, why+"You were drained.", 8, now)
+		pveQueue(killer, Command{Action: "set", Stat: "blood", Value: 2501}, now)
+		pveQueue(killer, Command{Action: "set", Stat: "water", Value: 0}, now)
+		pveQueue(killer, Command{Action: "set", Stat: "energy", Value: 0}, now)
+	}
+}
+
+// pveRuin ruins every item of the killers whose inventory has come in.
+func pveRuin(now time.Time) {
+	pve.Lock()
+	wait := map[string]time.Time{}
+	for g, at := range pve.ruin {
+		wait[g] = at
+	}
+	pve.Unlock()
+	for g, at := range wait {
+		inv, ok := InventoryOf(g, now)
+		if !ok || !inv.At.After(at) {
+			if now.Sub(at) > pveRuinWait {
+				log.Printf("pve: %s's inventory didn't come in; their gear wasn't ruined", g)
+				pve.Lock()
+				delete(pve.ruin, g)
+				pve.Unlock()
+			}
+			continue
+		}
+		pve.Lock()
+		delete(pve.ruin, g)
+		pve.Unlock()
+		for _, id := range itemIDs(inv.Items) {
+			pveQueue(g, Command{Action: "condition", Text: strconv.Itoa(id), Value: 4}, now)
+		}
+	}
+}
+
+// itemIDs is every item's id, with what is on and in them (a work list).
+func itemIDs(items []Item) []int {
+	var ids []int
+	work := append([]Item{}, items...)
+	for len(work) > 0 {
+		it := work[len(work)-1]
+		work = work[:len(work)-1]
+		if it.ID != 0 {
+			ids = append(ids, it.ID)
+		}
+		work = append(work, it.Attachments...)
+		work = append(work, it.Cargo...)
+	}
+	return ids
+}
+
+// pveRespawns teleports victims who have respawned back where they died,
+// after a countdown.
+func pveRespawns(players map[string]Player, now time.Time) {
+	pve.Lock()
+	var tell []string
+	var send []pveComp
+	var to []string
+	for g, c := range pve.comp {
+		if now.Sub(c.died) > pveCompKeep {
+			delete(pve.comp, g)
+			continue
+		}
+		p, on := players[g]
+		if !on || !bool(p.Alive) {
+			c.gone = true
+			continue
+		}
+		switch {
+		case !c.gone:
+		case c.fireAt.IsZero():
+			c.fireAt = now.Add(pveCountdown)
+			tell = append(tell, g)
+		case !now.Before(c.fireAt):
+			send, to = append(send, *c), append(to, g)
+			delete(pve.comp, g)
+		}
+	}
+	pve.Unlock()
+	for _, g := range tell {
+		pveTell(g, "Teleporting you in 5...", 5, now)
+	}
+	for i, c := range send {
+		pveQueue(to[i], Command{Action: "teleport", X: c.x, Y: c.y, Z: c.z}, now)
+	}
+}

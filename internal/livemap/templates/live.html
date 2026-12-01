@@ -259,12 +259,37 @@
 <div id="setModal" class="modal">
 	<div class="box" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Settings</h2></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid</button><button type="button" role="tab" data-stab="pve">PvE Mode</button></div>
+		<div id="setRaid">
 		<div class="wsec first"><h3>Raid alerts</h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button>
 				<span class="muted">When a base part is destroyed or dismantled, the flag pole's owner gets a popup.</span></div>
 			<div class="inl"><label for="raidCool">Wait between alerts</label>
 				<input id="raidCool" class="dur" type="text" placeholder="mod's setting" title="Seconds, or h m s such as 1m30s; blank uses the mod's raidCooldown (ReCON.json)" autocomplete="off" spellcheck="false" onchange="saveRaidCool()">
 				<span class="muted">per flag: 1s, 1m, 1h, 1m30s, 1h5m47s; blank: the mod's (ReCON.json)</span></div>
+		</div>
+		</div>
+		<div id="setPvE" hidden>
+		<div class="wsec first"><h3>PvE mode</h3>
+			<div class="inl"><button type="button" id="pveOn" data-pveflag="on" aria-pressed="false">PvE mode</button>
+				<span class="muted">Acts when a player hurts or kills another player.</span></div>
+		</div>
+		<div class="wsec"><h3>Punishment</h3>
+			<div class="inl" id="pvePunish"><button type="button" data-punish="kill">Instant death</button><button type="button" data-punish="legs">Broken legs</button><button type="button" data-punish="knockout">Unconscious</button><button type="button" data-punish="freeze">Frozen</button><button type="button" data-punish="ruin">Ruin all gear</button><button type="button" data-punish="drain">Drain</button><button type="button" data-punish="warn">Warn</button><button type="button" data-punish="kick">Kick</button><button type="button" data-punish="ban">Ban</button></div>
+			<p class="muted">One is picked at random per kill. Frozen lasts until an admin unfreezes them, they log out or die. Drain: blood 2501, food and water 0.</p>
+			<div class="inl"><label for="pveReason">Kick and ban reason</label>
+				<input id="pveReason" class="grow" maxlength="200" placeholder="PvP is against server rules" autocomplete="off" onchange="savePvE()"></div>
+			<div class="inl"><label for="pveBan">Ban for</label>
+				<input id="pveBan" type="number" min="0" max="525600" step="1" style="width:96px" onchange="savePvE()"><span class="muted">minutes, 0 is permanent</span></div>
+		</div>
+		<div class="wsec"><h3>Victim</h3>
+			<div class="inl"><button type="button" data-pveflag="teleport">Teleport back</button>
+				<span class="muted">To where they died, on respawn, after a 5 s countdown. Gear is left to an admin.</span></div>
+		</div>
+		<div class="wsec"><h3>Attacker</h3>
+			<div class="inl"><button type="button" data-pveflag="hitWarnings">Hit warnings</button><button type="button" data-pveflag="bleed">PvP bleed</button></div>
+			<p class="muted">Warnings: once per 5 s. Bleed: a cut per second of hits, up to 15 at once.</p>
+		</div>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
 		<div class="dfoot"><span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>

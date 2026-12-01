@@ -1,0 +1,204 @@
+package livemap
+
+import (
+	"slices"
+	"testing"
+	"time"
+)
+
+// pveSetup turns PvE mode on with s, and off again after the test.
+func pveSetup(t *testing.T, s PvESettings) {
+	t.Helper()
+	setup(t)
+	reset := func() {
+		pve.Lock()
+		pve.s, pve.warned, pve.cut, pve.comp, pve.ruin, pve.kick, pve.ban = PvESettings{}, nil, nil, nil, nil, nil, nil
+		pve.Unlock()
+	}
+	reset()
+	t.Cleanup(reset)
+	s.On = true
+	if err := checkPvE(&s); err != nil {
+		t.Fatal(err)
+	}
+	if err := setPvE(s); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// pveDid is what PvE mode queued for steamID since the last call, as
+// "action text" (stat for set), oldest first.
+func pveDid(steamID string, seen map[int]bool) []string {
+	var out []string
+	cs := Commands(guid(steamID))
+	for i := len(cs) - 1; i >= 0; i-- {
+		c := cs[i]
+		if c.By != "PvE" || seen[c.ID] {
+			continue
+		}
+		seen[c.ID] = true
+		arg := c.Text
+		if c.Action == "set" {
+			arg = c.Stat
+		}
+		out = append(out, c.Action+" "+arg)
+	}
+	return out
+}
+
+func hit(by, on string, health float64) Event {
+	return Event{Type: "hit", Killer: by, Victim: on, Health: health, Damage: 10}
+}
+
+func TestPvEHitsWarnAndCut(t *testing.T) {
+	pveSetup(t, PvESettings{HitWarnings: true, Bleed: true})
+	now := time.Now()
+	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
+	b := PlayerState{SteamID: steamB, Name: "B", Alive: true}
+	seen := map[int]bool{}
+	step := func(at time.Duration, events ...Event) []string {
+		req := syncReq(a, b)
+		req.Events = events
+		if _, err := Sync(req, now.Add(at)); err != nil {
+			t.Fatal(err)
+		}
+		return pveDid(steamA, seen)
+	}
+	msg := "message PvP is against the server rules. Stop attacking players."
+	if got := step(0, hit(steamA, steamB, 80)); !slices.Equal(got, []string{msg, "curse bleed"}) {
+		t.Fatalf("first hit: %v", got)
+	}
+	if got := step(500*time.Millisecond, hit(steamA, steamB, 70)); len(got) != 0 {
+		t.Fatalf("a hit within the second: %v", got)
+	}
+	if got := step(time.Second, hit(steamA, steamB, 60)); !slices.Equal(got, []string{"curse bleed"}) {
+		t.Fatalf("a second later: %v", got)
+	}
+	if got := step(5*time.Second, hit(steamA, steamB, 50)); !slices.Equal(got, []string{msg, "curse bleed"}) {
+		t.Fatalf("the next round: %v", got)
+	}
+	// Not PvP: an infected, themselves, an admin.
+	if got := step(20*time.Second, hit("", steamA, 50), hit(steamA, steamA, 50), Event{Type: "hit", Killer: steamA, Victim: steamB, Cause: "admin"}); len(got) != 0 {
+		t.Fatalf("not PvP: %v", got)
+	}
+	// A killing hit cuts but doesn't warn.
+	if got := step(30*time.Second, hit(steamA, steamB, 0)); !slices.Equal(got, []string{"curse bleed"}) {
+		t.Fatalf("a killing hit: %v", got)
+	}
+}
+
+func TestPvEPunishes(t *testing.T) {
+	pveSetup(t, PvESettings{Punish: []string{"drain"}})
+	now := time.Now()
+	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
+	b := PlayerState{SteamID: steamB, Name: "B", Alive: false}
+	seen := map[int]bool{}
+	req := syncReq(a, b)
+	req.Events = []Event{{Type: "kill", Killer: steamA, Victim: steamB, Cause: "player"}}
+	Sync(req, now)
+	want := []string{"message PvP is against the server rules. You were drained.", "set blood", "set water", "set energy"}
+	if got := pveDid(steamA, seen); !slices.Equal(got, want) {
+		t.Fatalf("drain: %v", got)
+	}
+	// Each death punishes again; a dead killer is skipped.
+	a.Alive = false
+	req = syncReq(a, b)
+	req.Events = []Event{{Type: "kill", Killer: steamA, Victim: steamB, Cause: "player"}}
+	Sync(req, now.Add(time.Second))
+	if got := pveDid(steamA, seen); len(got) != 0 {
+		t.Fatalf("a dead killer: %v", got)
+	}
+	// A ban reaches them anyway, with the default reason.
+	banned := make(chan string, 1)
+	pve.Lock()
+	pve.s.Punish, pve.s.BanMinutes = []string{"ban"}, 60
+	pve.ban = func(g, name string, minutes int, reason string) error {
+		banned <- g + " " + name + " " + reason
+		if minutes != 60 {
+			t.Errorf("banned for %d minutes", minutes)
+		}
+		return nil
+	}
+	pve.Unlock()
+	req = syncReq(a, b)
+	req.Events = []Event{{Type: "kill", Killer: steamA, KillerName: "A", Victim: steamB, Cause: "player"}}
+	Sync(req, now.Add(2*time.Second))
+	select {
+	case got := <-banned:
+		if got != guid(steamA)+" A "+pveDefaultReason {
+			t.Errorf("ban %q", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no ban")
+	}
+}
+
+func TestPvERuin(t *testing.T) {
+	pveSetup(t, PvESettings{Punish: []string{"ruin"}})
+	now := time.Now()
+	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
+	seen := map[int]bool{}
+	req := syncReq(a)
+	req.Events = []Event{{Type: "kill", Killer: steamA, Victim: steamB, Cause: "player"}}
+	reply, _ := Sync(req, now)
+	pveDid(steamA, seen) // the message
+	reply, _ = Sync(syncReq(a), now.Add(time.Second))
+	if !slices.Contains(reply.Watch, steamA) {
+		t.Fatalf("their inventory wasn't asked for: %v", reply.Watch)
+	}
+	a.Inv, a.Inventory = true, []Item{{ID: 7, Type: "PlateCarrierVest", Cargo: []Item{{ID: 8}}, Attachments: []Item{{ID: 9}}}, {ID: 3, Slot: "Hands"}}
+	Sync(syncReq(a), now.Add(2*time.Second))
+	got := pveDid(steamA, seen)
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"condition 3", "condition 7", "condition 8", "condition 9"}) {
+		t.Fatalf("ruined %v", got)
+	}
+}
+
+func TestPvERespawnTeleport(t *testing.T) {
+	pveSetup(t, PvESettings{Teleport: true})
+	now := time.Now()
+	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
+	b := PlayerState{SteamID: steamB, Name: "B", Alive: false}
+	seen := map[int]bool{}
+	req := syncReq(a, b)
+	req.Events = []Event{{Type: "kill", Killer: steamA, Victim: steamB, Cause: "player", X: 100, Y: 5, Z: 200, SaveID: "s1"}}
+	Sync(req, now)
+	Sync(syncReq(a, b), now.Add(time.Second))
+	if got := pveDid(steamB, seen); len(got) != 0 {
+		t.Fatalf("while dead: %v", got)
+	}
+	b.Alive = true // respawned
+	Sync(syncReq(a, b), now.Add(3*time.Second))
+	if got := pveDid(steamB, seen); !slices.Equal(got, []string{"message Teleporting you in 5..."}) {
+		t.Fatalf("on respawn: %v", got)
+	}
+	Sync(syncReq(a, b), now.Add(5*time.Second))
+	if got := pveDid(steamB, seen); len(got) != 0 {
+		t.Fatalf("before the countdown ends: %v", got)
+	}
+	Sync(syncReq(a, b), now.Add(8*time.Second))
+	if got := pveDid(steamB, seen); !slices.Equal(got, []string{"teleport "}) {
+		t.Fatalf("after the countdown: %v", got)
+	}
+	for _, c := range Commands(guid(steamB)) {
+		if c.Action == "teleport" && (c.X != 100 || c.Y != 5 || c.Z != 200) {
+			t.Errorf("teleported to %v %v %v", c.X, c.Y, c.Z)
+		}
+		if c.Action == "deathSave" || c.Action == "restoreDeath" {
+			t.Errorf("their gear was touched: %s", c.Action)
+		}
+	}
+}
+
+func TestPvESettingsChecked(t *testing.T) {
+	for _, s := range []PvESettings{{Punish: []string{"explode"}}, {BanMinutes: -1}, {BanMinutes: pveMaxBanMinutes + 1}} {
+		if checkPvE(&s) == nil {
+			t.Errorf("%+v passed", s)
+		}
+	}
+	s := PvESettings{Punish: []string{"kick", "kick", "ban"}, Reason: "  no  "}
+	if err := checkPvE(&s); err != nil || !slices.Equal(s.Punish, []string{"kick", "ban"}) || s.Reason != "no" {
+		t.Errorf("%+v, %v", s, err)
+	}
+}

@@ -54,6 +54,9 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .wsec h3 { margin: 0 0 10px; font-size: 14px; color: var(--lm-text); }
 .inl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .inl button { margin: 0; }
+#setModal .inl button.on { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+#setModal p.muted { margin: 8px 0; font-size: 12.5px; }
+#setModal .inl .grow { flex: 1; min-width: 160px; }
 .seg { display: inline-flex; border: 1px solid var(--lm-line2); border-radius: 6px; overflow: hidden; }
 .seg button { margin: 0; border: none; border-radius: 0; border-right: 1px solid var(--lm-line2); }
 .seg button:last-child { border-right: none; }
