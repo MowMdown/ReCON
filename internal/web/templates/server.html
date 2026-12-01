@@ -17,7 +17,6 @@
 .gihead .right button { margin: 0; }
 .gisub { font: 12px ui-monospace, Consolas, monospace; color: #aaa; letter-spacing: .04em; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; text-transform: uppercase; }
 .gisub .tag { border: 1px solid #555; border-radius: 3px; padding: 1px 6px; color: #ddd; text-transform: none; }
-.gisub .bad { color: #f28b82; text-transform: none; }
 .when { color: #888; font-size: 12px; }
 .row { display: grid; gap: 12px; }
 .r4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -52,7 +51,8 @@
 @media (max-width: 560px) { .daybar .hr.side span { display: none; } }
 .daybar .now { position: absolute; top: -6px; width: 4px; height: 22px; background: #fff; border-radius: 2px; box-shadow: 0 0 6px rgba(0, 0, 0, .6); }
 /* Under the title, as on Players: Settings on the left */
-.toolbar { display: flex; margin: 0 0 16px; }
+/* Settings on the left, Console on the right, like the Players page. */
+.toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin: 0 0 16px; }
 .toolbar .icon-btn { display: inline-flex; align-items: center; gap: 6px; }
 .hdrbtn { width: 104px; justify-content: center; box-sizing: border-box; margin: 0; }
 /* Day and night: the bar and boxes, and the sky circle to their right */
@@ -96,9 +96,14 @@ html[data-theme]:not([data-theme="default"]) .seg button.on { background: color-
 		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
 		Settings
 	</button>
+	<button type="button" class="icon-btn hdrbtn" onclick="openConsole()">
+		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+		Console
+	</button>
 </div>
 
 {{template "settings" .}}
+{{template "console" .}}
 <div class="gi" id="gi">
 	<div class="gihead">
 		<h2><span class="dot" id="dot"></span><span id="sname">Loading...</span></h2>
@@ -151,7 +156,6 @@ html[data-theme]:not([data-theme="default"]) .seg button.on { background: color-
 	function dur(h) { if (!isFinite(h) || h < 0) return '-'; var m = Math.round(h * 60); return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
 	function bytes(n) { if (!n) return ''; return n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? Math.round(n / 1e6) + ' MB' : Math.round(n / 1e3) + ' KB'; }
 	function day(unix) { var d = new Date(unix * 1000); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-	function ago(iso) { var s = (Date.now() - Date.parse(iso)) / 1000; return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 129600 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' days ago'; }
 	function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 	// The in-game clock: the time the server reported on its last answer
 	// (every 5 seconds). The clock and countdowns show it at once; the bar's
@@ -231,7 +235,6 @@ html[data-theme]:not([data-theme="default"]) .seg button.on { background: color-
 		}
 		parts.forEach(function (p, i) { if (i) sub.append(el('span', '', '·')); sub.append(el('span', '', p)); });
 		if (data.mods.length) sub.append(el('span', 'tag', data.mods.length + ' mods' + (data.modsBytes ? ' · ' + bytes(data.modsBytes) : '')));
-		if (!s.answered) sub.append(el('span', 'bad', known ? 'Not answering (last answer ' + ago(s.lastSeen) + ')' : (s.error || 'No answer yet')));
 
 		$('players').innerHTML = '';
 		$('players').append(document.createTextNode(known ? info.players : '-'));

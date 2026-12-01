@@ -157,24 +157,16 @@ func handleModPlayer(w http.ResponseWriter, r *http.Request) {
 			out["inventory"] = inv
 		}
 	}
-	// Their last known inventory (at most about 5 min old while they're
-	// online), shown until the live one comes in, or while they're offline.
-	if _, have := out["inventory"]; !have {
-		if li, ok, err := LastInventory(guid); err == nil && ok {
-			out["lastInventory"] = li
-		}
-	}
 	if prev, ok := Previous(guid); ok {
 		out["previous"] = prev
 	}
 	if kills, deaths, err := killCounts(guid); err == nil {
 		out["kills"], out["deaths"] = kills, deaths
 	}
+	// Their latest deaths and kills; a death with a saveId has Restore….
 	if recent, err := killsOf(guid, 100); err == nil {
 		out["recentKills"] = recent
 	}
-	// Their inventories saved at death, for Restore… on those deaths.
-	out["saves"] = InventorySaves(guid)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -187,12 +179,114 @@ func handleModAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.Action = r.PathValue("action")
+	c.Notice = adminNotice(c)
 	cs, err := Queue(r.PathValue("guid"), c, time.Now())
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": cs})
+}
+
+// handleModCleanup serves GET /api/mod/cleanup/{id}: a cleanup's status
+// and, for a finished search, what it found.
+func handleModCleanup(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such cleanup")
+		return
+	}
+	c, found, ok := CleanupFound(id)
+	if !ok {
+		fail(w, http.StatusNotFound, "no such cleanup")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": c, "found": found})
+}
+
+// lookupNames are the lookups the API names (lookupActions).
+var lookupNames = map[string]string{"itemhistory": "itemHistory", "deathsave": "deathSave", "lastinventory": "lastInventory"}
+
+// handleModLookupAsk serves POST /api/mod/players/{guid}/lookup/{what}:
+// ask the mod for one of their files (deathsave: {"save": its id}); the
+// answer is at GET /api/mod/lookup/{id}.
+func handleModLookupAsk(w http.ResponseWriter, r *http.Request) {
+	action := lookupNames[r.PathValue("what")]
+	if action == "" {
+		fail(w, http.StatusNotFound, "no such lookup")
+		return
+	}
+	var req struct {
+		Save string `json:"save"`
+	}
+	if r.ContentLength != 0 {
+		if err := decodeBody(w, r, &req, 1<<12); err != nil {
+			fail(w, http.StatusBadRequest, "bad JSON")
+			return
+		}
+	}
+	cs, err := QueueLookup(r.PathValue("guid"), action, req.Save, time.Now())
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": cs})
+}
+
+// handleModLookup serves GET /api/mod/lookup/{id}: the ask's status and,
+// once the mod answered, what it read (history, save or inventory and at).
+func handleModLookup(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such lookup")
+		return
+	}
+	c, res, ok := Lookup(id)
+	if !ok {
+		fail(w, http.StatusNotFound, "no such lookup")
+		return
+	}
+	out := map[string]any{"ok": true, "command": c}
+	switch c.Action {
+	case "itemHistory":
+		h := res.History
+		if h == nil {
+			h = []HistorySlot{}
+		}
+		out["history"] = h
+	case "deathSave":
+		out["save"] = res.Save
+	case "lastInventory":
+		inv := res.Inventory
+		if inv == nil {
+			inv = []Item{}
+		}
+		out["inventory"], out["at"] = inv, res.At
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// handleModRestoreDeath serves POST /api/mod/kills/{id}/restore {"items":
+// [ids]}: give the victim back those items from what they died with.
+func handleModRestoreDeath(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		fail(w, http.StatusNotFound, "no such death")
+		return
+	}
+	var req struct {
+		Items []int `json:"items"`
+	}
+	if err := decodeBody(w, r, &req, 1<<16); err != nil {
+		fail(w, http.StatusBadRequest, "bad JSON")
+		return
+	}
+	c, err := RestoreDeath(id, req.Items, time.Now())
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": c})
 }
 
 // handleModWorld serves POST /api/mod/world/{action}: queue one of

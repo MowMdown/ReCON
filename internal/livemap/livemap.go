@@ -1,20 +1,58 @@
 package livemap
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"database/sql"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
 //go:embed templates
 var templateFiles embed.FS
+
+// staticFiles are the Live Map page's stylesheets and scripts. Each folder's
+// order.txt lists its files in the order they are joined (a script may only
+// use what an earlier one defines at load time).
+//
+//go:embed static
+var staticFiles embed.FS
+
+// bundle joins the files static/<dir>/order.txt lists into one response, so the
+// page makes two requests, not fifty. The browser keeps it and asks again with
+// its ETag (a hash of the content), so a new ReCON build is picked up at once.
+func bundle(dir, contentType string) (http.HandlerFunc, error) {
+	list, err := staticFiles.ReadFile(dir + "/order.txt")
+	if err != nil {
+		return nil, err
+	}
+	var all bytes.Buffer
+	for _, name := range strings.Fields(string(list)) {
+		b, err := staticFiles.ReadFile(dir + "/" + name)
+		if err != nil {
+			return nil, fmt.Errorf("live map: %w", err)
+		}
+		all.Write(b)
+		all.WriteByte('\n')
+	}
+	body := all.Bytes()
+	sum := sha256.Sum256(body)
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Cache-Control", "no-cache") // keep it, but check the ETag first
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body))
+	}, nil
+}
 
 // Host is what ReCON gives the Live Map: its database, the RCON password
 // the mod must send, and the hooks to add pages, routes and nav links.
@@ -42,23 +80,20 @@ func Start(h Host) error {
 	if h.DB == nil || h.RCONPassword == nil || h.AddRoute == nil || h.Page == nil {
 		return errors.New("recon-mod: ReCON didn't give the Live Map its database, RCON password, routes or pages")
 	}
-	if err := openInvSaves(h.DB); err != nil {
-		return fmt.Errorf("recon-mod: creating its inventory_saves table: %w", err)
-	}
-	go func() { // old saved inventories go, hourly
-		for {
-			cleanupSaves(time.Now())
-			time.Sleep(time.Hour)
-		}
-	}()
-	if err := openLastInv(h.DB); err != nil {
-		return fmt.Errorf("recon-mod: creating its last_inventory table: %w", err)
+	// Inventories saved at death and last known ones are the mod's files
+	// now (recon-mod 1.0.7): ReCON's old tables go.
+	if _, err := h.DB.Exec(`DROP TABLE IF EXISTS inventory_saves; DROP TABLE IF EXISTS last_inventory`); err != nil {
+		return fmt.Errorf("recon-mod: dropping its old inventory tables: %w", err)
 	}
 	if err := openLoadouts(h.DB); err != nil {
 		return fmt.Errorf("recon-mod: creating its loadouts table: %w", err)
 	}
 	if err := openMapState(h.DB); err != nil {
 		return fmt.Errorf("recon-mod: creating its live_map_state table: %w", err)
+	}
+	loadSettings()
+	if err := openActivity(h.DB); err != nil {
+		return fmt.Errorf("recon-mod: creating its activity tables: %w", err)
 	}
 	if err := openChatCars(h.DB); err != nil {
 		return fmt.Errorf("recon-mod: creating its chat_vehicles table: %w", err)
@@ -74,6 +109,16 @@ func Start(h Host) error {
 		return err
 	}
 	h.AddRoute("GET /live", h.Page(page, "live.html"))
+	css, err := bundle("static/css", "text/css; charset=utf-8")
+	if err != nil {
+		return err
+	}
+	js, err := bundle("static/js", "text/javascript; charset=utf-8")
+	if err != nil {
+		return err
+	}
+	h.AddRoute("GET /live/static/live.css", css) // the page's CSS and JS, each joined into one file
+	h.AddRoute("GET /live/static/live.js", js)
 	h.AddRoute("GET /api/mod/maps", mapList(h.DataDir))                            // the maps with a picture in the data folder
 	h.AddRoute("GET /api/mod/map/{world}", mapImage(h.DataDir))                    // maps/<world>.jpg|png|webp from the data folder
 	h.AddRoute("GET /api/mod/map/{world}/tiles", mapTileList(h.DataDir))           // maps/<world>/tiles.json: the tiles' levels and size
@@ -83,22 +128,26 @@ func Start(h Host) error {
 	h.AddRoute("POST /api/mod/sync", handleModSync)                                // the mod's player data in, commands out
 	h.AddRoute("GET /api/mod/vehicles", handleModVehicles)                         // every vehicle on the server
 	h.AddRoute("GET /api/mod/eventspots", handleModEventSpots)                     // every place an event can spawn, and which are up
-	h.AddRoute("GET /api/mod/players/{guid}/saves", handleModSaves)                // their inventories saved at death
-	h.AddRoute("POST /api/mod/saves/{id}/restore", handleModRestore)               // {"items": [ids]}: give those back
-	h.AddRoute("GET /api/mod/saves/{id}", handleModSave)                           // one, with its items
+	h.AddRoute("POST /api/mod/players/{guid}/lookup/{what}", handleModLookupAsk)   // ask the mod for a file of theirs: itemhistory | deathsave ({"save"}) | lastinventory
+	h.AddRoute("GET /api/mod/lookup/{id}", handleModLookup)                        // its status and what the mod read
+	h.AddRoute("POST /api/mod/kills/{id}/restore", handleModRestoreDeath)          // {"items": [ids]}: give those back from what they died with
 	h.AddRoute("GET /api/mod/placed", handleModPlaced)                             // the objects players placed
 	h.AddRoute("GET /api/mod/placed/details", handleModPlacedDetails)              // several, with what is in them (?ids=1,2&ask=1)
 	h.AddRoute("GET /api/mod/placed/{id}", handleModPlacedOne)                     // one, with what is in it (?ask=1)
 	h.AddRoute("GET /api/mod/predators", handleModPredators)                       // bears, wolves and guard dogs
 	h.AddRoute("GET /api/mod/tiers", handleModTiers)
-	h.AddRoute("GET /api/mod/places", handleModPlaces)                   // the map's place names
-	h.AddRoute("GET /api/mod/deaths", handleModDeaths)                   // every death in the last ?hours=
-	h.AddRoute("GET /api/mod/vehicles/{id}", handleModVehicle)           // one, with its damage zones, parts and cargo
-	h.AddRoute("GET /api/mod/items", handleModItems)                     // every item the server can spawn
-	h.AddRoute("GET /api/mod/players", handleModPlayers)                 // every online player's live state, the weather
-	h.AddRoute("GET /api/mod/players/{guid}", handleModPlayer)           // one player's live state, kills, commands
-	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction) // Actions
-	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)           // WorldActions
+	h.AddRoute("GET /api/mod/places", handleModPlaces)                    // the map's place names
+	h.AddRoute("GET /api/mod/deaths", handleModDeaths)                    // every death in the last ?hours=
+	h.AddRoute("GET /api/mod/vehicles/{id}", handleModVehicle)            // one, with its damage zones, parts and cargo
+	h.AddRoute("GET /api/mod/items", handleModItems)                      // every item the server can spawn
+	h.AddRoute("GET /api/mod/players", handleModPlayers)                  // every online player's live state, the weather
+	h.AddRoute("GET /api/mod/players/{guid}", handleModPlayer)            // one player's live state, kills, commands
+	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction)  // Actions
+	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)            // WorldActions
+	h.AddRoute("GET /api/mod/players/{guid}/activity", handleModActivity) // their trail, events and stats (?hours=)
+	h.AddRoute("GET /api/mod/cleanup/{id}", handleModCleanup)             // a cleanup's status and what its search found
+	h.AddRoute("GET /api/mod/settings", handleModSettings)                // server-wide settings: {"raidAlerts"}
+	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
 	if h.AddNavLink != nil {
 		h.AddNavLink("live", "Live Map", "/live")
 	}
@@ -106,7 +155,7 @@ func Start(h Host) error {
 		h.AddQuiet(func(r *http.Request) bool {
 			p := r.URL.Path
 			return (r.Method == http.MethodPost && p == "/api/mod/sync") || // every second
-				(r.Method == http.MethodGet && (p == "/live" || strings.HasPrefix(p, "/api/mod/")))
+				(r.Method == http.MethodGet && (p == "/live" || strings.HasPrefix(p, "/live/static/") || strings.HasPrefix(p, "/api/mod/")))
 		})
 	}
 	if h.SetGameDate != nil {
@@ -121,23 +170,18 @@ func Start(h Host) error {
 	return nil
 }
 
-// mapImage serves a picture of a map from dataDir/maps (404 when there is
-// none: the page then draws the grid alone).
-func mapImage(dataDir string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		world := strings.ToLower(r.PathValue("world"))
-		if dataDir == "" || world == "" || strings.ContainsAny(world, "/\\.") {
-			http.NotFound(w, r)
-			return
-		}
-		for _, ext := range []string{".jpg", ".jpeg", ".png", ".webp"} {
-			p := filepath.Join(dataDir, "maps", world+ext)
-			if st, err := os.Stat(p); err == nil && !st.IsDir() {
-				w.Header().Set("Cache-Control", "max-age=300")
-				http.ServeFile(w, r, p)
-				return
-			}
-		}
-		http.NotFound(w, r)
+// A file ReCON can't read is logged and left out, never fatal. Each file's
+// error is logged once until it changes (some files are read every request).
+var badFiles sync.Map // path -> last error logged
+
+func logBadFile(path string, err error) {
+	msg := err.Error()
+	if prev, ok := badFiles.Load(path); ok && prev == msg {
+		return
 	}
+	badFiles.Store(path, msg)
+	log.Printf("ignoring %s: %v", path, err)
 }
+
+// fileOK forgets a file's logged error once it reads again.
+func fileOK(path string) { badFiles.Delete(path) }

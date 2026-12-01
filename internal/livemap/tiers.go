@@ -1,21 +1,5 @@
 package livemap
 
-// Loot tiers: where each tier's loot spawns, from the mission's
-// areaflags.map, for the Live Map's Loot tiers layer.
-//
-// areaflags.map is a 24-byte header (six little-endian uint32: width and
-// height in cells, the world's width and height in meters, usage bits per
-// cell, value bits per cell, often 0) and then two planes, row 0 the south
-// edge: every cell's usage flags, then every cell's value flags. Value bit i
-// is the i-th value in cfglimitsdefinition.xml (Tier1, Tier2...). The value
-// plane takes whatever bits a cell has left: 4 (two cells a byte, the first
-// in the low nibble), 8 or 16 (little-endian).
-//
-// Where the grid comes from, best first: what the mod read from the mission
-// this connection, an areaflags.map put in <data>/maps/<world>/, else the one
-// built into ReCON for the maps it knows (tiers/*.json.gz, made by
-// cmd/tiersgen).
-
 import (
 	"bytes"
 	"compress/gzip"
@@ -33,6 +17,22 @@ import (
 	"sync"
 	"time"
 )
+
+// Loot tiers: where each tier's loot spawns, from the mission's
+// areaflags.map, for the Live Map's Loot tiers layer.
+//
+// areaflags.map is a 24-byte header (six little-endian uint32: width and
+// height in cells, the world's width and height in meters, usage bits per
+// cell, value bits per cell, often 0) and then two planes, row 0 the south
+// edge: every cell's usage flags, then every cell's value flags. Value bit i
+// is the i-th value in cfglimitsdefinition.xml (Tier1, Tier2...). The value
+// plane takes whatever bits a cell has left: 4 (two cells a byte, the first
+// in the low nibble), 8 or 16 (little-endian).
+//
+// Where the grid comes from, best first: what the mod read from the mission
+// this connection, an areaflags.map put in <data>/maps/<world>/, else the one
+// built into ReCON for the maps it knows (tiers/*.json.gz, made by
+// cmd/tiersgen).
 
 // TierCells is how many cells a tier grid has across (and down).
 const TierCells = 512

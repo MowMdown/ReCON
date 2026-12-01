@@ -1,0 +1,128 @@
+/* Town names; #map[data-zb] (far, mid, near) hides the smaller ones zoomed out. */
+.town { pointer-events: none; }
+.town span { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; color: var(--lm-text); font-size: 11px; font-weight: 600; letter-spacing: .2px;
+	text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; }
+.town.t-capital span { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+.town.t-city span { font-size: 13px; font-weight: 700; }
+.town.t-village span { font-size: 12px; }
+.town.t-local span, .town.t-camp span, .town.t-ruin span, .town.t-railroadstation span { font-size: 10.5px; font-weight: 500; color: var(--lm-text); }
+.town.t-marine span { font-size: 10.5px; font-style: italic; font-weight: 500; color: var(--lm-accent); }
+.town.t-hill span { font-size: 10px; font-style: italic; font-weight: 500; color: var(--lm-text); }
+#map[data-zb="far"] .town:not(.t-capital):not(.t-city) { display: none; }
+#map[data-zb="mid"] .town:not(.t-capital):not(.t-city):not(.t-village) { display: none; }
+.emark svg, .dmark svg { position: absolute; overflow: visible; }
+.emark svg { left: -9px; top: -9px; }
+.dmark svg { left: -6px; top: -6px; }
+.leaflet-tooltip { background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line); box-shadow: 0 2px 8px rgba(0,0,0,.5); font-size: 12px; }
+.leaflet-tooltip-top:before { border-top-color: var(--lm-line); }
+/* Right-click menu: wide enough for a name plus Confirm/Cancel, so it doesn't grow. */
+.ctx { position: absolute; z-index: 800; width: 300px; max-width: calc(100% - 8px); box-sizing: border-box; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.6); padding: 6px; font-size: 13px; }
+.ctx[hidden] { display: none; }
+.ctx .hd { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; cursor: text; color: var(--lm-muted); font-size: 12px; padding: 2px 6px 6px; border-bottom: 1px solid var(--lm-line); margin-bottom: 4px; }
+.ctx .lbl { color: var(--lm-muted); font-size: 11.5px; padding: 6px 6px 2px; }
+.ctx button { display: block; width: 100%; text-align: left; margin: 0; padding: 5px 8px; background: transparent; border: 0; border-radius: 4px; color: var(--lm-text); font: inherit; cursor: pointer; }
+.ctx button:hover { background: var(--lm-sel); color: var(--lm-text-hi); }
+.ctx .plist { max-height: 200px; overflow-y: auto; scrollbar-width: none; }
+.ctx .plist::-webkit-scrollbar, .ctx::-webkit-scrollbar { display: none; }
+/* On a small map the menu is a card in the middle of the screen, like #popWrap. */
+#ctxWrap { position: fixed; inset: 0; z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.35); }
+#ctxWrap[hidden] { display: none; }
+#ctxWrap .ctx { position: relative; width: 100%; max-width: 480px; max-height: calc(100svh - 32px); overflow-y: auto; scrollbar-width: none; }
+.ctx .msg { padding: 4px 8px; font-size: 12px; }
+.ctx .msg:empty { display: none; }
+.ctx button.bad { color: #f28b82; }
+.ctx .ask { display: flex; align-items: center; gap: 4px; padding: 2px 0 2px 8px; }
+.ctx .ask span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lm-text-hi); }
+.ctx .ask button { display: inline-block; width: auto; padding: 3px 8px; border: 1px solid var(--lm-line); }
+.ctx .ask button.ok { color: var(--lm-accent); border-color: var(--lm-accent); }
+.mapbar .pick { font-size: 12px; background: var(--lm-sel); border: 1px solid var(--lm-accent); border-radius: 4px; padding: 4px 9px; color: var(--lm-text); }
+.mapbar .pick[hidden] { display: none; }
+.mapbar button[hidden] { display: none; }
+#map.picking, #map.picking .leaflet-interactive { cursor: crosshair; }
+/* Zoom to an area: the button above +, and the box being drawn. One finger
+   draws on a touch screen while it is on. */
+#map.boxing, #map.boxing .leaflet-interactive { cursor: crosshair; touch-action: none; }
+/* Zooming to an area: marks can't be clicked or hovered, and the cursor stays a + over them. */
+#map.boxing .leaflet-marker-icon, #map.boxing .leaflet-marker-icon *, #map.boxing .leaflet-interactive { pointer-events: none !important; cursor: crosshair !important; }
+#map .zoombox a { display: flex; align-items: center; justify-content: center; color: #333; }
+#map .zoombox a.on { background: var(--lm-sel); color: var(--lm-text-hi); }
+.zoomrect { position: absolute; z-index: 800; box-sizing: border-box; border: 1.5px dashed var(--lm-accent); background: color-mix(in srgb, var(--lm-accent) 15%, transparent); pointer-events: none; }
+/* A cleanup box's size, just below its bottom-right corner */
+.zoomrect .zsize { position: absolute; top: 100%; right: -1.5px; margin-top: 4px; padding: 1px 6px; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 4px; color: var(--lm-text-hi); font-size: 12px; white-space: nowrap; }
+.ctx .muted { padding: 2px 8px; }
+#sModal .box { width: min(900px, 96vw); }
+#sModal .splist { max-height: min(640px, 62vh); }
+.dlg-head .dlg-x { margin: 0 0 0 auto; }
+#sModal .dlg-err:empty, #sModal #sLast:empty { display: none; }
+#sModal #sLast { margin-top: 8px; }
+.mapbar select { margin: 0; padding: 3px 6px; font-size: 12px; background: var(--lm-overlay); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; }
+.gmark { position: relative; }
+.gmark svg { position: absolute; left: -6px; top: -6px; overflow: visible; }
+.gmark .n { position: absolute; left: 9px; top: -8px; font-size: 12px; font-weight: 700; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; white-space: nowrap; }
+.gpop .glist { display: flex; flex-direction: column; gap: 1px; margin: 4px 0 6px; max-height: calc(8 * 26px); overflow-y: auto; scrollbar-width: none; }
+.gpop .glist::-webkit-scrollbar { display: none; }
+.gpop .glist button { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; margin: 0; padding: 3px 4px; background: transparent; border: 0; border-radius: 4px; color: var(--lm-text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.gpop .glist button:hover { background: var(--lm-sel); }
+.gpop .glist .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gpop .glist .ct { color: var(--lm-muted); font-size: 12px; white-space: nowrap; }
+/* The stack popup: bigger rows than a placed group's, crew indented under their vehicle. */
+.spop .glist { gap: 2px; }
+.spop .glist button { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; padding: 6px; font-size: 14px; }
+.spop .glist .ct { font-size: 12.5px; }
+.spop .glist svg { width: 18px; height: 18px; overflow: visible; }
+.spop .glist button.crew { position: relative; padding-left: 26px; }
+.spop .glist button.crew::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--lm-line); border-bottom: 1px solid var(--lm-line); }
+.vpop .stback { display: inline-block; margin-bottom: 2px; font-size: 12px; color: var(--lm-muted); text-decoration: none; }
+.vpop .stback:hover { color: var(--lm-text-hi); }
+.vpop hr { border: 0; border-top: 1px solid var(--lm-line); margin: 6px 0; }
+:is(#gModal, #vModal) .box { width: min(1000px, 95vw); }
+:is(#gModal, #vModal) .ilist { max-height: 62vh; overflow-y: auto; padding-right: 4px; }
+:is(#gModal, #vModal) .idet { max-height: 62vh; overflow-y: auto; }
+/* Narrow: details open inside the list and the whole dialog scrolls. */
+@media (max-width: 700px) { :is(#gModal, #vModal) .ilist, :is(#gModal, #vModal) .ilist > .idet.under { max-height: none; overflow: visible; } }
+:is(#gModal, #vModal) .ilist > .idet .sub-items { margin-left: 0; }
+:is(#gModal, #vModal) .irow.gobj { font-weight: 600; }
+:is(#gModal, #vModal) .irow.gobj .sl { color: var(--lm-muted); font-weight: 400; }
+:is(#gModal, #vModal) .sub-items { display: flex; flex-direction: column; gap: 4px; }
+:is(#gModal, #vModal) .ilist .sub-items { margin-left: 18px; }
+:is(#gModal, #vModal) .idet h5 { margin: 12px 0 6px; font-size: 12px; color: var(--lm-muted); }
+:is(#gModal, #vModal) .sechead { margin-top: 10px; text-transform: none; }
+#gModal .gnear { margin: 10px 0 2px; padding-top: 10px; border-top: 1px solid var(--lm-line); font-size: 12px; font-weight: 600; color: var(--lm-muted); }
+:is(#gModal, #vModal) .sechead .sl { color: var(--lm-text); font-weight: 600; overflow: visible; }
+:is(#gModal, #vModal) .seclist { margin-top: 6px; }
+:is(#gModal, #vModal) .dmglist { padding: 0 10px 0 14px; }
+:is(#gModal, #vModal) .gacts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+:is(#gModal, #vModal) .gacts button { margin: 0; }
+:is(#gModal, #vModal) .dlg-err:empty { display: none; }
+:is(#vModal, #gModal) .part { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 0; }
+:is(#vModal, #gModal) .part .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#vModal, #gModal) .part .lv { font-size: 12px; white-space: nowrap; }
+:is(#vModal, #gModal) .part .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+#vModal .gacts .st { font-size: 12.5px; margin-right: auto; align-self: center; }
+.top { justify-content: flex-end; }
+.worldbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.worldbar .badge { margin: 0; font: inherit; font-size: 12px; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 4px; padding: 3px 8px; color: var(--lm-text); cursor: pointer; }
+.worldbar .badge:hover { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+.worldbar .badge[hidden] { display: none; }
+/* Fit, Fill and Full on the right. */
+.mapbar .mapbtns { margin-left: auto; display: flex; gap: 8px; }
+.mapbar button { margin: 0; background: var(--lm-overlay); color: var(--lm-text); border: 1px solid var(--lm-line2); }
+.mapbar button:hover { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+.mapbar button:disabled { opacity: .45; }
+/* A narrow map: smaller bar buttons, so the row still fits; + and − move up
+   (still on the right) so the scale fits under them. */
+@container mapwrap (max-width: 520px) {
+	#map .leaflet-bottom.leaflet-right .leaflet-control-zoom { margin-bottom: 44px; }
+	.mapbar { gap: 5px; left: 6px; right: 6px; top: 6px; }
+	.mapbar .mapbtns { gap: 5px; }
+	.mapbar > button, .mapbar > .ovwrap > button, .mapbar .mapbtns > button, .mapbar .pick { padding: 4px 8px; font-size: 12px; }
+}
+/* Over the maps: a chevron pointer; the grab hand only while dragging the map. */
+.leaflet-container.leaflet-grab {
+	cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 3L20 9.5L12 12L9.5 20Z' fill='%23fff' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 3 3, default;
+}
+.leaflet-dragging .leaflet-grab, .leaflet-dragging .leaflet-grab .leaflet-interactive, .leaflet-dragging .leaflet-marker-draggable { cursor: grabbing; }
+/* Over anything on the map that can be clicked (players, vehicles, deaths, events, placed objects…): a
+   crosshair in a circle, white edged in black, its + sticking out past the circle. */
+#map .leaflet-interactive, #map .leaflet-interactive * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='3.2'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Cpath d='M12 2v20M2 12h20'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.4'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Cpath d='M12 2v20M2 12h20'/%3E%3C/g%3E%3C/svg%3E") 12 12, crosshair; }
+.leaflet-dragging #map .leaflet-interactive, .leaflet-dragging #map .leaflet-interactive * { cursor: grabbing; }

@@ -36,6 +36,7 @@ import (
 
 	"github.com/MowMdown/ReCON/internal/battleye"
 	"github.com/MowMdown/ReCON/internal/game"
+	"github.com/MowMdown/ReCON/internal/livemap"
 	"github.com/MowMdown/ReCON/internal/steam"
 	"github.com/MowMdown/ReCON/internal/store"
 )
@@ -402,7 +403,7 @@ const (
 	maxDepth = 10
 )
 
-var stepTypes = map[string]bool{"message": true, "playerList": true, "wait": true, "lock": true,
+var stepTypes = map[string]bool{"message": true, "serverMessage": true, "playerList": true, "wait": true, "lock": true,
 	"unlock": true, "shutdown": true, "kick": true, "ban": true, "kickAll": true, "command": true,
 	"stop": true, "if": true, "forEach": true}
 
@@ -447,7 +448,7 @@ func (c *stepChecker) checkStepList(list []Step, depth int) error {
 		}
 		player := c.has[needPlayer]
 		switch s.Type {
-		case "message", "playerList":
+		case "message", "serverMessage", "playerList":
 			switch s.To {
 			case "all":
 			case "player":
@@ -457,7 +458,7 @@ func (c *stepChecker) checkStepList(list []Step, depth int) error {
 			default:
 				return c.fail("pick who it goes to")
 			}
-			if s.Type == "message" && s.Text == "" {
+			if (s.Type == "message" || s.Type == "serverMessage") && s.Text == "" {
 				return c.fail("Add the message text")
 			}
 		case "wait":
@@ -716,6 +717,40 @@ func (x *job) sendChatMessage(to, text string) {
 	sendCommand(x.run, cmd)
 }
 
+// Server messages go through recon-mod (a popup on screen, not chat). Tests
+// replace these.
+var (
+	modBroadcast = func(text string) error {
+		_, err := livemap.QueueWorld(livemap.Command{Action: "broadcast", Title: "Server", Text: text, Seconds: 10}, time.Now())
+		return err
+	}
+	modMessage = func(guid, text string) error {
+		_, err := livemap.Queue(guid, livemap.Command{Action: "message", Title: "Server", Text: text, Seconds: 10}, time.Now())
+		return err
+	}
+)
+
+// sendServerMessage shows text on screen, to everyone or to the flow's player.
+func (x *job) sendServerMessage(to, text string) {
+	if text == "" {
+		return
+	}
+	var err error
+	if to != "player" {
+		err = modBroadcast(text)
+	} else if x.p == nil {
+		return
+	} else {
+		err = modMessage(x.p.GUID, text)
+	}
+	if err != nil {
+		x.run.logf("server message not sent: %v", err)
+		x.run.markRunFailed()
+		return
+	}
+	x.run.logf("server message: %s", text)
+}
+
 // recordSentMessage adds a private message ReCON sent to a player's chat
 // history (chat-command replies; a flow's messages show in its run log).
 func recordSentMessage(guid, cmd string) {
@@ -756,6 +791,8 @@ func (x *job) execFlowSteps(list []Step) bool {
 		switch s.Type {
 		case "message":
 			x.sendChatMessage(s.To, x.fillPlaceholders(s.Text))
+		case "serverMessage":
+			x.sendServerMessage(s.To, x.fillPlaceholders(s.Text))
 		case "playerList":
 			x.sendChatMessage(s.To, listOnlineNames())
 		case "wait":

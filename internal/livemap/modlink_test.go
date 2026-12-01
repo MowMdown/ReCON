@@ -1,13 +1,12 @@
 package livemap
 
 import (
+	"database/sql"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
-
-	"database/sql"
 
 	_ "modernc.org/sqlite"
 )
@@ -151,6 +150,10 @@ func TestQueueChecks(t *testing.T) {
 		{Action: "teleport"},
 		{Action: "message", Text: "  "},
 		{Action: "teleportTo", Target: guid(steamB)},
+		{Action: "god", Value: 2},
+		{Action: "cure", Text: "boredom"},
+		{Action: "cure", Text: "illness", Value: 3},
+		{Action: "curse", Text: "rain"},
 	} {
 		if _, err := Queue(g, c, now); err == nil {
 			t.Errorf("%+v accepted", c)
@@ -159,7 +162,48 @@ func TestQueueChecks(t *testing.T) {
 	if _, err := Queue(guid(steamB), Command{Action: "heal"}, now); err == nil {
 		t.Error("queued for a player who isn't online")
 	}
-	if _, err := Queue(g, Command{Action: "set", Stat: "blood", Value: 2500}, now); err != nil {
+	for _, c := range []Command{
+		{Action: "set", Stat: "blood", Value: 2500},
+		{Action: "god", Value: 1}, {Action: "aiIgnore", Value: 0}, {Action: "freeze", Value: 1},
+		{Action: "cure", Text: "legs"}, {Action: "cure", Text: "illness", Value: 4},
+		{Action: "curse", Text: "bleed"}, {Action: "curse", Text: "knockout"},
+	} {
+		if _, err := Queue(g, c, now); err != nil {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+}
+
+func TestBroadcastAndCleanupChecks(t *testing.T) {
+	setup(t)
+	now := time.Now()
+	Sync(syncReq(PlayerState{SteamID: steamA}), now)
+	for _, c := range []Command{
+		{Action: "broadcast", Text: " "},
+		{Action: "cleanup", X: 100, Z: 100, X2: 100, Z2: 300},
+		{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Value: 1}, // a removal names what to remove
+	} {
+		if _, err := QueueWorld(c, now); err == nil {
+			t.Errorf("%+v accepted", c)
+		}
+	}
+	cs, err := QueueWorld(Command{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200}, now)
+	if err != nil {
+		t.Fatalf("cleanup: %+v %v", cs, err)
+	}
+	if _, err := QueueWorld(Command{Action: "broadcast", Text: "Restart in 5"}, now); err != nil {
+		t.Error(err)
+	}
+	// The count comes back with the result.
+	req := syncReq(PlayerState{SteamID: steamA})
+	Sync(req, now.Add(time.Second))
+	req.Results = []Result{{ID: cs.ID, OK: true, Count: 12, Found: []Found{{ID: 77, Type: "Apple", Name: "Apple", Kind: "item", X: 150, Z: 150}}}}
+	Sync(req, now.Add(2*time.Second))
+	c, found, ok := CleanupFound(cs.ID)
+	if !ok || c.Status != "done" || c.Count != 12 || len(found) != 1 || found[0].ID != 77 {
+		t.Errorf("cleanup result %+v %+v", c, found)
+	}
+	if _, err := QueueWorld(Command{Action: "cleanup", X: 100, Z: 100, X2: 200, Z2: 200, Value: 1, IDs: []int{77}}, now); err != nil {
 		t.Error(err)
 	}
 }
@@ -327,15 +371,9 @@ func openTestDB(t *testing.T) {
 	if err := openMapState(d); err != nil {
 		t.Fatal(err)
 	}
-	if err := openInvSaves(d); err != nil {
+	if err := openActivity(d); err != nil {
 		t.Fatal(err)
 	}
-	if err := openLastInv(d); err != nil {
-		t.Fatal(err)
-	}
-	lastInvSent.Lock()
-	lastInvSent.m = map[string]lastInvMark{}
-	lastInvSent.Unlock()
 }
 
 // md5("BE" + the SteamID64 as 8 little-endian bytes), worked out apart

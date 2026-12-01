@@ -129,41 +129,9 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 .dfoot button { margin: 0; }
 @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Console and Message dialogs: wider boxes on the shared .modal overlay. */
-.dlg { display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
-.dlg.console { width: min(920px, 94vw); }
 .dlg.chat { width: min(720px, 94vw); }
-.dlg-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.dlg-head h2 { margin: 0; font-size: 20px; }
-.dlg-head .sub { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #aaa; }
-.dlg-head .close { margin: 0 0 0 auto; }
-.live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #81c995; }
-.live.off { color: #f28b82; }
-.log { background: #111; border: 1px solid #333; border-radius: 4px; overflow-y: auto; padding: 10px 12px; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.65; }
-#consoleLog { height: min(380px, 55vh); }
 #chatLog { height: min(260px, 45vh); }
-/* Full screen on phones: the log fills the space, the input sits at the bottom. */
-@media (max-width: 600px), (max-height: 500px) { #consoleLog, #chatLog { flex: 1; height: auto; min-height: 0; } }
-.log .ln { display: flex; gap: 12px; white-space: pre-wrap; word-break: break-word; }
-.log .t { color: #888; flex: none; min-width: 64px; }
-.log .empty { color: #888; }
-/* One color per kind of line. */
-.k-connect { color: #81c995; }
-.k-disconnect { color: #9aa0a6; }
-.k-guid { color: #777; }
-.k-kick, .k-error { color: #f28b82; }
-.k-chat, .k-in { color: #eee; }
-.k-admin { color: #fdd663; }
-.k-sent, .k-out { color: #8ab4f8; }
-.k-reply { color: #c8c8c8; }
-.k-other { color: #aaa; }
-.cmdrow { display: flex; gap: 8px; align-items: stretch; }
-.cmdrow input { flex: 1; min-width: 0; margin: 0; }
-.cmdrow button { margin: 0; padding: 6px 16px; }
-.cmdrow .prompt { display: flex; align-items: center; padding: 0 2px 0 4px; font-family: ui-monospace, Consolas, monospace; font-size: 14px; color: #8ab4f8; }
-#consoleInput { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
-.dlg-err { color: #f28b82; font-size: 13px; }
-.dlg-err:empty { display: none; }
+@media (max-width: 600px), (max-height: 500px) { #chatLog { flex: 1; height: auto; min-height: 0; } }
 
 /* Steam Profile tab */
 .callout.good { background: #15241a; border: 1px solid #2b5c37; }
@@ -361,23 +329,7 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 
 {{template "settings" .}}
 
-<!-- RCON console: every server message plus every command ReCON sends -->
-<div id="consoleModal" class="modal">
-	<div class="box dlg console" role="dialog" aria-labelledby="consoleTitle">
-		<div class="dlg-head">
-			<h2 id="consoleTitle">RCON Console</h2>
-			<span id="consoleLive" class="live"><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="currentColor"></circle></svg><span>Live</span></span>
-			<button type="button" class="close" onclick="closeConsole()">Close</button>
-		</div>
-		<div id="consoleLog" class="log" aria-live="polite"></div>
-		<form id="consoleForm" class="cmdrow" autocomplete="off">
-			<label for="consoleInput" class="prompt">&gt;</label>
-			<input id="consoleInput" type="text" spellcheck="false" placeholder="RCON command, e.g. players or say -1 Hello">
-			<button type="submit">Send</button>
-		</form>
-		<div id="consoleErr" class="dlg-err"></div>
-	</div>
-</div>
+{{template "console" .}}
 
 <!-- Message dialog: one player's chat and the private messages sent to them -->
 <div id="chatModal" class="modal">
@@ -472,10 +424,9 @@ async function refresh() {
 	try {
 		let r = await api('/api/players');
 		let d = await r.json();
-		if (!d.ok) { setStatusCount(''); return; } // the status bar shows why
+		if (!d.ok) return;
 		// While the game server isn't answering, the online table is empty with
 		// a note under it, and the offline list (from the database) still shows.
-		setStatusCount(d.connected ? d.count + ' player(s) online' : '');
 		document.getElementById('onlineMsg').hidden = d.connected;
 		document.getElementById('players').innerHTML = !d.connected ? '' :
 			d.players.map(function(p) {
@@ -521,7 +472,6 @@ async function refresh() {
 		}).join('');
 		setTimeout(() => fitWideColumn(document.getElementById('offlineTable')), 0);
 	} catch(e) {
-		setStatusCount(''); // the status bar shows that ReCON can't be reached
 	}
 }
 
@@ -668,147 +618,12 @@ async function bansChanged() {
 	if (det) loadDetails(det.guid);
 }
 
-// ---------------------------------------------------------------------------
-// Log lines shared by the Console and Message dialogs
-// ---------------------------------------------------------------------------
-
-function pad2(n) { return String(n).padStart(2, '0'); }
-
-// logTime shows HH:MM:SS for today, MM-DD HH:MM for older lines.
-function logTime(iso) {
-	let d = new Date(iso);
-	if (isNaN(d)) return '';
-	if (d.toDateString() !== new Date().toDateString()) {
-		return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-	}
-	return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
-}
-
 // chatTime is MM-DD HH:MM (24-hour), for the Details dialog's Chat tab.
 function chatTime(iso) {
 	let d = new Date(iso);
 	if (isNaN(d)) return '';
 	return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
-
-// logLine builds one row: time (formatted by fmt, logTime by default), then
-// the text in its kind's color. Text is set with textContent, so nothing
-// from the server is ever parsed as HTML.
-function logLine(time, kind, text, fmt) {
-	let row = document.createElement('div');
-	row.className = 'ln';
-	let t = document.createElement('span');
-	t.className = 't';
-	t.textContent = (fmt || logTime)(time);
-	let x = document.createElement('span');
-	x.className = 'k-' + (kind || 'other');
-	x.textContent = text;
-	row.append(t, x);
-	return row;
-}
-
-function emptyLine(text) {
-	let e = document.createElement('div');
-	e.className = 'empty';
-	e.textContent = text;
-	return e;
-}
-
-function nearBottom(el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 40; }
-
-// ---------------------------------------------------------------------------
-// RCON console
-// ---------------------------------------------------------------------------
-
-let consoleLast = 0;      // seq of the newest line shown (GET /api/console?after=)
-let consoleTimer = null;
-let consoleBusy = false;
-let cmdHistory = [];      // commands sent from this page, newest last (Up/Down to recall)
-let cmdIndex = 0;
-
-async function pollConsole() {
-	if (consoleBusy) return;
-	consoleBusy = true;
-	let live = document.getElementById('consoleLive');
-	try {
-		let d = await (await fetch('/api/console?after=' + consoleLast, { cache: 'no-store' })).json();
-		if (d.ok) {
-			let log = document.getElementById('consoleLog');
-			let stick = nearBottom(log);
-			if (d.last < consoleLast) log.textContent = ''; // ReCON restarted: start over
-			if (d.events.length) {
-				let empty = log.querySelector('.empty');
-				if (empty) empty.remove();
-				for (let ev of d.events) {
-					log.appendChild(logLine(ev.time, ev.kind, ev.text));
-				}
-				while (log.childElementCount > 1000) log.firstElementChild.remove();
-			} else if (!log.childElementCount) {
-				log.appendChild(emptyLine('Waiting for messages from the server...'));
-			}
-			consoleLast = d.last;
-			if (stick) log.scrollTop = log.scrollHeight;
-		}
-		// Green Live while the game server answers, red Offline while it doesn't.
-		live.classList.toggle('off', d.connected === false);
-		live.lastElementChild.textContent = d.connected === false ? 'Offline' : 'Live';
-	} catch (e) {
-		live.classList.add('off');
-		live.lastElementChild.textContent = 'Reconnecting...';
-	}
-	consoleBusy = false;
-}
-
-function openConsole() {
-	document.getElementById('consoleModal').style.display = 'flex';
-	let log = document.getElementById('consoleLog');
-	log.scrollTop = log.scrollHeight;
-	pollConsole();
-	clearInterval(consoleTimer);
-	consoleTimer = setInterval(pollConsole, 1000);
-	document.getElementById('consoleInput').focus();
-}
-
-function closeConsole() {
-	document.getElementById('consoleModal').style.display = 'none';
-	clearInterval(consoleTimer);
-	consoleTimer = null;
-}
-
-document.getElementById('consoleForm').onsubmit = async (e) => {
-	e.preventDefault();
-	let input = document.getElementById('consoleInput');
-	let err = document.getElementById('consoleErr');
-	let cmd = input.value.trim();
-	if (!cmd) return;
-	input.value = '';
-	err.textContent = '';
-	if (cmdHistory[cmdHistory.length - 1] !== cmd) cmdHistory.push(cmd);
-	cmdIndex = cmdHistory.length;
-	let log = document.getElementById('consoleLog');
-	log.scrollTop = log.scrollHeight; // follow the reply
-	try {
-		let r = await fetch('/api/console', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ command: cmd })
-		});
-		let d = await r.json();
-		if (!d.ok && r.status === 400) err.textContent = d.error || 'Command not sent';
-	} catch (e2) {
-		err.textContent = 'ReCON could not be reached; the command may not have been sent.';
-	}
-	pollConsole();
-};
-
-// Up/Down recall earlier commands, like a terminal.
-document.getElementById('consoleInput').addEventListener('keydown', (e) => {
-	if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-	if (!cmdHistory.length) return;
-	e.preventDefault();
-	cmdIndex = Math.max(0, Math.min(cmdHistory.length, cmdIndex + (e.key === 'ArrowUp' ? -1 : 1)));
-	e.target.value = cmdHistory[cmdIndex] || '';
-});
 
 // ---------------------------------------------------------------------------
 // Message dialog: one player's conversation
@@ -1709,7 +1524,6 @@ document.addEventListener('keydown', (e) => {
 	if (document.getElementById('delModal').style.display === 'flex') closeDelete();
 	else if (document.getElementById('modal').style.display === 'flex') closeModal();
 	else if (document.getElementById('chatModal').style.display === 'flex') closeChat();
-	else if (document.getElementById('consoleModal').style.display === 'flex') closeConsole();
 	else if (document.getElementById('detailsModal').style.display === 'flex') closeDetails();
 });
 

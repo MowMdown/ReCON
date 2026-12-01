@@ -1,0 +1,179 @@
+// ---- A player's activity: stats, events, and their trail on the map ----
+
+let actData = null, actFor = null, actKind = '', deathKind = '';
+const ACT_KINDS = [['', 'All'], ['kill', 'Kills'], ['death', 'Deaths'], ['flag', 'Flags'], ['raid', 'Raids'], ['session', 'Sessions'], ['admin', 'Admin']];
+const ACT_GROUP = { kill: 'kill', death: 'death', join: 'session', leave: 'session', respawn: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
+// The second row: what a death was, picked only while Deaths is.
+const DEATH_KINDS = [['', 'All'], ['player', 'By players'], ['infected', 'Infected'], ['animal', 'Animals'], ['env', 'Environment'], ['ailment', 'Ailments']];
+// Other deaths (no known cause) show under All only.
+
+function deathKindOf(e) { const c = CAUSES[(e.detail && e.detail.cause) || '']; return c ? c[0] : 'other'; }
+
+// saveFor is death e's record when the mod saved what they had then (for
+// Restore…): their death within 10 s of it, with a saveId.
+function saveFor(e) {
+	if (!detail || actFor !== selGuid) return null;
+	const at = Date.parse(e.at);
+	return (detail.recentKills || []).find(r => r.victimGuid === selGuid && r.saveId && Math.abs(Date.parse(r.at) - at) <= 10000) || null;
+}
+// Map marks: [symbol (text, or SVG: a death is the Deaths layer's red X), color].
+const ACT_MARK = { hit: ['✚', '#fdd663'], hurt: ['✖', '#f28b82'], kill: ['⚔', '#f28b82'], death: [DEATH_SVG, '#f28b82'], join: ['▶', '#81c995'], respawn: ['↻', '#81c995'],
+	leave: ['■', '#f28b82'], admin: ['★', '#c58af9'], raid: ['⚒', '#fcad70'], teleport: ['⚠', '#ff5c5c'], speed: ['⚠', '#ff5c5c'] };
+
+async function loadActivity() {
+	const g = selGuid;
+	if (!g) return;
+	const hours = document.getElementById('actHours').value;
+	document.getElementById('actWhen').textContent = 'Loading…';
+	try {
+		const d = await api('GET', '/api/mod/players/' + g + '/activity?hours=' + hours);
+		if (g !== selGuid) return;
+		actData = d.activity; actFor = g;
+		document.getElementById('actWhen').textContent = '';
+		renderActivity();
+	} catch (e) { document.getElementById('actWhen').textContent = e.message; }
+}
+
+function renderActivity() {
+	const a = actData;
+	if (!a) return;
+	const s = a.stats, km = s.covered >= 1000 ? (s.covered / 1000).toFixed(1) + ' km' : s.covered + ' m';
+	const hs = s.hitsDealt ? Math.round(100 * s.headshots / s.hitsDealt) + '%' : '–';
+	const tile = (k, v, bad) => '<div class="tile' + (bad ? ' bad' : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>';
+	document.getElementById('actStats').innerHTML =
+		tile('Kills / deaths', s.kills + ' / ' + s.deaths) + tile('Hits dealt / taken', s.hitsDealt + ' / ' + s.hitsTaken) +
+		tile('Headshots', s.headshots + ' · ' + hs) + tile('Longest kill', s.longestKill ? Math.round(s.longestKill) + ' m' : '–') +
+		tile('Covered', km) + tile('Flags', s.flags, s.flags > 0);
+	setHTML(document.getElementById('actKinds'), ACT_KINDS.map(([k, t]) =>
+		'<button type="button" data-actkind="' + k + '"' + (k === actKind ? ' class="on"' : '') + '>' + t + '</button>').join(''));
+	const deaths = a.events.filter(e => e.kind === 'death'), counts = {};
+	deaths.forEach(e => { const k = deathKindOf(e); counts[k] = (counts[k] || 0) + 1; });
+	setHTML(document.getElementById('actDeathKinds'), DEATH_KINDS.map(([k, t]) =>
+		'<button type="button" data-deathkind="' + k + '"' + (actKind === 'death' && k === deathKind ? ' class="on"' : '') +
+		(actKind !== 'death' || (k && !counts[k]) ? ' disabled' : '') + '>' + t + ' ' + (k ? counts[k] || 0 : deaths.length) + '</button>').join(''));
+	const shown = a.events.filter(e => !actKind || (actKind === 'flag' ? e.flag : ACT_GROUP[e.kind] === actKind) &&
+		(actKind !== 'death' || !deathKind || deathKindOf(e) === deathKind)).reverse();
+	setHTML(document.getElementById('actList'), shown.length ? shown.map(e => {
+		const [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'];
+		const save = e.kind === 'death' && saveFor(e);
+		const rs = save ? '<button type="button" class="rs" data-kill="' + save.id + '" title="Give back chosen items from what they had (' + save.saveItems + ' items' +
+			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
+		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
+			'<td><span style="color:' + col + '">' + sym + '</span> ' + esc(e.text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
+	}).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');
+}
+
+document.getElementById('actKinds').addEventListener('click', e => {
+	const b = e.target.closest('[data-actkind]');
+	if (b) { actKind = b.dataset.actkind; deathKind = ''; renderActivity(); }
+});
+
+document.getElementById('actDeathKinds').addEventListener('click', e => {
+	const b = e.target.closest('[data-deathkind]');
+	if (b && !b.disabled) { deathKind = b.dataset.deathkind; renderActivity(); }
+});
+
+// Clicking an event shows its spot on the big map, with the trail; Restore…
+// opens what they had when they died.
+document.getElementById('actList').addEventListener('click', e => {
+	const rb = e.target.closest('[data-kill]');
+	if (rb) { const k = (detail.recentKills || []).find(r => r.id === +rb.dataset.kill); if (k) openRestore(k); return; }
+	const r = e.target.closest('[data-actid]');
+	if (!r || !actData) return;
+	const ev = actData.events.find(o => o.id === +r.dataset.actid);
+	if (ev) showTrail(ev);
+});
+
+// ---- The trail (a ghost of where they went) ----
+
+let trailLayer = null, trailLive = null; // trailLive: {g, color, last: [at, x, z], line} while it keeps drawing
+let trailMarks = []; // the trail's event marks (each with its event, _act)
+const actPopup = L.popup({ autoPan: false, offset: [0, -6] });
+
+// showTrail draws the loaded activity on the big map (closing the dialog):
+// the path in their color, faded, broken at gaps and teleports, and a mark
+// for each event. focus: an event to zoom to.
+function showTrail(focus) {
+	if (!actData || !actFor) return;
+	const g = actFor, name = (byGuid[g] || offlineBy[g] || {}).name || 'Player';
+	clearTrail();
+	trailLayer = L.layerGroup().addTo(map);
+	trailMarks = [];
+	const color = colorOf(g);
+	let seg = [], all = [];
+	const flush = () => { if (seg.length > 1) L.polyline(seg, { color, weight: 3, opacity: 0.55, interactive: false }).addTo(trailLayer); seg = []; };
+	let last = null;
+	for (const [at, x, z] of actData.points) {
+		if (last && (at - last[0] > 120000 || Math.hypot(x - last[1], z - last[2]) > 100)) flush();
+		seg.push([z, x]); all.push([z, x]); last = [at, x, z];
+	}
+	flush();
+	trailLive = { g, color, last, line: null };
+	for (const e of actData.events) {
+		if (e.kind === 'teleport' && e.detail) L.polyline([[e.detail.fromZ, e.detail.fromX], [e.z, e.x]], { color: '#ff5c5c', weight: 2, dashArray: '4 6', interactive: false }).addTo(trailLayer);
+		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
+		const m = L.marker([e.z, e.x], { icon: L.divIcon({ className: 'actmark', html: '<span style="color:' + col + '">' + sym + '</span>', iconSize: [18, 18] }) })
+			.bindTooltip(esc(e.text) + '<br><span class="muted">' + new Date(e.at).toLocaleString() + '</span>').addTo(trailLayer);
+		m._act = e;
+		m.on('click', () => openActStack(m));
+		trailMarks.push(m);
+		all.push([e.z, e.x]);
+	}
+	const b = document.getElementById('trailBtn');
+	b.hidden = false; b.textContent = 'Trail: ' + name + ' ✕';
+	closePlayer();
+	if (focus) map.setView([focus.z, focus.x], Math.max(map.getZoom(), map.getMaxZoom() - 2));
+	else if (all.length) map.fitBounds(L.latLngBounds(all), { padding: [40, 40], maxZoom: map.getMaxZoom() - 2 });
+}
+
+// extendTrail adds where they are now to the trail shown (each poll), the
+// line broken at the same gaps and teleports as the loaded one.
+function extendTrail() {
+	const t = trailLive, p = t && trailLayer && byGuid[t.g];
+	if (!p) return;
+	const now = Date.now(), l = t.last, far = l ? Math.hypot(p.x - l[1], p.z - l[2]) : 0;
+	if (l && far < 1) { t.last = [now, l[1], l[2]]; return; } // standing still
+	if (!l || now - l[0] > 120000 || far > 100) t.line = null;
+	if (!t.line) t.line = L.polyline(l && !(now - l[0] > 120000 || far > 100) ? [[l[2], l[1]]] : [], { color: t.color, weight: 3, opacity: 0.55, interactive: false }).addTo(trailLayer);
+	t.line.addLatLng([p.z, p.x]);
+	t.last = [now, p.x, p.z];
+}
+
+// actBox is the screen box of an event mark's symbol.
+function actBox(m) {
+	const s = m.getElement() && m.getElement().firstElementChild;
+	if (!s) return null;
+	const b = s.getBoundingClientRect();
+	return [b.left, b.top, b.right, b.bottom];
+}
+
+// openActStack lists the event marks touching mark m on screen (and those
+// touching them), newest first, in a scrolling popup; a row zooms to it.
+// A mark touching nothing keeps just its tooltip.
+function openActStack(m) {
+	const first = actBox(m);
+	if (!first) return;
+	const left = trailMarks.filter(x => x !== m).map(x => [x, actBox(x)]).filter(x => x[1]);
+	const got = [m], boxes = [first], pad = matchMedia('(pointer: coarse)').matches ? STACK_TOUCH_PX : 1;
+	for (let i = 0; i < boxes.length; i++)
+		for (let j = left.length - 1; j >= 0; j--)
+			if (boxesTouch(boxes[i], left[j][1], pad)) { got.push(left[j][0]); boxes.push(left[j][1]); left.splice(j, 1); }
+	if (got.length < 2) return;
+	const evs = got.map(x => x._act).sort((a, b) => b.at - a.at);
+	const rows = evs.map(e => {
+		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
+		return '<button type="button" title="' + esc(e.text) + '" onclick="event.stopPropagation(); map.closePopup(actPopup); map.setView([' + e.z + ',' + e.x + '], map.getMaxZoom() - 1)">' +
+			'<span style="color:' + col + '">' + sym + '</span><span class="nm">' + esc(e.text) + '</span><span class="ct">' + esc(new Date(e.at).toLocaleString()) + '</span></button>';
+	}).join('');
+	m.closeTooltip();
+	actPopup.setLatLng(m.getLatLng()).setContent('<div class="vpop gpop spop" data-noicon><h4>' + evs.length + ' Events</h4><div class="ty">' + grid(m.getLatLng().lng, m.getLatLng().lat) + '</div>' +
+		'<div class="glist">' + rows + '</div></div>').openOn(map);
+}
+
+function clearTrail() {
+	trailLive = null;
+	trailMarks = [];
+	map.closePopup(actPopup);
+	if (trailLayer) { trailLayer.remove(); trailLayer = null; }
+	document.getElementById('trailBtn').hidden = true;
+}

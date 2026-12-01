@@ -900,3 +900,26 @@ func TestSteamBanConditions(t *testing.T) {
 		t.Errorf("clean player: sent %q", got)
 	}
 }
+
+func TestServerMessageGoesThroughTheMod(t *testing.T) {
+	testDB(t)
+	var got []string
+	oldB, oldM := modBroadcast, modMessage
+	modBroadcast = func(text string) error { got = append(got, "all: "+text); return nil }
+	modMessage = func(guid, text string) error { got = append(got, guid+": "+text); return nil }
+	t.Cleanup(func() { modBroadcast, modMessage = oldB, oldM })
+	setOnline(battleye.Player{ID: 4, GUID: test.GUID1, Name: "Laggy", Ping: 20})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	x := &job{run: &flowRun{name: "restart", ctx: ctx, cancel: cancel}, ctx: ctx}
+	steps := []Step{{Type: "serverMessage", To: "all", Text: "Restart in 5"},
+		{Type: "forEach", Of: "player", Steps: []Step{{Type: "serverMessage", To: "player", Text: "hi"}}}}
+	if !x.execFlowSteps(steps) {
+		t.Fatal("the run ended early")
+	}
+	want := []string{"all: Restart in 5", test.GUID1 + ": hi"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("sent %q, want %q", got, want)
+	}
+}
