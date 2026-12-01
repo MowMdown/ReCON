@@ -44,8 +44,20 @@ function crewOf(v) {
 }
 
 function drawArrowsShown() {
-	for (const p of players) { const m = markers[p.guid], el = m && m.getElement(); if (el) el.style.display = inShownVehicle(p) ? 'none' : ''; }
+	for (const p of players) { const m = markers[p.guid], el = m && m.getElement(); if (el) el.style.display = arrowHidden(p) ? 'none' : ''; }
 }
+
+// crewWith is who shares p's vehicle (p too), the driver first, then by
+// seat; it needs no vehicle list (Vehicles may be off).
+function crewWith(p) {
+	if (!(p.seat >= 0)) return [p];
+	return players.filter(q => q.seat >= 0 && q.vehicleId === p.vehicleId)
+		.sort((a, b) => (b.driver ? 1 : 0) - (a.driver ? 1 : 0) || a.seat - b.seat);
+}
+
+// arrowHidden: a shown vehicle's marker stands for p, or (Vehicles off) the
+// car of whoever leads p's crew does.
+function arrowHidden(p) { return inShownVehicle(p) || crewWith(p)[0] !== p; }
 
 function inShownVehicle(p) { return vehOn && p.seat >= 0 && vehicles.some(v => v.id === p.vehicleId); }
 

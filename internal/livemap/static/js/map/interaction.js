@@ -50,6 +50,8 @@ function stackOf(m) {
 		add({ k: st.k, id: st.id });
 		const v = st.k === 'veh' && vehicles.find(x => x.id === st.id);
 		if (v) for (const p of crewOf(v)) add({ k: 'ply', id: p.guid, crew: true });
+		const p = st.k === 'ply' && byGuid[st.id]; // a crew's car (Vehicles off): everyone in it
+		if (p && !inShownVehicle(p)) for (const c of crewWith(p)) add({ k: 'ply', id: c.guid, crew: c !== p });
 	}
 	return items;
 }

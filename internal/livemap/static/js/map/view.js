@@ -39,14 +39,16 @@ function drawMarkers() {
 		if (el) {
 			el.querySelector('.arr').setAttribute('transform', 'rotate(' + (p.heading || 0) + ')');
 			el.querySelector('.car').setAttribute('transform', 'rotate(' + (p.heading || 0) + ')');
-			el.querySelector('span').textContent = p.name;
+			const crew = crewWith(p);
+			el.querySelector('span').textContent = p.name + (crew.length > 1 ? ' +' + (crew.length - 1) : '');
 			const r = el.querySelector('.role'), role = p.role === 1 || p.role === 2 ? p.role : 0;
 			if (r && r.dataset.role !== String(role)) { r.dataset.role = role; r.innerHTML = ROLE_SVG[role] || ''; r.title = ROLE_NAME[role] || ''; }
 			el.classList.toggle('sel', p.guid === selGuid);
 			el.classList.toggle('dead', !p.alive);
 			el.classList.toggle('inveh', p.seat >= 0); // a car, not the arrow: in a vehicle even with Vehicles off
-			// In a shown vehicle the vehicle's marker stands for them.
-			el.style.display = inShownVehicle(p) ? 'none' : '';
+			// In a shown vehicle the vehicle's marker stands for them; else
+			// the crew's driver (or first seat) stands for all of them.
+			el.style.display = arrowHidden(p) ? 'none' : '';
 		}
 	});
 	for (const g in markers) if (!seen[g]) { markers[g].remove(); delete markers[g]; }
