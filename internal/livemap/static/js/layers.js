@@ -77,7 +77,9 @@ function legendHTML() {
 		sec('Gas zones', [
 			row(bioSVG(GAS_STATIC), 'Static'),
 			row(bioSVG(eventCat('gas')[2]), 'Dynamic, active'),
-			row(bioSVG(GAS_OFF), 'Dynamic, inactive')]));
+			row(bioSVG(GAS_OFF), 'Dynamic, inactive')]) +
+		sec('PvP zones', [
+			row(SKULL_SVG, 'PvP zone (Mixed mode)')]));
 }
 
 // ---- Players and grid layers, fine grid ----
@@ -297,6 +299,12 @@ async function loadEvents() {
 	} catch (e) { return; } finally { eventsBusy = false; }
 	drawEvents();
 }
+
+// SKULL_SVG marks a PvP zone (Mixed mode; app.js drawZones).
+const SKULL_SVG = '<svg width="18" height="18" viewBox="-10 -10 20 20" style="filter: drop-shadow(0 0 1px #000)">' +
+	'<path d="M0-8.5C-5.2-8.5-7.8-4.8-7.8-1c0 2.7 1.3 4.5 3.2 5.4V8h9.2V4.4C6.5 3.5 7.8 1.7 7.8-1 7.8-4.8 5.2-8.5 0-8.5Z" fill="#e53935" stroke="#111" stroke-width=".9"/>' +
+	'<circle cx="-3.1" cy="-.6" r="2.1" fill="#111"/><circle cx="3.1" cy="-.6" r="2.1" fill="#111"/><path d="M0 2.1-1.1 4h2.2Z" fill="#111"/>' +
+	'<path d="M-2.3 5.6V8M0 5.6V8M2.3 5.6V8" stroke="#111" stroke-width=".9"/></svg>';
 
 function bioSVG(c) {
 	const lobes = [0, 120, 240].map(r => '<g transform="rotate(' + r + ')"><circle cy="-3.7" r="4.3" fill="#fff"/><circle cy="-4.9" r="3.1" fill="#000"/></g>').join('');

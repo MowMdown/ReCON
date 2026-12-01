@@ -270,23 +270,22 @@
 				<span class="muted">per flag: 1s, 1m, 1h, 1m30s, 1h5m47s; blank: the mod's (ReCON.json)</span></div>
 		</div>
 		</div>
-		<div id="setPvE" hidden>
-		<div class="wsec first"><h3>Mode</h3>
+		<div id="setPvE" class="pvegrid" hidden>
+		<section class="pvecard pv-mode"><h3>Mode</h3>
 			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Off</option><option value="strict">Strict</option><option value="mixed">Mixed</option></select>
 				<span class="muted" id="pveModeText"></span></div>
-		</div>
-		<div class="wsec" id="pveZones" hidden><h3>PvP zones</h3>
-			<p class="muted">PvP is allowed when the attacker and the victim are both in a zone.</p>
+		</section>
+		<section class="pvecard pv-zones" id="pveZones" hidden><h3>PvP zones <span class="sub">PvP is allowed when the attacker and the victim are both in a zone.</span></h3>
 			<div class="zlist" id="pveZoneList"></div>
+			<div class="zempty" id="pveZoneEmpty"><span class="muted">No zones yet: Mixed acts as Strict.</span></div>
 			<div class="inl"><button type="button" onclick="drawPvPZone()">Draw a zone</button><span class="muted">Drag on the map from the center out.</span></div>
-			<div class="inl"><label for="pveBuffer">Buffer</label>
-				<input id="pveBuffer" type="number" min="0" max="100" step="1" style="width:72px" onchange="savePvE()"><span class="muted">% added to each zone for the PvP check; 100% doubles it</span></div>
+			<div class="pvefield"><label for="pveBuffer">Buffer</label>
+				<span class="unit"><input id="pveBuffer" type="number" min="0" max="100" step="1" onchange="savePvE()"><span>%</span></span><span class="muted">Added to each zone for the PvP check; 100% doubles it.</span></div>
 			<div class="pvelist">
 				<label class="pvechk"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup to a player when they enter or leave a zone.</span></label>
 			</div>
-		</div>
-		<div class="wsec"><h3>Punishment</h3>
-			<p class="muted">One of the checked ones is picked at random for each kill.</p>
+		</section>
+		<section class="pvecard pv-pun"><h3>Punishment <span class="sub">One of the checked ones, picked at random for each kill.</span></h3>
 			<div class="pvelist" id="pvePunish">
 				<label class="pvechk"><input type="checkbox" data-punish="kill"><span>Instant death</span><span class="muted">Killed on the spot.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="legs"><span>Broken legs</span><span class="muted">Both legs broken; they fall prone.</span></label>
@@ -298,22 +297,24 @@
 				<label class="pvechk"><input type="checkbox" data-punish="kick"><span>Kick</span><span class="muted">Kicked with the reason below.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="ban"><span>Ban</span><span class="muted">Banned with the reason and time below.</span></label>
 			</div>
-			<div class="inl"><label for="pveReason">Kick and ban reason</label>
-				<input id="pveReason" class="grow" maxlength="200" placeholder="PvP is against server rules" autocomplete="off" onchange="savePvE()"></div>
-			<div class="inl"><label for="pveBan">Ban for</label>
-				<input id="pveBan" type="number" min="0" max="525600" step="1" style="width:96px" onchange="savePvE()"><span class="muted">minutes, 0 is permanent</span></div>
-		</div>
-		<div class="wsec"><h3>Victim</h3>
+			<div class="pvesub" id="pveKickBan" hidden>
+				<div class="pvefield"><label for="pveReason">Reason</label>
+					<input id="pveReason" maxlength="200" placeholder="PvP is against server rules" autocomplete="off" onchange="savePvE()"></div>
+				<div class="pvefield" id="pveBanRow"><label for="pveBan">Ban for</label>
+					<span class="unit"><input id="pveBan" type="number" min="0" max="525600" step="1" onchange="savePvE()"><span>min</span></span><span class="muted">0 is permanent.</span></div>
+			</div>
+		</section>
+		<section class="pvecard pv-vic"><h3>Victim</h3>
 			<div class="pvelist">
 				<label class="pvechk"><input type="checkbox" data-pveflag="teleport"><span>Teleport back</span><span class="muted">On respawn, after a 5 s countdown, to where they died. Gear is left to an admin.</span></label>
 			</div>
-		</div>
-		<div class="wsec"><h3>Attacker</h3>
+		</section>
+		<section class="pvecard pv-att"><h3>Attacker</h3>
 			<div class="pvelist">
 				<label class="pvechk"><input type="checkbox" data-pveflag="hitWarnings"><span>Hit warnings</span><span class="muted">A popup when they hit a player, once per 5 s.</span></label>
 				<label class="pvechk"><input type="checkbox" data-pveflag="bleed"><span>PvP bleed</span><span class="muted">A cut per second of hits, up to 15 at once.</span></label>
 			</div>
-		</div>
+		</section>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
 		<div class="dfoot"><span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>

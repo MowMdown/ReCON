@@ -191,6 +191,10 @@ function showPvE() {
 	document.getElementById('pveMode').value = pve.mode;
 	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as Strict until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
 	document.getElementById('pveZones').hidden = pve.mode !== 'mixed';
+	// The reason and ban time only with Kick or Ban checked.
+	const kick = pve.punish.includes('kick'), ban = pve.punish.includes('ban');
+	document.getElementById('pveKickBan').hidden = !kick && !ban;
+	document.getElementById('pveBanRow').hidden = !ban;
 	const r = document.getElementById('pveReason'), m = document.getElementById('pveBan'), bu = document.getElementById('pveBuffer');
 	if (document.activeElement !== r) r.value = pve.reason === 'PvP is against server rules' ? '' : pve.reason;
 	if (document.activeElement !== m) m.value = pve.banMinutes;
@@ -204,16 +208,15 @@ function showPvE() {
 function showZones() {
 	const list = document.getElementById('pveZoneList'), want = new Set(pve.zones.map(z => String(z.id)));
 	for (const row of [...list.children]) if (!want.has(row.dataset.zone)) row.remove();
-	if (!pve.zones.length && !list.querySelector('.empty')) list.innerHTML = '<div class="empty muted">No zones yet.</div>';
-	if (pve.zones.length) list.querySelectorAll('.empty').forEach(e => e.remove());
+	document.getElementById('pveZoneEmpty').hidden = pve.zones.length > 0;
 	for (const z of pve.zones) {
 		let row = list.querySelector('[data-zone="' + z.id + '"]');
 		if (!row) {
 			row = document.createElement('div');
 			row.className = 'inl zrow'; row.dataset.zone = z.id;
-			row.innerHTML = '<input class="grow" data-zf="name" maxlength="40" aria-label="Zone name">' +
-				'<input type="number" data-zf="radius" min="10" max="20000" step="1" style="width:84px" aria-label="Radius in meters"><span class="muted">m</span>' +
-				'<span class="muted zgrid"></span><button type="button" data-zact="show">Show</button><button type="button" data-zact="del">Remove</button>';
+			row.innerHTML = '<input class="grow" data-zf="name" maxlength="40" placeholder="Zone name" aria-label="Zone name" title="The zone\'s name, shown on the map and in the enter and leave popups">' +
+				'<span class="unit"><input type="number" data-zf="radius" min="10" max="20000" step="1" aria-label="Radius in meters"><span>m</span></span>' +
+				'<span class="muted zgrid" title="Grid reference of the center"></span><button type="button" data-zact="show">Show</button><button type="button" data-zact="del">Remove</button>';
 			list.appendChild(row);
 		}
 		const n = row.querySelector('[data-zf="name"]'), rad = row.querySelector('[data-zf="radius"]');
@@ -250,8 +253,9 @@ function drawZones() {
 	if (!mixed || !zonesOn) return;
 	for (const z of pve.zones) {
 		if (pve.buffer > 0) L.circle([z.z, z.x], { radius: z.radius * (1 + pve.buffer / 100), color: '#f28b82', weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer);
-		L.circle([z.z, z.x], { radius: z.radius, color: '#f28b82', weight: 1.5, fillOpacity: 0.1, interactive: false })
-			.bindTooltip(z.name, { permanent: true, direction: 'center', className: 'zonetip' }).addTo(zoneLayer);
+		L.circle([z.z, z.x], { radius: z.radius, color: '#f28b82', weight: 1.5, fillOpacity: 0.1, interactive: false }).addTo(zoneLayer);
+		L.marker([z.z, z.x], { icon: L.divIcon({ className: 'emark', html: SKULL_SVG, iconSize: [0, 0] }), keyboard: false, interactive: false })
+			.bindTooltip(z.name, { permanent: true, direction: 'bottom', offset: [0, 10], className: 'zonetip' }).addTo(zoneLayer);
 	}
 }
 // drawPvPZone closes Settings for a drag on the map (view.js); addPvPZone
@@ -259,9 +263,13 @@ function drawZones() {
 function drawPvPZone() { closeLiveSettings(); setBoxMode(true, 'zone'); }
 async function addPvPZone(at, radius) {
 	setBoxMode(false);
+	const before = new Set(pve.zones.map(z => z.id));
 	await savePvE({ zones: [...pve.zones, { id: 0, name: '', x: at.lng, z: at.lat, radius: radius }] });
 	toggleZones(true);
 	openLiveSettings('pve');
+	// The new zone's name, picked out to type over.
+	const z = pve.zones.find(x => !before.has(x.id)), n = z && document.querySelector('#pveZoneList [data-zone="' + z.id + '"] [data-zf="name"]');
+	if (n) { n.focus(); n.select(); }
 }
 async function loadPvE() {
 	try { pve = await api('GET', '/api/mod/pve'); showPvE(); } catch (e) { }
