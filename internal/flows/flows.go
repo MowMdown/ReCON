@@ -404,7 +404,7 @@ const (
 )
 
 var stepTypes = map[string]bool{"message": true, "serverMessage": true, "playerList": true, "wait": true, "lock": true,
-	"unlock": true, "shutdown": true, "kick": true, "ban": true, "kickAll": true, "command": true,
+	"unlock": true, "shutdown": true, "kick": true, "ban": true, "kickAll": true, "command": true, "setRole": true,
 	"stop": true, "if": true, "forEach": true}
 
 // triggerHas is what a trigger provides: a player, and a chat message.
@@ -482,6 +482,14 @@ func (c *stepChecker) checkStepList(list []Step, depth int) error {
 		case "command":
 			if s.Cmd == "" {
 				return c.fail("Type the command to send")
+			}
+		case "setRole":
+			if !player {
+				return c.fail("Set Role " + needText[needPlayer])
+			}
+			s.Who = "player"
+			if _, ok := stepRoles[s.Role]; !ok {
+				return c.fail("pick a role: Player, Vehicles, Mod or Admin")
 			}
 		case "if":
 			if err := c.checkIfStep(s, depth); err != nil {
@@ -775,6 +783,35 @@ func listOnlineNames() string {
 	return fmt.Sprintf("Online (%d): %s", len(names), strings.Join(names, ", "))
 }
 
+// stepRoles is the Set Role step's roles (Step.Role) and their numbers.
+var stepRoles = map[string]int{"player": RolePlayer, "vehicles": RoleVehicles, "mod": roleMod, "admin": RoleAdmin}
+
+// setRoleStep stores a player's role. Tests replace it.
+var setRoleStep = func(guid string, role int) (found bool, err error) {
+	if database == nil {
+		return false, errors.New("no database")
+	}
+	return database.SetPlayerRole(guid, role)
+}
+
+// setRole gives the player role; later Ifs in this run see it.
+func (x *job) setRole(role int) {
+	name := battleye.BareName(x.p.Name)
+	found, err := setRoleStep(x.p.GUID, role)
+	switch {
+	case err != nil:
+		x.run.logf("setting %s's role failed: %v", name, err)
+		x.run.markRunFailed()
+	case !found:
+		x.run.logf("setting %s's role failed: ReCON hasn't seen their GUID", name)
+		x.run.markRunFailed()
+	default:
+		x.p.role = role
+		x.run.logf("%s is now %s", name, RoleName(role))
+		log.Printf("roles: %s is now %s (flow %s)", x.p.GUID, RoleName(role), x.run.name)
+	}
+}
+
 // banStep bans the player. Tests replace it.
 var banStep = func(p battleye.Player, online bool, minutes int, reason, logAs string) game.BanResult {
 	return game.BanGUID(p, online, minutes, reason, logAs)
@@ -833,6 +870,8 @@ func (x *job) execFlowSteps(list []Step) bool {
 			} else {
 				x.run.logf("banned %s (%s)", battleye.BareName(p.Name), banLength(minutes))
 			}
+		case "setRole":
+			x.setRole(stepRoles[s.Role])
 		case "stop":
 			x.run.logf("Stop flow step: the run ends here")
 			return false
@@ -1365,6 +1404,7 @@ type Step struct {
 	Else     *[]Step  `json:"else,omitempty"`  // nil: no Else
 	Steps    []Step   `json:"steps,omitempty"` // forEach: the steps run for each player or message
 	Of       string   `json:"of,omitempty"`    // forEach: "player" or "message"
+	Role     string   `json:"role,omitempty"`  // setRole: player, vehicles, mod or admin
 }
 
 // Branch is the If or one Else if: a condition and the steps it runs. Every
