@@ -1,6 +1,7 @@
 // ---- A player's activity: stats, events, and their trail on the map ----
 
 let actData = null, actFor = null, actKind = '', deathKind = '';
+const actOpen = new Set(); // the grouped Activity rows opened (by their newest event's id)
 const ACT_KINDS = [['', 'All'], ['kill', 'Kills'], ['death', 'Deaths'], ['flag', 'Flags'], ['raid', 'Raids'], ['session', 'Sessions'], ['admin', 'Admin']];
 const ACT_GROUP = { kill: 'kill', death: 'death', join: 'session', leave: 'session', respawn: 'session', admin: 'admin', raid: 'raid', teleport: 'flag', speed: 'flag' };
 // The second row: what a death was, picked only while Deaths is.
@@ -61,15 +62,25 @@ function renderActivity() {
 		if (last && (e.kind === 'hurt' || e.kind === 'hit') && e.kind === last.kind && actShort(e) === actShort(last) && Date.parse(last.at) - Date.parse(e.at) <= 10000) r.push(e); // at: a date string
 		else runs.push([e]);
 	}
-	setHTML(document.getElementById('actList'), runs.length ? runs.map(run => {
-		const e = run[0], text = run.length > 1 ? actShort(e) + ' ×' + run.length : e.text;
+	// A row for one event (sub: one inside an opened group).
+	const evRow = (e, sub) => {
 		const [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'];
 		const save = e.kind === 'death' && saveFor(e);
 		const rs = save ? '<button type="button" class="rs" data-kill="' + save.id + '" title="Give back chosen items from what they had (' + save.saveItems + ' items' +
 			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
-		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
-			'<td' + (run.length > 1 ? ' title="' + esc(run.map(x => x.text + ' · ' + new Date(x.at).toLocaleTimeString()).join('\n')) + '"' : '') + '><span style="color:' + col + '">' + sym + '</span> ' + esc(text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
-	}).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');
+		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + (sub ? ' sub' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
+			'<td><span style="color:' + col + '">' + sym + '</span> ' + esc(e.text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
+	};
+	// A group's row opens or closes it (its events listed under it); hovering
+	// it lists them too.
+	const grpRow = run => {
+		const e = run[0], [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'], open = actOpen.has(e.id);
+		return '<tr data-actgrp="' + e.id + '" class="grp' + (open ? ' open' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
+			'<td title="' + esc(run.map(x => x.text + ' · ' + new Date(x.at).toLocaleTimeString()).join('\n')) + '"><span style="color:' + col + '">' + sym + '</span> ' + esc(actShort(e) + ' ×' + run.length) +
+			' <span class="caret">' + (open ? '▾' : '▸') + '</span></td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol"></td></tr>' +
+			(open ? run.map(x => evRow(x, true)).join('') : '');
+	};
+	setHTML(document.getElementById('actList'), runs.length ? runs.map(run => run.length > 1 ? grpRow(run) : evRow(run[0])).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');
 }
 
 document.getElementById('actKinds').addEventListener('click', e => {
@@ -87,6 +98,8 @@ document.getElementById('actDeathKinds').addEventListener('click', e => {
 document.getElementById('actList').addEventListener('click', e => {
 	const rb = e.target.closest('[data-kill]');
 	if (rb) { const k = (detail.recentKills || []).find(r => r.id === +rb.dataset.kill); if (k) openRestore(k); return; }
+	const gr = e.target.closest('[data-actgrp]');
+	if (gr) { const id = +gr.dataset.actgrp; if (!actOpen.delete(id)) actOpen.add(id); renderActivity(); return; }
 	const r = e.target.closest('[data-actid]');
 	if (!r || !actData) return;
 	const ev = actData.events.find(o => o.id === +r.dataset.actid);
