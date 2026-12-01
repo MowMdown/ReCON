@@ -58,7 +58,6 @@ function openWorld() {
 	if (!mod || !mod.connected) return;
 	moved = {}; lightningMoved = false;
 	document.getElementById('wErr').textContent = '';
-	showRaid(); loadRaid();
 	const d = mod.date;
 	document.getElementById('wDate').value = d[0] + '-' + pad(d[1]) + '-' + pad(d[2]);
 	document.getElementById('wTime').value = pad(d[3]) + ':' + pad(d[4]);
@@ -139,11 +138,51 @@ async function doBroadcast() {
 // Raid alerts: a server-wide setting kept by ReCON.
 let raidOn = false;
 function showRaid() { const b = document.getElementById('raidBtn'); b.classList.toggle('on', raidOn); b.setAttribute('aria-pressed', raidOn); b.textContent = 'Raid alerts: ' + (raidOn ? 'on' : 'off'); }
-async function loadRaid() { try { raidOn = !!(await api('GET', '/api/mod/settings')).raidAlerts; showRaid(); } catch (e) { } }
+// parseDur reads seconds, or hours, minutes and seconds together (1s, 1m, 1h,
+// 1m30s, 1h5m47s) as seconds; null if it isn't one.
+function parseDur(v) {
+	const s = String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g, '');
+	if (!s) return null;
+	if (/^\d+$/.test(s)) return +s;
+	const m = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+	if (!m || !(m[1] || m[2] || m[3])) return null;
+	return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+}
+// fmtDur writes seconds as 1h5m47s, 5m, 30s.
+function fmtDur(n) {
+	const h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), s = n % 60;
+	return (h ? h + 'h' : '') + (m ? m + 'm' : '') + (s || !n ? s + 's' : '');
+}
+const RAID_COOL_MAX = 86400; // a day
+function showRaidCool(secs) { const i = document.getElementById('raidCool'); i.value = fmtDur(secs); i.classList.remove('bad'); }
+async function loadRaid() {
+	try {
+		const s = await api('GET', '/api/mod/settings');
+		raidOn = !!s.raidAlerts; showRaid(); showRaidCool(s.raidCooldown);
+	} catch (e) { }
+}
 async function toggleRaid() {
 	try { raidOn = !!(await api('POST', '/api/mod/settings', { raidAlerts: !raidOn })).raidAlerts; showRaid(); }
-	catch (e) { document.getElementById('wErr').textContent = e.message; }
+	catch (e) { document.getElementById('setErr').textContent = e.message; }
 }
+async function saveRaidCool() {
+	const i = document.getElementById('raidCool'), err = document.getElementById('setErr'), v = parseDur(i.value);
+	err.textContent = '';
+	if (v == null || v < 1 || v > RAID_COOL_MAX) {
+		i.classList.add('bad');
+		err.textContent = 'Use 1s to 1d: seconds, or h m s such as 1m30s.';
+		return;
+	}
+	try { showRaidCool((await api('POST', '/api/mod/settings', { raidCooldown: v })).raidCooldown); }
+	catch (e) { i.classList.add('bad'); err.textContent = e.message; }
+}
+
+function openLiveSettings() {
+	document.getElementById('setErr').textContent = '';
+	showRaid(); loadRaid();
+	document.getElementById('setModal').style.display = 'flex';
+}
+function closeLiveSettings() { document.getElementById('setModal').style.display = 'none'; }
 
 function toggleFreeze() { worldAct('freezeTime', { value: mod.weather && mod.weather.timeFrozen ? 0 : 1 }); }
 
@@ -170,7 +209,7 @@ function setRainRange() {
 // ---- Startup, dialog closing and the refresh loop ----
 
 // The dialogs, topmost first, and how each closes (Esc, or a click outside it).
-const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['pModal', closePlayer]];
+const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['setModal', closeLiveSettings], ['pModal', closePlayer]];
 
 function isOpen(id) { return document.getElementById(id).style.display === 'flex'; }
 

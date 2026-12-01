@@ -6,7 +6,7 @@ function add(tag,attrs){var e=document.createElement(tag);for(var k in attrs)e[k
 add('link',{rel:'stylesheet',href:'assets/recon-theme-nocturne.css'});
 add('link',{rel:'stylesheet',href:'assets/recon-theme-terminal.css'});
 add('link',{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap'});
-add('style',{textContent:'html[data-theme="default"] i.ph{display:none!important}button{text-transform:capitalize!important}button small,.fb .menu button small{text-transform:none!important}'});
+add('style',{textContent:'html[data-theme="default"] i.ph{display:none!important}html[data-theme="default"] select[aria-label="Theme"]{box-sizing:border-box!important;background:#111!important;color:#eee!important;border:1px solid #555!important}button{text-transform:capitalize!important}button small,.fb .menu button small{text-transform:none!important}'});
 function apply(){
 root.setAttribute('data-theme',cur);
 var off=cur==='default';
@@ -21,7 +21,7 @@ var s=document.createElement('select');s.title='Theme';s.setAttribute('aria-labe
 s.style.cssText='padding:4px 8px;font-size:12px;width:auto;margin:0';
 T.forEach(function(t){var o=document.createElement('option');o.value=t[0];o.textContent=t[1];s.append(o)});
 s.value=cur;s.onchange=function(){cur=s.value;apply()};
-var nav=document.querySelector('nav'),r=document.getElementById('resetCols');
-if(nav){nav.style.setProperty('display','flex','important');nav.style.setProperty('align-items','center');nav.style.setProperty('flex-wrap','wrap');nav.style.setProperty('row-gap','8px');var w=document.createElement('span');w.style.cssText='display:inline-flex;align-items:center;gap:8px;';w.style.setProperty('margin-left','auto','important');if(r){r.style.marginLeft='0';r.style.float='none';nav.insertBefore(w,r);w.append(r,s)}else{w.append(s);nav.append(w)}}else{s.style.cssText+=';position:fixed;right:16px;top:16px;z-index:101';document.body.append(s)}}
+var nav=document.querySelector('nav');
+if(nav){nav.style.setProperty('display','flex','important');nav.style.setProperty('align-items','center');nav.style.setProperty('flex-wrap','wrap');nav.style.setProperty('row-gap','8px');var w=document.createElement('span');w.style.cssText='display:inline-flex;align-items:center;gap:8px;';w.style.setProperty('margin-left','auto','important');w.append(s);nav.append(w)}else{s.style.cssText+=';position:fixed;right:16px;top:16px;z-index:101';document.body.append(s)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
 })();

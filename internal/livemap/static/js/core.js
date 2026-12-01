@@ -132,8 +132,6 @@ async function poll() {
 		extendTrail(); // a trail shown keeps drawing behind them
 	} catch (e) {
 		mod = null;
-		document.getElementById('modLine').textContent = "Can't reach ReCON";
-		document.getElementById('modDot').className = 'dot off';
 	} finally { polling = false; }
 }
 

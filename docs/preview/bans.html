@@ -18,7 +18,9 @@ th, td { padding: 9px; height: 42px; border-bottom: 1px solid #333; text-align: 
 th { font-size: 14px; }
 button { margin-right: 5px; padding: 6px 10px; }
 #status { margin-bottom: 15px; color: #aaa; }
-.modal { display: none; position: fixed; inset: 0; background: #0009; align-items: center; justify-content: center; }
+.modal { display: none; position: fixed; inset: 0; background: #0009; align-items: center; justify-content: center; overscroll-behavior: contain; }
+ 
+html.modal-open, html.modal-open body { overflow: hidden !important; }
 .box { background: #222; padding: 20px; border-radius: 8px; width: min(420px, 90vw); }
 input, textarea { box-sizing: border-box; width: 100%; margin: 6px 0 14px; padding: 9px; background: #111; color: #eee; border: 1px solid #555; }
  
@@ -28,7 +30,6 @@ input:focus, textarea:focus { outline: none; }
 nav { margin-bottom: 16px; }
 nav a { color: #8ab4f8; margin-right: 16px; text-decoration: none; }
 nav a.active { color: #eee; font-weight: bold; }
-nav a#resetCols { float: right; margin-right: 0; color: #888; font-size: 13px; }
 th[draggable="true"] { cursor: grab; user-select: none; }
 th.dragging { opacity: 0.4; }
 th.drag-over-left { box-shadow: inset 3px 0 0 #8ab4f8; }
@@ -38,19 +39,21 @@ th.drag-over-right { box-shadow: inset -3px 0 0 #8ab4f8; }
 .tablewrap.pin { padding-bottom: 12px; overscroll-behavior-x: none; }
 .tablewrap.pin tr > .act:last-child { position: sticky; right: 0; background: #111; text-align: right; }
 td.act button:last-child { margin-right: 0; }
-.statusbar { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; font-size: 13px; color: #aaa; }
+ 
+.statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 16px; padding: 4px 10px; font-size: 12px; color: #aaa; background: var(--color-bg, #111); border-top: 1px solid #222; }
+.statusbar .sts { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.statusbar .sep { color: #555; }
+body { padding-bottom: 32px; }
  
 .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .top h1 { margin: 0; }
 .top button { margin-right: 0; }
 .statusbar b { font-weight: 600; }
- 
-.verline { position: fixed; right: 10px; bottom: 6px; z-index: 900; font-size: 11px; color: #777; opacity: .75; pointer-events: none; white-space: nowrap; }
+.verline { margin-left: auto; color: #777; white-space: nowrap; }
 html[data-theme]:not([data-theme="default"]) .verline { color: var(--color-neutral-500); }
 .st.connected { color: #81c995; }
 .st.retrying { color: #fdd663; }
 .st.unavailable { color: #f28b82; }
-.statusbar .retry { color: #777; font-size: 12px; margin-left: 6px; font-variant-numeric: tabular-nums; }
  
 .box.importbox { width: min(560px, 95vw); max-height: 88vh; display: flex; flex-direction: column; box-sizing: border-box; }
 .importbox h2 { margin: 0 0 6px; }
@@ -67,11 +70,19 @@ html[data-theme]:not([data-theme="default"]) .verline { color: var(--color-neutr
  
 button.danger { color: #f28b82; border-color: #5c3533; }
 button.danger.go { background: #5c3533; color: #fff; border-color: #f28b82; }
+ 
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go { color: revert !important; background: revert !important; border-color: revert !important; }
 .askpair { display: inline-flex; gap: 6px; }
 .pagemsg, .formerr { margin: 6px 0; font-size: 13px; white-space: pre-line; }
 .pagemsg:empty, .formerr:empty { display: none; }
 .pagemsg.bad, .formerr { color: #f28b82; }
 .pagemsg.warn { color: #fdd663; }
+ 
+@media (max-width: 600px), (max-height: 500px) {
+	.modal > .box, dialog[open] { width: 100vw !important; max-width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important; margin: 0; border: 0; border-radius: 0 !important; box-sizing: border-box; overflow-y: auto; }
+	dialog[open] { inset: 0; }
+	.modal { padding: 0 !important; }  
+}
 </style>
 <style>
 td:nth-child(2), td:nth-child(3), td:nth-child(5) { white-space: nowrap; text-overflow: ellipsis; }
@@ -95,16 +106,16 @@ select { box-sizing: border-box; width: 100%; margin: 6px 0 14px; padding: 9px; 
 <script src="assets/recon-icons.js" defer></script>
 </head>
 <body>
-<nav><a href="/server">Server Info</a><a href="/players">Players</a><a class="active" href="/bans">Server Bans</a><a href="/flows">Flows</a><a href="#" id="resetCols">Reset columns</a></nav>
+<nav><a href="/server">Server Info</a><a href="/players">Players</a><a class="active" href="/bans">Server Bans</a><a href="/flows">Flows</a></nav>
 <div class="statusbar">
-	<span>RCON Status - <b id="rconStatus" class="st">Loading...</b><span id="rconRetry" class="retry"></span></span>
-	<span>WebGUI Status - <b id="webStatus" class="st">Loading...</b></span>
+	<span class="sts"><span>RCON: <b id="rconStatus" class="st">Loading...</b></span><span class="sep">|</span><span>WebGUI: <b id="webStatus" class="st">Loading...</b></span><span class="sep">|</span><span>ReCON Mod: <b id="modStatus" class="st">Loading...</b></span></span>
+	<span class="verline" id="verLine" aria-label="Versions"></span>
 </div>
-<div class="verline" id="verLine" aria-label="Versions"></div>
 <script>
 
 
-function inlineConfirm(btn, label, go) {
+
+function inlineConfirm(btn, label, go, cancel) {
 	if (!btn || btn.dataset.asking) return;
 	btn.dataset.asking = '1';
 	var wrap = document.createElement('span');
@@ -116,7 +127,7 @@ function inlineConfirm(btn, label, go) {
 	yes.className = 'danger go';
 	wrap.append(no, yes);
 	function done() { wrap.remove(); btn.hidden = false; delete btn.dataset.asking; }
-	no.onclick = function(e) { e.stopPropagation(); done(); };
+	no.onclick = function(e) { e.stopPropagation(); done(); if (cancel) cancel(); };
 	yes.onclick = function(e) { e.stopPropagation(); done(); go(); };
 	btn.hidden = true;
 	btn.after(wrap);
@@ -135,69 +146,53 @@ function pageMsg(id, text, kind) {
 
 
 
-
-
-
-
-
-
-
-
-var setStatusCount;
 (function () {
 	var fails = 0;
-	var text = { connected: 'Connected', retrying: 'Retrying ...', unavailable: 'Unavailable' };
-	var state = {}, count = {};
-	var retryAt = 0; 
-	var waiting = false; 
+	var text = { connected: 'Connected', retrying: 'Reconnecting', unavailable: 'Disconnected' };
 	function show(id, s) {
-		if (s) state[id] = s;
 		var el = document.getElementById(id);
-		if (!state[id]) return;
-		var label = text[state[id]] || state[id];
-		var cls = state[id];
-		if (id === 'rconStatus' && state[id] !== 'connected') {
-			
-			
-			label = waiting ? 'Connecting - Waiting for the server...' : 'Unavailable - Retrying...';
-			cls = waiting ? 'retrying' : 'unavailable';
-		}
-		el.textContent = label + (state[id] === 'connected' && count[id] ? ' - ' + count[id] : '');
-		el.className = 'st ' + cls;
+		el.textContent = text[s] || s;
+		el.className = 'st ' + s;
 	}
-	
-	function tickRetry() {
-		var el = document.getElementById('rconRetry');
-		if (state.rconStatus === 'connected' || !retryAt) { el.textContent = ''; return; }
-		var s = Math.ceil((retryAt - Date.now()) / 1000);
-		el.textContent = s > 0 ? 'next try in ' + (s >= 60 ? Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's' : s + 's') : 'trying now...';
-	}
-	setStatusCount = function (t) {
-		count.webStatus = t;
-		show('webStatus');
-	};
 	async function check() {
 		try {
 			var d = await (await fetch('/api/status', { cache: 'no-store' })).json();
 			fails = 0;
-			retryAt = typeof d.retryInMs === 'number' ? Date.now() + d.retryInMs : 0;
-			waiting = !!d.waiting;
 			show('webStatus', 'connected');
-			show('rconStatus', d.rcon);
-			document.getElementById('verLine').textContent = 'ReCON ' + (d.version || '?') + ' · recon-mod ' + (d.mod || '—');
+			
+			show('rconStatus', d.rcon === 'connected' ? 'connected' : d.waiting || d.rcon === 'retrying' ? 'retrying' : 'unavailable');
+			show('modStatus', d.modConnected ? 'connected' : 'unavailable');
+			document.getElementById('verLine').textContent = 'ReCON: ' + (d.version || '?') + ' | ReCON Mod: ' + (d.mod ? d.mod.replace(/^v?/, 'v') : '—');
 		} catch (e) {
 			fails++;
-			retryAt = 0;
-			waiting = false;
 			var state = fails >= 3 ? 'unavailable' : 'retrying';
 			show('webStatus', state);
 			show('rconStatus', state);
+			show('modStatus', state);
 		}
-		tickRetry();
 	}
 	check();
 	setInterval(check, 5000);
-	setInterval(tickRetry, 1000);
+})();
+
+
+
+
+
+(function () {
+	var queued = false;
+	function update() {
+		queued = false;
+		var open = !!document.querySelector('dialog[open]');
+		if (!open) {
+			var ms = document.querySelectorAll('.modal');
+			for (var i = 0; i < ms.length && !open; i++) open = getComputedStyle(ms[i]).display !== 'none';
+		}
+		document.documentElement.classList.toggle('modal-open', open);
+	}
+	function schedule() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+	new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'open', 'hidden'] });
+	update();
 })();
 </script>
 <div class="toolbar">
@@ -276,8 +271,7 @@ async function refresh() {
 	try {
 		let r = await fetch('/api/bans');
 		let d = await r.json();
-		if (!d.ok) { setStatusCount(''); return; } 
-		setStatusCount(d.count + ' ban(s)');
+		if (!d.ok) return;
 		banned = {};
 		d.bans.forEach(function(b) { banned[b.guid] = true; });
 		permBans = d.bans.filter(function(b) { return b.perm; });
@@ -295,7 +289,6 @@ async function refresh() {
 			'</tr>';
 		}).join('');
 	} catch(e) {
-		setStatusCount(''); 
 	}
 }
 
@@ -508,7 +501,6 @@ setInterval(refresh, 10000);
 
 
 (function () {
-	var resets = [];
 
 	function readOrder(storeKey, keys) {
 		try {
@@ -617,23 +609,10 @@ setInterval(refresh, 10000);
 			});
 		});
 
-		resets.push(function () {
-			order = keys.slice();
-			saveOrder(storeKey, order, true);
-			applyAll();
-		});
 		applyAll();
 	}
 
 	Array.prototype.forEach.call(document.querySelectorAll('table'), setup);
-
-	var link = document.getElementById('resetCols');
-	if (link) {
-		link.addEventListener('click', function (e) {
-			e.preventDefault();
-			resets.forEach(function (fn) { fn(); });
-		});
-	}
 })();
 </script>
 </body>

@@ -314,7 +314,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		}
 	}
 	// What to send: everything queued, unless it waited too long.
-	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}, RaidAlerts: RaidAlerts()}
+	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}, RaidAlerts: RaidAlerts(), RaidCooldown: RaidCooldown()}
 	if len(state.catalog) < state.catalogTotal {
 		reply.CatalogNext = len(state.catalog) + 1
 	}

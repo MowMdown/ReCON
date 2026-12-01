@@ -377,6 +377,8 @@ type SyncReply struct {
 	WantTiers bool `json:"wantTiers,omitempty"`
 	// RaidAlerts has the mod tell a base's players when it is raided.
 	RaidAlerts bool `json:"raidAlerts"`
+	// RaidCooldown is the seconds a flag waits between raid alerts (0: the mod's 300).
+	RaidCooldown int `json:"raidCooldown"`
 	// CatalogNext is 1 + the first catalog entry wanted next (0: none).
 	CatalogNext int `json:"catalogNext"`
 	// Mission files to send, and the event spots to check (SpotsSet:
