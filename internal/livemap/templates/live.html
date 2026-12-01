@@ -17,7 +17,6 @@
 <div class="top"><div class="worldbar"><button type="button" class="badge" id="wxBadge" hidden onclick="openWorld()" title="Change the weather and in-game time"></button><button type="button" class="badge" id="timeBadge" hidden onclick="openWorld()" title="Change the in-game time and weather"></button></div></div>
 <div class="live">
 	<div class="side">
-		<div class="modline"><span class="dot off" id="modDot"></span><span id="modLine">No Connection to DayZ Server</span></div>
 		<button type="button" class="icon-btn hdrbtn" onclick="openLiveSettings()" title="Settings">
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
 			Settings
@@ -266,7 +265,10 @@
 		<div class="dlg-head"><h2 id="setTitle">Settings</h2></div>
 		<div class="wsec first"><h3>Raid alerts</h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button>
-				<span class="muted">When a base part is destroyed or dismantled, the flag pole's owner gets a popup (at most every 5 min).</span></div>
+				<span class="muted">When a base part is destroyed or dismantled, the flag pole's owner gets a popup.</span></div>
+			<div class="inl"><label for="raidCool">Wait between alerts</label>
+				<input id="raidCool" class="dur" type="text" placeholder="5m" title="Seconds, or h m s such as 1m30s" autocomplete="off" spellcheck="false" onchange="saveRaidCool()">
+				<span class="muted">per flag: 1s, 1m, 1h, 1m30s, 1h5m47s</span></div>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
 		<div class="dfoot"><span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>

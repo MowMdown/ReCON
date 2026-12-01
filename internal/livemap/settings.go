@@ -3,6 +3,7 @@ package livemap
 import (
 	"log"
 	"net/http"
+	"strconv"
 	"sync/atomic"
 )
 
@@ -14,6 +15,23 @@ var raidAlerts atomic.Bool
 // RaidAlerts says whether raid alerts are on.
 func RaidAlerts() bool { return raidAlerts.Load() }
 
+// raidCooldown is the seconds a flag waits between raid alerts (0: not set,
+// so DefaultRaidCooldown).
+var raidCooldown atomic.Int32
+
+const (
+	DefaultRaidCooldown = 300   // 5 minutes
+	maxRaidCooldown     = 86400 // 1 day
+)
+
+// RaidCooldown is the seconds between one flag's raid alerts.
+func RaidCooldown() int {
+	if v := int(raidCooldown.Load()); v > 0 {
+		return v
+	}
+	return DefaultRaidCooldown
+}
+
 // loadSettings reads the settings back (the table exists: openMapState).
 func loadSettings() {
 	if db == nil {
@@ -22,6 +40,11 @@ func loadSettings() {
 	var v string
 	if err := db.QueryRow(`SELECT value FROM live_map_state WHERE key = 'raidAlerts'`).Scan(&v); err == nil {
 		raidAlerts.Store(v == "1")
+	}
+	if err := db.QueryRow(`SELECT value FROM live_map_state WHERE key = 'raidCooldown'`).Scan(&v); err == nil {
+		if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= maxRaidCooldown {
+			raidCooldown.Store(int32(n))
+		}
 	}
 }
 
@@ -36,6 +59,16 @@ func setRaidAlerts(on bool) error {
 		v = "1"
 	}
 	_, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('raidAlerts', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, v)
+	return err
+}
+
+// setRaidCooldown sets the seconds between a flag's raid alerts and keeps it.
+func setRaidCooldown(secs int) error {
+	raidCooldown.Store(int32(secs))
+	if db == nil {
+		return nil
+	}
+	_, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('raidCooldown', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, strconv.Itoa(secs))
 	return err
 }
 
@@ -82,25 +115,50 @@ func adminNotice(c Command) string {
 }
 
 type modSettings struct {
-	RaidAlerts bool `json:"raidAlerts"`
+	RaidAlerts   bool `json:"raidAlerts"`
+	RaidCooldown int  `json:"raidCooldown"` // seconds between a flag's alerts
+}
+
+// modSettingsSet is what POST sends: only the settings to change.
+type modSettingsSet struct {
+	RaidAlerts   *bool `json:"raidAlerts"`
+	RaidCooldown *int  `json:"raidCooldown"`
+}
+
+func currentModSettings() modSettings {
+	return modSettings{RaidAlerts: RaidAlerts(), RaidCooldown: RaidCooldown()}
 }
 
 // handleModSettings serves GET /api/mod/settings.
 func handleModSettings(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, modSettings{RaidAlerts: RaidAlerts()})
+	writeJSON(w, http.StatusOK, currentModSettings())
 }
 
-// handleModSettingsSet serves POST /api/mod/settings {"raidAlerts"}.
+// handleModSettingsSet serves POST /api/mod/settings {"raidAlerts", "raidCooldown"}:
+// the settings it has are changed, the rest stay.
 func handleModSettingsSet(w http.ResponseWriter, r *http.Request) {
-	var s modSettings
+	var s modSettingsSet
 	if err := decodeBody(w, r, &s, 1<<10); err != nil {
 		fail(w, http.StatusBadRequest, "bad JSON")
 		return
 	}
-	if err := setRaidAlerts(s.RaidAlerts); err != nil {
-		log.Printf("live map: keeping the raid alert setting: %v", err)
-		fail(w, http.StatusInternalServerError, "couldn't save the setting")
+	if s.RaidCooldown != nil && (*s.RaidCooldown < 1 || *s.RaidCooldown > maxRaidCooldown) {
+		fail(w, http.StatusBadRequest, "the raid alert cooldown is 1 second to 1 day")
 		return
 	}
-	writeJSON(w, http.StatusOK, modSettings{RaidAlerts: RaidAlerts()})
+	if s.RaidAlerts != nil {
+		if err := setRaidAlerts(*s.RaidAlerts); err != nil {
+			log.Printf("live map: keeping the raid alert setting: %v", err)
+			fail(w, http.StatusInternalServerError, "couldn't save the setting")
+			return
+		}
+	}
+	if s.RaidCooldown != nil {
+		if err := setRaidCooldown(*s.RaidCooldown); err != nil {
+			log.Printf("live map: keeping the raid alert cooldown: %v", err)
+			fail(w, http.StatusInternalServerError, "couldn't save the setting")
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, currentModSettings())
 }

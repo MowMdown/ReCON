@@ -5,22 +5,14 @@ function pct(v) { return Math.round((v || 0) * 100) + '%'; }
 function dayMonth(d, month) { return new Date(2000, d[1] - 1, d[2]).toLocaleDateString(undefined, { month: month || 'short', day: 'numeric' }); }
 
 function render() {
-	const line = document.getElementById('modLine'), dot = document.getElementById('modDot');
 	const connected = mod && mod.connected;
 	if (!connected) {
-		dot.className = 'dot off';
-		const last = mod && mod.lastSync && !mod.lastSync.startsWith('0001') ? new Date(mod.lastSync) : null;
-		line.textContent = 'No Connection to DayZ Server';
-		line.title = last ? 'recon-mod last sent at ' + last.toLocaleTimeString() : 'recon-mod hasn\'t connected';
 		document.getElementById('wxBadge').hidden = document.getElementById('timeBadge').hidden = true;
 		// The map and picture still show: the mod's last map, or the only picture.
 		const w = ((mod && mod.world) || (dataMaps.length === 1 ? dataMaps[0] : '')).toLowerCase();
 		if (w) setWorld(w, SIZES[w] || (w === world && size) || 15360);
 	} else {
-		dot.className = 'dot';
 		const w = (mod.world || '').toLowerCase();
-		line.textContent = 'Connected to Server';
-		line.title = 'recon-mod ' + (mod.mod || '') + ' · ' + (NAMES[w] || mod.world) + ' · ' + players.length + ' online';
 		let s = SIZES[w];
 		if (!s) s = Math.max(size || 0, Math.ceil(Math.max(1, ...players.map(p => Math.max(p.x, p.z))) / 1024) * 1024);
 		setWorld(w, s);

@@ -95,6 +95,8 @@ button.on { color: var(--lm-accent); border-color: var(--lm-accent); }
 .form { margin-top: 10px; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 12px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .form[hidden], .inl[hidden] { display: none; }
 .form input, .form select, .inl input, .inl select { width: auto; margin: 0; padding: 5px 8px; background: var(--lm-ground); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; font: inherit; }
+.inl input.dur { width: 84px; font-family: ui-monospace, monospace; font-size: 13px; }
+.inl input.bad { border-color: #f28b82; }
 .form .grow { flex: 1; min-width: 160px; }
 .muted { color: var(--lm-muted); font-size: 12.5px; }
 .form button { margin: 0; }
