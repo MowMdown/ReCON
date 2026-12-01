@@ -285,7 +285,7 @@ func eventRows(e Event, now time.Time, staff map[string]int) []actRow {
 		if weapon != "" {
 			bits = append(bits, weapon)
 		}
-		if e.Zone != "" {
+		if e.Zone != "" && e.Health <= 0 { // the body part only on the fatal hit
 			bits = append(bits, e.Zone)
 		}
 		bits = append(bits, fmt.Sprintf("%.0f dmg", e.Damage))

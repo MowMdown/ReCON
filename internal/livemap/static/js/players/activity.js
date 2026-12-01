@@ -53,13 +53,22 @@ function renderActivity() {
 		(actKind !== 'death' || (k && !counts[k]) ? ' disabled' : '') + '>' + t + ' ' + (k ? counts[k] || 0 : deaths.length) + '</button>').join(''));
 	const shown = a.events.filter(e => !actKind || (actKind === 'flag' ? e.flag : ACT_GROUP[e.kind] === actKind) &&
 		(actKind !== 'death' || !deathKind || deathKindOf(e) === deathKind)).reverse();
-	setHTML(document.getElementById('actList'), shown.length ? shown.map(e => {
+	// Hits and hurts in a row from the same one (5 hits by infected, none
+	// more than 10 s apart) are one row, the newest, "×5".
+	const runs = [];
+	for (const e of shown) {
+		const r = runs[runs.length - 1], last = r && r[r.length - 1];
+		if (last && (e.kind === 'hurt' || e.kind === 'hit') && e.kind === last.kind && actShort(e) === actShort(last) && last.at - e.at <= 10000) r.push(e);
+		else runs.push([e]);
+	}
+	setHTML(document.getElementById('actList'), runs.length ? runs.map(run => {
+		const e = run[0], text = run.length > 1 ? actShort(e) + ' ×' + run.length : e.text;
 		const [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'];
 		const save = e.kind === 'death' && saveFor(e);
 		const rs = save ? '<button type="button" class="rs" data-kill="' + save.id + '" title="Give back chosen items from what they had (' + save.saveItems + ' items' +
 			(save.restored ? ', ' + save.restored + ' given back already' : '') + ')">Restore…</button>' : '';
 		return '<tr data-actid="' + e.id + '" class="' + (e.flag ? 'flagged' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
-			'<td><span style="color:' + col + '">' + sym + '</span> ' + esc(e.text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
+			'<td' + (run.length > 1 ? ' title="' + esc(run.map(x => x.text + ' · ' + new Date(x.at).toLocaleTimeString()).join('\n')) + '"' : '') + '><span style="color:' + col + '">' + sym + '</span> ' + esc(text) + '</td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol">' + rs + '</td></tr>';
 	}).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');
 }
 
@@ -147,6 +156,17 @@ function actBox(m) {
 	return [b.left, b.top, b.right, b.bottom];
 }
 
+// actShort is an event's text for the stack list: a hit or hurt keeps who or
+// what did it ("Hurt - Infected", "Hit By Name"), not damage, body part or range.
+function actShort(e) {
+	if (e.kind === 'hit') return 'Hit ' + (e.otherName || '');
+	if (e.kind !== 'hurt') return e.text;
+	if (e.otherName) return 'Hit By ' + e.otherName;
+	const w = (e.detail && e.detail.weapon) || '';
+	const by = /^Zmb/i.test(w) ? 'Infected' : /^Animal_/i.test(w) ? 'Animal' : w;
+	return 'Hurt' + (by ? ' - ' + by : '');
+}
+
 // openActStack lists the event marks touching mark m on screen (and those
 // touching them), newest first, in a scrolling popup; a row zooms to it.
 // A mark touching nothing keeps just its tooltip.
@@ -162,8 +182,8 @@ function openActStack(m) {
 	const evs = got.map(x => x._act).sort((a, b) => b.at - a.at);
 	const rows = evs.map(e => {
 		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
-		return '<button type="button" title="' + esc(e.text) + '" onclick="event.stopPropagation(); map.closePopup(actPopup); map.setView([' + e.z + ',' + e.x + '], map.getMaxZoom() - 1)">' +
-			'<span style="color:' + col + '">' + sym + '</span><span class="nm">' + esc(e.text) + '</span><span class="ct">' + esc(new Date(e.at).toLocaleString()) + '</span></button>';
+		return '<button type="button" title="' + esc(e.text + ' · ' + new Date(e.at).toLocaleString()) + '" onclick="event.stopPropagation(); map.closePopup(actPopup); map.setView([' + e.z + ',' + e.x + '], map.getMaxZoom() - 1)">' +
+			'<span style="color:' + col + '">' + sym + '</span><span class="nm">' + esc(actShort(e)) + '</span></button>';
 	}).join('');
 	m.closeTooltip();
 	actPopup.setLatLng(m.getLatLng()).setContent('<div class="vpop gpop spop" data-noicon><h4>' + evs.length + ' Events</h4><div class="ty">' + grid(m.getLatLng().lng, m.getLatLng().lat) + '</div>' +
