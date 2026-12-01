@@ -3,6 +3,8 @@
 function arrowSVG(color) {
 	return '<svg width="18" height="18" viewBox="-9 -9 18 18"><circle r="8.5" fill="none" stroke="#8ab4f8" stroke-width="1.5" style="display:none"/>' +
 		'<path class="arr" d="M0,-8 L5.6,6.4 L0,2.8 L-5.6,6.4 Z" fill="' + color + '" stroke="#111" stroke-width="1.2"/>' +
+		'<g class="car"><rect x="-4.5" y="-7.5" width="9" height="15" rx="2.5" fill="' + color + '" stroke="#111" stroke-width="1.2"/>' +
+		'<rect x="-3" y="-5" width="6" height="3.5" rx="1" fill="#111" opacity=".55"/></g>' +
 		'<g class="dx" stroke="#111" stroke-width="1.6"><circle cy="-1.8" r="6" fill="#e8eaed"/><rect x="-3.6" y="2" width="7.2" height="4.6" rx="1.4" fill="#e8eaed"/>' +
 		'<circle cx="-2.3" cy="-1.6" r="1.7" fill="#111" stroke="none"/><circle cx="2.3" cy="-1.6" r="1.7" fill="#111" stroke="none"/>' +
 		'<path d="M0 0.6 L-0.9 2 L0.9 2 Z" fill="#111" stroke="none"/><path d="M-1.2 3.4 V6.2 M1.2 3.4 V6.2" stroke-width="1.4"/></g></svg>';
@@ -36,11 +38,13 @@ function drawMarkers() {
 		const el = m.getElement();
 		if (el) {
 			el.querySelector('.arr').setAttribute('transform', 'rotate(' + (p.heading || 0) + ')');
+			el.querySelector('.car').setAttribute('transform', 'rotate(' + (p.heading || 0) + ')');
 			el.querySelector('span').textContent = p.name;
 			const r = el.querySelector('.role'), role = p.role === 1 || p.role === 2 ? p.role : 0;
 			if (r && r.dataset.role !== String(role)) { r.dataset.role = role; r.innerHTML = ROLE_SVG[role] || ''; r.title = ROLE_NAME[role] || ''; }
 			el.classList.toggle('sel', p.guid === selGuid);
 			el.classList.toggle('dead', !p.alive);
+			el.classList.toggle('inveh', p.seat >= 0); // a car, not the arrow: in a vehicle even with Vehicles off
 			// In a shown vehicle the vehicle's marker stands for them.
 			el.style.display = inShownVehicle(p) ? 'none' : '';
 		}

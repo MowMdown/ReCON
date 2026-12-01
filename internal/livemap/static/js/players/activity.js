@@ -87,6 +87,8 @@ document.getElementById('actList').addEventListener('click', e => {
 // ---- The trail (a ghost of where they went) ----
 
 let trailLayer = null, trailLive = null; // trailLive: {g, color, last: [at, x, z], line} while it keeps drawing
+let trailMarks = []; // the trail's event marks (each with its event, _act)
+const actPopup = L.popup({ autoPan: false, offset: [0, -6] });
 
 // showTrail draws the loaded activity on the big map (closing the dialog):
 // the path in their color, faded, broken at gaps and teleports, and a mark
@@ -96,6 +98,7 @@ function showTrail(focus) {
 	const g = actFor, name = (byGuid[g] || offlineBy[g] || {}).name || 'Player';
 	clearTrail();
 	trailLayer = L.layerGroup().addTo(map);
+	trailMarks = [];
 	const color = colorOf(g);
 	let seg = [], all = [];
 	const flush = () => { if (seg.length > 1) L.polyline(seg, { color, weight: 3, opacity: 0.55, interactive: false }).addTo(trailLayer); seg = []; };
@@ -109,8 +112,11 @@ function showTrail(focus) {
 	for (const e of actData.events) {
 		if (e.kind === 'teleport' && e.detail) L.polyline([[e.detail.fromZ, e.detail.fromX], [e.z, e.x]], { color: '#ff5c5c', weight: 2, dashArray: '4 6', interactive: false }).addTo(trailLayer);
 		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
-		L.marker([e.z, e.x], { icon: L.divIcon({ className: 'actmark', html: '<span style="color:' + col + '">' + sym + '</span>', iconSize: [18, 18] }) })
+		const m = L.marker([e.z, e.x], { icon: L.divIcon({ className: 'actmark', html: '<span style="color:' + col + '">' + sym + '</span>', iconSize: [18, 18] }) })
 			.bindTooltip(esc(e.text) + '<br><span class="muted">' + new Date(e.at).toLocaleString() + '</span>').addTo(trailLayer);
+		m._act = e;
+		m.on('click', () => openActStack(m));
+		trailMarks.push(m);
 		all.push([e.z, e.x]);
 	}
 	const b = document.getElementById('trailBtn');
@@ -133,8 +139,41 @@ function extendTrail() {
 	t.last = [now, p.x, p.z];
 }
 
+// actBox is the screen box of an event mark's symbol.
+function actBox(m) {
+	const s = m.getElement() && m.getElement().firstElementChild;
+	if (!s) return null;
+	const b = s.getBoundingClientRect();
+	return [b.left, b.top, b.right, b.bottom];
+}
+
+// openActStack lists the event marks touching mark m on screen (and those
+// touching them), newest first, in a scrolling popup; a row zooms to it.
+// A mark touching nothing keeps just its tooltip.
+function openActStack(m) {
+	const first = actBox(m);
+	if (!first) return;
+	const left = trailMarks.filter(x => x !== m).map(x => [x, actBox(x)]).filter(x => x[1]);
+	const got = [m], boxes = [first], pad = matchMedia('(pointer: coarse)').matches ? STACK_TOUCH_PX : 1;
+	for (let i = 0; i < boxes.length; i++)
+		for (let j = left.length - 1; j >= 0; j--)
+			if (boxesTouch(boxes[i], left[j][1], pad)) { got.push(left[j][0]); boxes.push(left[j][1]); left.splice(j, 1); }
+	if (got.length < 2) return;
+	const evs = got.map(x => x._act).sort((a, b) => b.at - a.at);
+	const rows = evs.map(e => {
+		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
+		return '<button type="button" title="' + esc(e.text) + '" onclick="event.stopPropagation(); map.closePopup(actPopup); map.setView([' + e.z + ',' + e.x + '], map.getMaxZoom() - 1)">' +
+			'<span style="color:' + col + '">' + sym + '</span><span class="nm">' + esc(e.text) + '</span><span class="ct">' + esc(new Date(e.at).toLocaleString()) + '</span></button>';
+	}).join('');
+	m.closeTooltip();
+	actPopup.setLatLng(m.getLatLng()).setContent('<div class="vpop gpop spop" data-noicon><h4>' + evs.length + ' Events</h4><div class="ty">' + grid(m.getLatLng().lng, m.getLatLng().lat) + '</div>' +
+		'<div class="glist">' + rows + '</div></div>').openOn(map);
+}
+
 function clearTrail() {
 	trailLive = null;
+	trailMarks = [];
+	map.closePopup(actPopup);
 	if (trailLayer) { trailLayer.remove(); trailLayer = null; }
 	document.getElementById('trailBtn').hidden = true;
 }

@@ -4,6 +4,8 @@
 .lgi .role svg { width: 12px; height: 12px; }
 .pmark.dead .dx { display: inline; }
 .pmark.dead .arr { display: none; }
+.pmark .car, .pmark.dead .car, .pmark.inveh .arr { display: none; }
+.pmark.inveh:not(.dead) .car { display: inline; }
 .modal { z-index: 1100; align-items: flex-start; padding-top: 4vh; overflow-y: auto; }
 .box.wide { width: min(860px, 95vw); box-sizing: border-box; margin-bottom: 4vh; }
 .dlg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
