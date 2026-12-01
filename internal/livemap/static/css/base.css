@@ -86,7 +86,7 @@ html[data-theme]:not([data-theme="default"]) {
 .vmark svg { position: absolute; left: -9px; top: -9px; overflow: visible; }
 .amark svg { position: absolute; left: -6px; top: -6px; overflow: visible; }
 .vpop a, .idet .props a { color: #8ab4f8; }
-.vmark .vname { position: absolute; left: 11px; top: -8px; white-space: nowrap; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
+.vmark .vname { position: absolute; left: 11px; top: -8px; white-space: nowrap; font-size: 12px; color: var(--lm-text); cursor: pointer; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; } /* as a player's name (.pmark span): the same with Vehicles on or off */
 .vmark .vname.r { left: 19px; } /* after the ruined X */
 .amark span { position: absolute; left: 9px; top: -8px; white-space: nowrap; font-size: 11px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
 .leaflet-popup-content-wrapper { position: relative; } /* holds the close button */
@@ -120,8 +120,8 @@ html[data-theme]:not([data-theme="default"]) {
 .vpop .st { font-size: 12px; }
 button.danger { color: #f28b82 !important; border-color: #5c3533 !important; }
 button.danger.go { background: #5c3533 !important; color: #fff !important; border-color: #f28b82 !important; }
-/* Default theme: no red; danger buttons look like the rest (revert, not system colors: any color set flattens the browser's own button shape). */
-html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go, html[data-theme="default"] button.bad { color: revert !important; background: revert !important; border-color: revert !important; }
+/* Default theme: no red; danger buttons look like the rest (revert, not system colors: any color set flattens the browser's own button shape). Not menu items: reverted they turn into white buttons. */
+html[data-theme="default"] button.danger, html[data-theme="default"] button.danger.go, html[data-theme="default"] button.bad:not(.ctx button) { color: revert !important; background: revert !important; border-color: revert !important; }
 .vpop .err { color: #f28b82; font-size: 12px; margin-top: 4px; }
 .vpop .err:empty { display: none; }
 .askpair { display: inline-flex; gap: 6px; }
