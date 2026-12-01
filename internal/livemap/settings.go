@@ -66,7 +66,7 @@ func adminNotice(c Command) string {
 		return map[string]string{"bleeding": "Cured: Bleeding", "legs": "Cured: Broken Legs", "unconscious": "Woken Up",
 			"restrained": "Restraints Removed", "illness": "Cured: Illness"}[c.Text]
 	case "curse":
-		return map[string]string{"bleed": "Bleeding", "legs": "Broken Legs", "knockout": "Knocked Out"}[c.Text]
+		return map[string]string{"bleed": "Bleeding", "legs": "Legs Broken", "knockout": "Knocked Out"}[c.Text]
 	case "teleport", "teleportTo", "back":
 		return "Teleported"
 	case "set":
