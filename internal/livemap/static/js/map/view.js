@@ -133,7 +133,6 @@ let boxMode = false, boxEndedAt = 0;
 // boxFor is what the box is for: 'zoom', or 'clean' (pick an area to clean up).
 let boxFor = 'zoom';
 const CLEAN_MAX = 1000; // meters: the largest side of a cleanup box (only this page limits it)
-const CLEAN_SNAP = 25; // meters: a cleanup box's corners snap to this grid
 
 const BoxControl = L.Control.extend({
 	options: { position: 'bottomright' },
@@ -200,16 +199,13 @@ function initBoxZoom() {
 		let to = p, from = start.from;
 		start.toLL = null;
 		if (boxFor === 'clean') {
-			// A cleanup box's corners snap to the CLEAN_SNAP m grid; it is
-			// CLEAN_MAX meters across at most, and says its size.
-			const snap = v => Math.round(v / CLEAN_SNAP) * CLEAN_SNAP;
-			const a0 = map.containerPointToLatLng(start.from), b = map.containerPointToLatLng(p);
-			const a = L.latLng(snap(a0.lat), snap(a0.lng));
-			const lng = Math.max(a.lng - CLEAN_MAX, Math.min(a.lng + CLEAN_MAX, snap(b.lng))), lat = Math.max(a.lat - CLEAN_MAX, Math.min(a.lat + CLEAN_MAX, snap(b.lat)));
+			// A cleanup box is CLEAN_MAX meters across at most, and says its size.
+			const a = map.containerPointToLatLng(start.from), b = map.containerPointToLatLng(p);
+			const lng = Math.max(a.lng - CLEAN_MAX, Math.min(a.lng + CLEAN_MAX, b.lng)), lat = Math.max(a.lat - CLEAN_MAX, Math.min(a.lat + CLEAN_MAX, b.lat));
 			from = map.latLngToContainerPoint(a);
 			to = map.latLngToContainerPoint([lat, lng]);
 			start.fromLL = a; start.toLL = L.latLng(lat, lng); // exact: pixels would round the size
-			rect.innerHTML = '<span class="zsize">' + Math.abs(lng - a.lng) + ' × ' + Math.abs(lat - a.lat) + ' m</span>';
+			rect.innerHTML = '<span class="zsize">' + Math.round(Math.abs(lng - a.lng)) + ' × ' + Math.round(Math.abs(lat - a.lat)) + ' m</span>';
 		}
 		start.to = to;
 		const min = L.point(Math.min(to.x, from.x), Math.min(to.y, from.y));

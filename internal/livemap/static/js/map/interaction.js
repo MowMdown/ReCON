@@ -537,14 +537,13 @@ function drawCleanMap(fit) {
 }
 
 // centeredBox is the search box's size around the Map tab's middle: as
-// Leaflet bounds while dragging, or (snap) as a box with its corners on the
-// CLEAN_SNAP grid, kept inside the map.
+// Leaflet bounds while dragging, or (snap) as a box kept inside the map.
 function centeredBox(snap) {
 	const c = cleanMap.getCenter(), w = cleanBox.x2 - cleanBox.x, h = cleanBox.z2 - cleanBox.z;
 	let x = c.lng - w / 2, z = c.lat - h / 2;
 	if (!snap) return [[z, x], [z + h, x + w]];
-	const g = v => Math.round(v / CLEAN_SNAP) * CLEAN_SNAP, top = size || Infinity;
-	x = Math.max(CLEAN_SNAP, Math.min(top - w, g(x))); z = Math.max(CLEAN_SNAP, Math.min(top - h, g(z)));
+	const top = size || Infinity;
+	x = Math.max(0, Math.min(top - w, x)); z = Math.max(0, Math.min(top - h, z));
 	return { x, z, x2: x + w, z2: z + h };
 }
 
@@ -554,7 +553,7 @@ function moveCleanBox(b) {
 	cleanRect.clearLayers();
 	L.rectangle([[b.z, b.x], [b.z2, b.x2]], { color: '#f28b82', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(cleanRect);
 	document.getElementById('cWhere').textContent = Math.round(b.x2 - b.x) + ' × ' + Math.round(b.z2 - b.z) + ' m · ' + grid(b.x, b.z);
-	cleanMap.panTo([(b.z + b.z2) / 2, (b.x + b.x2) / 2], { animate: true, duration: 0.2 }); // onto the snapped spot
+	cleanMap.panTo([(b.z + b.z2) / 2, (b.x + b.x2) / 2], { animate: true, duration: 0.2 }); // onto the spot kept inside the map
 	cleanMarks.clearLayers(); cleanMarkBy = {};
 	cleanupSearch();
 }
