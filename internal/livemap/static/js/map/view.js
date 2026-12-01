@@ -288,6 +288,20 @@ function toggleSide(hide) {
 	drawScale();
 }
 
+// fitLive measures the space above the map and player list (nav, title
+// row) and the status bar below, so they fill the window down to the bar.
+function fitLive() {
+	const live = document.querySelector('.live'), bar = document.querySelector('.statusbar');
+	const room = Math.round(live.getBoundingClientRect().top + scrollY + (bar ? bar.offsetHeight : 0) + 16) + 'px';
+	if (live.style.getPropertyValue('--live-room') === room) return;
+	live.style.setProperty('--live-room', room);
+	if (map) map.invalidateSize({ pan: false });
+}
+{
+	const ro = new ResizeObserver(fitLive);
+	for (const sel of ['nav', '.top', '.statusbar']) { const el = document.querySelector(sel); if (el) ro.observe(el); }
+}
+
 // toggleFull makes the map fill the window, at Fill, or puts it back.
 function toggleFull(on) {
 	const wrap = document.querySelector('.mapwrap');

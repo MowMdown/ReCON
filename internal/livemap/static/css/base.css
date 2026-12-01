@@ -15,7 +15,9 @@ html[data-theme]:not([data-theme="default"]) {
 /* HUD colors and thresholds come from DayZ's scripts (Bohemia Interactive,
    DayZ Public License; see NOTICE). */
 :root { --hud-white: rgb(220,220,220); --hud-yellow: rgb(220,220,0); --hud-red: rgb(220,0,0); --hud-lblue: rgb(0,206,209); --hud-blue: rgb(30,144,220); }
-.live { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; height: calc(100vh - 210px); min-height: 420px; }
+/* --live-room (view.js) is the space above .live plus the status bar and a
+   16px gap, so the map and player list reach down to the status bar. */
+.live { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; height: calc(100vh - var(--live-room, 210px)); min-height: 420px; }
 @media (max-width: 760px) { .live { grid-template-columns: minmax(0, 1fr); height: auto; } .mapwrap { height: 70vh; } }
 /* << on a wide screen: the player list is taken out and the map takes its
    place, so nothing is left under the map to click or to widen the page. */
