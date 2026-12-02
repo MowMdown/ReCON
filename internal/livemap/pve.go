@@ -52,6 +52,9 @@ const (
 	pveOff    = "off"
 	pveStrict = "strict" // PvE everywhere
 	pveMixed  = "mixed"  // PvE outside the PvP zones
+
+	pvpStrict  = "strict"  // mixed: both players in a PvP zone
+	pvpRelaxed = "relaxed" // mixed: the victim in a PvP zone
 )
 
 // PvPZone is a circle where PvP is allowed in mixed mode (x and z in
@@ -77,6 +80,7 @@ type PvPGroup struct {
 // PvESettings is PvE mode as set on the Live Map (kept in live_map_state).
 type PvESettings struct {
 	Mode        string     `json:"mode"`        // off, strict or mixed
+	PvPRule     string     `json:"pvpRule"`     // mixed: "strict" (both in a zone; "" too) or "relaxed" (only the victim in a zone)
 	Zones       []PvPZone  `json:"zones"`       // mixed: where PvP is allowed
 	Groups      []PvPGroup `json:"groups"`      // the zones' groups
 	ZoneNotices bool       `json:"zoneNotices"` // mixed: tell a player when they enter or leave a zone
@@ -170,6 +174,11 @@ func checkPvE(s *PvESettings) error {
 	case pveOff, pveStrict, pveMixed:
 	default:
 		return errors.New("the mode is off, strict or mixed")
+	}
+	switch s.PvPRule {
+	case "", pvpStrict, pvpRelaxed:
+	default:
+		return errors.New("the PvP rule is strict or relaxed")
 	}
 	if len(s.Zones) > pveMaxZones {
 		return errors.New("50 PvP zones at most")
@@ -382,11 +391,14 @@ func pvp(e Event) bool {
 	return e.Cause != "admin" && e.Cause != "suicide"
 }
 
-// pvpAllowed says whether, in mixed mode (as strict until a zone is drawn), the attacker (where they are
-// now) and the victim (where they were hit or died) are both in a PvP zone,
-// each zone made larger by its buffer. An attacker ReCON can't place is
-// outside.
+// pvpAllowed says whether, in mixed mode (as strict until a zone is drawn), a hit or kill is PvP
+// inside the zones. Strict: the attacker (where they are now) and the victim (where they were hit
+// or died) are both in a PvP zone. Relaxed: only the victim is, so a player outside the zones can
+// hit one inside. Zones are made larger by their buffer. An attacker ReCON can't place is outside.
 func pvpAllowed(s PvESettings, attacker Player, e Event) bool {
+	if s.PvPRule == pvpRelaxed {
+		return zoneAt(s.Zones, e.X, e.Z, true) != nil
+	}
 	if attacker.X <= 0 || attacker.Z <= 0 {
 		return false
 	}

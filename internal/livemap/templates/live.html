@@ -271,11 +271,8 @@
 		</div>
 		</div>
 		<div id="setPvE" class="pvegrid" hidden>
-		<!-- TODO: consider adding a PvP mode choice, relaxed or strict, to the Mode card.
-		     Relaxed: players in PvE areas can kill players in PvP areas.
-		     Strict: both players must be inside the PvP zone. -->
 		<section class="pvecard pv-mode"><h3>Mode</h3>
-			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="strict">PvE Only</option><option value="mixed">Hybrid</option></select></div>
+			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="strict">PvE Only</option><option value="mixed">Hybrid</option></select><select id="pvpRule" aria-label="PvP rule" onchange="savePvE()" hidden><option value="strict">Strict</option><option value="relaxed">Relaxed</option></select></div>
 			<span class="muted pvemodetext" id="pveModeText"></span>
 		</section>
 		

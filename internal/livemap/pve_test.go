@@ -416,3 +416,23 @@ func TestPvEMixedWithoutZonesIsStrict(t *testing.T) {
 		t.Errorf("no zones drawn: %v, want the strict rules", got)
 	}
 }
+
+func TestPvPRule(t *testing.T) {
+	zones := []PvPZone{{X: 0, Z: 0, Radius: 100}}
+	in := Player{PlayerState: PlayerState{X: 10, Z: 10}}
+	out := Player{PlayerState: PlayerState{X: 500, Z: 500}}
+	inside := Event{X: 10, Z: 10}
+	outside := Event{X: 500, Z: 500}
+	// Strict (and the default): both players must be in a zone.
+	for _, rule := range []string{"", pvpStrict} {
+		s := PvESettings{Zones: zones, PvPRule: rule}
+		if !pvpAllowed(s, in, inside) || pvpAllowed(s, out, inside) || pvpAllowed(s, in, outside) {
+			t.Errorf("rule %q: want PvP only when both are in a zone", rule)
+		}
+	}
+	// Relaxed: only the victim has to be in a zone.
+	s := PvESettings{Zones: zones, PvPRule: pvpRelaxed}
+	if !pvpAllowed(s, out, inside) || !pvpAllowed(s, in, inside) || pvpAllowed(s, in, outside) {
+		t.Error("relaxed: want PvP when the victim is in a zone")
+	}
+}

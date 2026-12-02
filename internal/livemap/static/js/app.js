@@ -189,6 +189,9 @@ function showPvE() {
 	document.querySelectorAll('#setModal input[data-pveflag]').forEach(c => { c.checked = !!pve[c.dataset.pveflag]; });
 	document.querySelectorAll('#setModal input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
 	document.getElementById('pveMode').value = pve.mode;
+	const pr = document.getElementById('pvpRule');
+	pr.hidden = pve.mode !== 'mixed';
+	if (document.activeElement !== pr) pr.value = pve.pvpRule || 'strict';
 	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as PvE Only until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
 	document.getElementById('zonesTab').hidden = pve.mode !== 'mixed';
 	if (pve.mode !== 'mixed' && setTab === 'zones') showSetTab('pve');
@@ -464,7 +467,7 @@ async function loadPvE() {
 let pveLoaded = false;
 async function savePvE(change) {
 	const err = document.getElementById('setErr'), m = document.getElementById('pveBan');
-	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: document.getElementById('pveMode').value, always: document.getElementById('pveAlways').value, ...change, reason: document.getElementById('pveReason').value.trim() };
+	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: document.getElementById('pveMode').value, pvpRule: document.getElementById('pvpRule').value, always: document.getElementById('pveAlways').value, ...change, reason: document.getElementById('pveReason').value.trim() };
 	const mins = Number(m.value);
 	if (!Number.isInteger(mins) || mins < 0 || mins > 525600) { m.classList.add('bad'); err.textContent = 'Ban minutes are 0 (permanent) to 525600.'; return; }
 	next.banMinutes = mins;
