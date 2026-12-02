@@ -287,6 +287,7 @@
 		<section class="pvecard pv-alw"><h3>On Kill <span class="sub">Actions against players killing outside of PvP Zones or in PvE Only mode.</span></h3>
 			<div class="pvefield"><select id="pveAlways" aria-label="On kill" onchange="savePvE()"><option value="">Nothing</option><option value="punish">Punish</option><option value="freeze">Frozen</option><option value="kick">Kick</option><option value="ban">Ban</option></select></div>
 			<span class="muted pvemodetext" id="pveAlwaysText"></span>
+			<span class="muted pvemodetext" id="pvePunishNone" hidden>No punishments checked, so nothing happens.</span>
 			<div class="pvesub" id="pveKickBan" hidden>
 				<div class="pvefield"><label for="pveReason">Reason</label>
 					<input id="pveReason" maxlength="200" placeholder="PvP is against server rules" autocomplete="off" onchange="savePvE()"></div>

@@ -193,11 +193,12 @@ function showPvE() {
 	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as PvE Only until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
 	document.getElementById('zonesTab').hidden = pve.mode !== 'mixed';
 	if (pve.mode !== 'mixed' && setTab === 'zones') showSetTab('pve');
-	// The reason and ban time only with Kick or Ban checked.
-	// On Kill: the reason with Kick or Ban, the duration with Ban.
+	// On Kill: a hint with Punish but none checked, the reason with Kick or
+	// Ban, the duration with Ban.
 	const al = document.getElementById('pveAlways');
 	if (document.activeElement !== al) al.value = pve.always || '';
 	document.getElementById('pveAlwaysText').textContent = PVE_ALWAYS_TEXT[pve.always || ''];
+	document.getElementById('pvePunishNone').hidden = pve.always !== 'punish' || pve.punish.length > 0;
 	document.getElementById('pveKickBan').hidden = pve.always !== 'kick' && pve.always !== 'ban';
 	document.getElementById('pveBanRow').hidden = pve.always !== 'ban';
 	const r = document.getElementById('pveReason'), m = document.getElementById('pveBan');

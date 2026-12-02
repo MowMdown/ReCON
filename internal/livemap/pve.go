@@ -27,6 +27,10 @@ var pvePunishments = map[string]bool{"kill": true, "legs": true, "knockout": tru
 // pveAlways are the On Kill actions besides punish ("": nothing), strongest last.
 var pveAlways = []string{"freeze", "kick", "ban"}
 
+// pveVersion is the saved settings' format, written on every save. Before 2
+// (no version), the checked punishments ran on every kill, whatever Always was.
+const pveVersion = 2
+
 const (
 	pveWarnEvery     = 5 * time.Second  // hit warnings: one per attacker per round (fixed)
 	pveCutEvery      = time.Second      // PvP bleed: one cut per second of hits
@@ -87,6 +91,7 @@ type PvESettings struct {
 	HitWarnings bool       `json:"hitWarnings"` // warn an attacker when they hit a player
 	Reason      string     `json:"reason"`      // the kick and ban reason
 	BanMinutes  int        `json:"banMinutes"`  // 0: permanent
+	Version     int        `json:"version"`     // the saved format (pveVersion)
 }
 
 // pveComp is a victim to put back where they died once they respawn.
@@ -244,6 +249,9 @@ func loadPvE() {
 	if err == nil && s.Mode == "" && s.On {
 		s.Mode = pveStrict
 	}
+	if err == nil && s.Version < pveVersion {
+		pveUpgrade(&s.PvESettings)
+	}
 	if err != nil || checkPvE(&s.PvESettings) != nil {
 		log.Printf("live map: the saved PvE settings are unreadable; PvE mode is off")
 		return
@@ -253,8 +261,21 @@ func loadPvE() {
 	pve.Unlock()
 }
 
+// pveUpgrade turns settings saved before pveVersion 2 into On Kill's one
+// choice. Checked punishments then ran on every kill, so with Always unset
+// they become On Kill punish; with Always set, it stays. Freeze, kick and ban
+// in Punish are left for checkPvE to move to Always.
+func pveUpgrade(s *PvESettings) {
+	if s.Always == "" && slices.ContainsFunc(s.Punish, func(p string) bool { return pvePunishments[p] }) &&
+		!slices.ContainsFunc(s.Punish, func(p string) bool { return slices.Contains(pveAlways, p) }) {
+		s.Always = "punish"
+	}
+	s.Version = pveVersion
+}
+
 // setPvE keeps s (checked) and uses it from now on.
 func setPvE(s PvESettings) error {
+	s.Version = pveVersion
 	if db != nil {
 		b, err := json.Marshal(s)
 		if err != nil {
@@ -535,10 +556,10 @@ func pveKill(s PvESettings, killer, victim string, e Event, players map[string]P
 	switch {
 	case s.Always == "punish":
 		if len(s.Punish) > 0 {
-			pvePunish(s, s.Punish[rand.IntN(len(s.Punish))], killer, e.KillerName, players, now, 0)
+			pvePunish(s, s.Punish[rand.IntN(len(s.Punish))], killer, e.KillerName, players, now)
 		}
 	case s.Always != "":
-		pvePunish(s, s.Always, killer, e.KillerName, players, now, 0)
+		pvePunish(s, s.Always, killer, e.KillerName, players, now)
 	}
 	if !s.Teleport {
 		return
@@ -553,9 +574,9 @@ func pveKill(s PvESettings, killer, victim string, e Event, players map[string]P
 var pvePunishText = map[string]string{"kill": "Instant Death", "legs": "Broken Legs", "knockout": "Unconscious", "freeze": "Frozen",
 	"ruin": "Gear Ruined", "drain": "Stats Drained"}
 
-// pvePunish does punishment p to the killer, a kick or ban after wait. Only a
-// ban reaches one who is dead or offline; the rest are skipped.
-func pvePunish(s PvESettings, p, killer, name string, players map[string]Player, now time.Time, wait time.Duration) {
+// pvePunish does punishment p to the killer (a kick or ban in the background).
+// Only a ban reaches one who is dead or offline; the rest are skipped.
+func pvePunish(s PvESettings, p, killer, name string, players map[string]Player, now time.Time) {
 	pl, online := players[killer]
 	pve.Lock()
 	kick, ban := pve.kick, pve.ban
@@ -563,7 +584,6 @@ func pvePunish(s PvESettings, p, killer, name string, players map[string]Player,
 	if p == "ban" {
 		if ban != nil {
 			go func() {
-				time.Sleep(wait)
 				if err := ban(killer, name, s.BanMinutes, s.Reason); err != nil {
 					log.Printf("pve: banning %s: %v", killer, err)
 				}
@@ -593,7 +613,6 @@ func pvePunish(s PvESettings, p, killer, name string, players map[string]Player,
 	case "kick":
 		if kick != nil {
 			go func() {
-				time.Sleep(wait)
 				if err := kick(killer, s.Reason); err != nil {
 					log.Printf("pve: kicking %s: %v", killer, err)
 				}
