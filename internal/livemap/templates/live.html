@@ -260,7 +260,7 @@
 <div id="setModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Settings</h2></div>
-		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid</button><button type="button" role="tab" data-stab="pve">PvE Mode</button></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid</button><button type="button" role="tab" data-stab="pve">PvE Mode</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>PvP Zones</button></div>
 		<div id="setRaid">
 		<div class="wsec first"><h3>Raid alerts</h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button>
@@ -274,16 +274,6 @@
 		<section class="pvecard pv-mode"><h3>Mode</h3>
 			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Off</option><option value="strict">Strict</option><option value="mixed">Mixed</option></select>
 				<span class="muted" id="pveModeText"></span></div>
-		</section>
-		<section class="pvecard pv-zones" id="pveZones" hidden><h3>PvP zones <span class="sub">PvP is allowed when the attacker and the victim are both in a zone.</span></h3>
-			<div class="zlist" id="pveZoneList"></div>
-			<div class="zempty" id="pveZoneEmpty"><span class="muted">No zones yet: Mixed acts as Strict.</span></div>
-			<div class="inl"><button type="button" onclick="drawPvPZone()">Draw a zone</button><span class="muted">Drag on the map from the center out.</span></div>
-			<div class="pvefield"><label for="pveBuffer">Buffer</label>
-				<span class="unit"><input id="pveBuffer" type="number" min="0" max="100" step="1" onchange="savePvE()"><span>%</span></span><span class="muted">Added to each zone for the PvP check; 100% doubles it.</span></div>
-			<div class="pvelist">
-				<label class="pvechk"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup when a player enters a zone, and when they leave its buffer. With no buffer, 10 s apart at most.</span></label>
-			</div>
 		</section>
 		<section class="pvecard pv-pun"><h3>Punishment <span class="sub">One of the checked ones, picked at random for each kill.</span></h3>
 			<div class="pvelist" id="pvePunish">
@@ -315,6 +305,22 @@
 				<label class="pvechk"><input type="checkbox" data-pveflag="bleed"><span>PvP bleed</span><span class="muted">A cut per second of hits, up to 15 at once.</span></label>
 			</div>
 		</section>
+		</div>
+		<div id="setZones" class="zpanel" hidden>
+			<div class="ztools">
+				<span class="muted">PvP is allowed when the attacker and the victim are both in a zone.</span>
+				<span style="flex:1"></span>
+				<button type="button" onclick="addZoneGroup()">New group</button>
+				<button type="button" onclick="drawPvPZone(0)" title="Drag on the map from the center out">Draw a zone</button>
+			</div>
+			<div class="zempty" id="pveZoneEmpty"><span class="muted">No zones yet: Mixed acts as Strict.</span></div>
+			<div id="pveZoneGroups"></div>
+			<div class="zlist" id="pveZoneList"></div>
+			<div class="zopts">
+				<div class="pvefield"><label for="pveBuffer">Buffer</label>
+					<span class="unit"><input id="pveBuffer" type="number" min="0" max="100" step="1" onchange="savePvE()"><span>%</span></span><span class="muted">Added to each zone for the PvP check; 100% doubles it.</span></div>
+				<label class="pvechk"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup when a player enters a zone, and when they leave its buffer. With no buffer, 10 s apart at most.</span></label>
+			</div>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
 		<div class="dfoot"><span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>

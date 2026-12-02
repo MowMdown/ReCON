@@ -58,20 +58,28 @@ type PvPZone struct {
 	X      float64 `json:"x"`
 	Z      float64 `json:"z"`
 	Radius float64 `json:"radius"`
+	Group  int     `json:"group,omitempty"` // its PvPGroup's ID (0: none)
+}
+
+// PvPGroup is a named set of PvP zones, only to keep the list tidy.
+type PvPGroup struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
 // PvESettings is PvE mode as set on the Live Map (kept in live_map_state).
 type PvESettings struct {
-	Mode        string    `json:"mode"`        // off, strict or mixed
-	Zones       []PvPZone `json:"zones"`       // mixed: where PvP is allowed
-	Buffer      int       `json:"buffer"`      // mixed: % added to each zone's radius for the PvP check (0-100)
-	ZoneNotices bool      `json:"zoneNotices"` // mixed: tell a player when they enter or leave a zone
-	Punish      []string  `json:"punish"`      // the punishments to pick from
-	Teleport    bool      `json:"teleport"`    // put the victim back where they died
-	Bleed       bool      `json:"bleed"`       // every PvP hit cuts the attacker
-	HitWarnings bool      `json:"hitWarnings"` // warn an attacker when they hit a player
-	Reason      string    `json:"reason"`      // the kick and ban reason
-	BanMinutes  int       `json:"banMinutes"`  // 0: permanent
+	Mode        string     `json:"mode"`        // off, strict or mixed
+	Zones       []PvPZone  `json:"zones"`       // mixed: where PvP is allowed
+	Groups      []PvPGroup `json:"groups"`      // the zones' groups
+	Buffer      int        `json:"buffer"`      // mixed: % added to each zone's radius for the PvP check (0-100)
+	ZoneNotices bool       `json:"zoneNotices"` // mixed: tell a player when they enter or leave a zone
+	Punish      []string   `json:"punish"`      // the punishments to pick from
+	Teleport    bool       `json:"teleport"`    // put the victim back where they died
+	Bleed       bool       `json:"bleed"`       // every PvP hit cuts the attacker
+	HitWarnings bool       `json:"hitWarnings"` // warn an attacker when they hit a player
+	Reason      string     `json:"reason"`      // the kick and ban reason
+	BanMinutes  int        `json:"banMinutes"`  // 0: permanent
 }
 
 // pveComp is a victim to put back where they died once they respawn.
@@ -105,6 +113,7 @@ func PvE() PvESettings {
 func pveCopy(s PvESettings) PvESettings {
 	s.Punish = append([]string{}, s.Punish...)
 	s.Zones = append([]PvPZone{}, s.Zones...)
+	s.Groups = append([]PvPGroup{}, s.Groups...)
 	if s.Mode == "" {
 		s.Mode = pveOff
 	}
@@ -148,6 +157,27 @@ func checkPvE(s *PvESettings) error {
 	if len(s.Zones) > pveMaxZones {
 		return errors.New("50 PvP zones at most")
 	}
+	if len(s.Groups) > pveMaxZones {
+		return errors.New("50 zone groups at most")
+	}
+	nextGroup, groups := 1, map[int]bool{}
+	for _, g := range s.Groups {
+		nextGroup = max(nextGroup, g.ID+1)
+	}
+	for i := range s.Groups {
+		g := &s.Groups[i]
+		g.Name = strings.TrimSpace(g.Name)
+		if g.ID <= 0 || groups[g.ID] {
+			g.ID, nextGroup = nextGroup, nextGroup+1
+		}
+		groups[g.ID] = true
+		if g.Name == "" {
+			g.Name = "Group " + strconv.Itoa(g.ID)
+		}
+		if len(g.Name) > pveMaxZoneName {
+			return errors.New("a group name is 40 characters at most")
+		}
+	}
 	next := 1
 	for _, z := range s.Zones {
 		next = max(next, z.ID+1)
@@ -155,6 +185,9 @@ func checkPvE(s *PvESettings) error {
 	for i := range s.Zones {
 		z := &s.Zones[i]
 		z.Name = strings.TrimSpace(z.Name)
+		if !groups[z.Group] {
+			z.Group = 0 // its group was removed
+		}
 		if z.ID <= 0 {
 			z.ID, next = next, next+1
 		}

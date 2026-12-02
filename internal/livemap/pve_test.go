@@ -336,6 +336,11 @@ func TestPvEZonesChecked(t *testing.T) {
 	if err := checkPvE(&s); err != nil || s.Mode != pveOff || s.Zones[1].ID != 5 || s.Zones[0].Name != "Zone 4" || s.Zones[1].Name != "Tisy" {
 		t.Errorf("%+v, %v", s, err)
 	}
+	// New groups get IDs and names; a zone in a removed group has none.
+	s = PvESettings{Groups: []PvPGroup{{ID: 2, Name: "North"}, {Name: " "}}, Zones: []PvPZone{{X: 5, Z: 5, Radius: 50, Group: 2}, {X: 5, Z: 5, Radius: 50, Group: 9}}}
+	if err := checkPvE(&s); err != nil || s.Groups[1].ID != 3 || s.Groups[1].Name != "Group 3" || s.Zones[0].Group != 2 || s.Zones[1].Group != 0 {
+		t.Errorf("%+v, %v", s, err)
+	}
 }
 
 func TestPvELoadsTheOldOnSwitch(t *testing.T) {

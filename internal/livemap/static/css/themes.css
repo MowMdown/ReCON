@@ -55,13 +55,13 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .inl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .inl button { margin: 0; }
 #setModal p.muted { margin: 8px 0; font-size: 12.5px; }
-/* PvE tab: cards in two columns (Mode, zones, victim and attacker left;
+/* PvE tab: cards in two columns (Mode, victim and attacker left;
    punishments right), one column when narrow. */
 .pvegrid:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px;
-	grid-template-areas: "mode pun" "zones pun" "vic pun" "att pun"; align-items: start; }
-.pvegrid .pv-mode { grid-area: mode; } .pvegrid .pv-zones { grid-area: zones; } .pvegrid .pv-pun { grid-area: pun; }
+	grid-template-areas: "mode pun" "vic pun" "att pun" ". pun"; align-items: start; }
+.pvegrid .pv-mode { grid-area: mode; } .pvegrid .pv-pun { grid-area: pun; }
 .pvegrid .pv-vic { grid-area: vic; } .pvegrid .pv-att { grid-area: att; }
-@media (max-width: 760px) { .pvegrid:not([hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mode" "zones" "pun" "vic" "att"; } }
+@media (max-width: 760px) { .pvegrid:not([hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mode" "pun" "vic" "att"; } }
 .pvecard { background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; align-content: start; }
 .pvecard[hidden] { display: none; }
 .pvecard h3 { margin: 0; font-size: 14px; color: var(--lm-text); }
@@ -84,6 +84,25 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 #setModal input.bad { border-color: #f28b82; }
 .zlist { display: grid; gap: 6px; }
 .zlist:empty { display: none; }
+/* PvP Zones tab: full width; groups fold open and closed. */
+.zpanel:not([hidden]) { display: grid; gap: 10px; }
+.ztools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+#pveZoneGroups { display: grid; gap: 8px; }
+#pveZoneGroups:empty { display: none; }
+.zgroup { background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 8px; padding: 6px 8px; display: grid; gap: 6px; }
+.zghead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.zghead input { font-weight: 600; min-width: 140px; }
+.zghead .zcount { font-size: 12.5px; }
+.zcaret { width: 26px; padding: 4px 0; text-align: center; }
+.zcaret::before { content: "\25BE"; }
+.zgroup.closed .zcaret::before { content: "\25B8"; }
+.zgroup.closed .zgbody, .zgroup.closed .zgempty { display: none; }
+.zgbody { padding-left: 34px; }
+.zgempty { padding: 2px 0 4px 34px; font-size: 12.5px; }
+.zgempty[hidden] { display: none; }
+.zlist.titled::before { content: "No group"; font-size: 12.5px; color: var(--lm-muted); padding: 4px 2px 0; }
+.zopts { display: grid; gap: 10px; border-top: 1px solid var(--lm-line); padding-top: 12px; }
+.zrow select { max-width: 160px; }
 .zrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 6px; padding: 6px 8px; }
 .zrow > input { flex: 1; min-width: 120px; }
 .zrow .zgrid { font-family: ui-monospace, monospace; font-size: 12px; }
