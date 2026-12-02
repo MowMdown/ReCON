@@ -403,42 +403,6 @@ func TestPvELoadsTheOldOnSwitch(t *testing.T) {
 	}
 }
 
-func TestPvELoadsTheOldPunishments(t *testing.T) {
-	setup(t)
-	openTestDB(t)
-	if err := openMapState(db); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { pve.Lock(); pve.s = PvESettings{}; pve.Unlock() })
-	for _, c := range []struct{ saved, always string }{
-		// Before version 2 the checked punishments ran on every kill.
-		{`{"mode":"strict","punish":["drain"],"always":""}`, "punish"},
-		{`{"mode":"strict","punish":["drain"],"always":"kick"}`, "kick"},
-		{`{"mode":"strict","punish":["drain","ban"],"always":""}`, "ban"},
-		{`{"mode":"strict","punish":[],"always":""}`, ""},
-		// Saved since: as it is.
-		{`{"mode":"strict","punish":["drain"],"always":"","version":2}`, ""},
-	} {
-		if _, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('pve', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, c.saved); err != nil {
-			t.Fatal(err)
-		}
-		for range 2 { // loading the same row again gives the same
-			loadPvE()
-			if s := PvE(); s.Always != c.always || s.Version != pveVersion {
-				t.Errorf("%s loaded %+v, want always %q", c.saved, s, c.always)
-			}
-		}
-	}
-	// A save writes the version, so it isn't upgraded again.
-	if err := setPvE(PvESettings{Mode: pveStrict, Punish: []string{"drain"}}); err != nil {
-		t.Fatal(err)
-	}
-	loadPvE()
-	if s := PvE(); s.Always != "" {
-		t.Errorf("a saved row was upgraded: %+v", s)
-	}
-}
-
 func TestPvEMixedWithoutZonesIsStrict(t *testing.T) {
 	pveSetup(t, PvESettings{Mode: pveMixed, Bleed: true, ZoneNotices: true})
 	a := PlayerState{SteamID: steamA, Name: "A", Alive: true, X: 1000, Z: 1000}

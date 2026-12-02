@@ -27,10 +27,6 @@ var pvePunishments = map[string]bool{"kill": true, "legs": true, "knockout": tru
 // pveAlways are the On Kill actions besides punish ("": nothing), strongest last.
 var pveAlways = []string{"freeze", "kick", "ban"}
 
-// pveVersion is the saved settings' format, written on every save. Before 2
-// (no version), the checked punishments ran on every kill, whatever Always was.
-const pveVersion = 2
-
 const (
 	pveWarnEvery     = 5 * time.Second  // hit warnings: one per attacker per round (fixed)
 	pveCutEvery      = time.Second      // PvP bleed: one cut per second of hits
@@ -91,7 +87,6 @@ type PvESettings struct {
 	HitWarnings bool       `json:"hitWarnings"` // warn an attacker when they hit a player
 	Reason      string     `json:"reason"`      // the kick and ban reason
 	BanMinutes  int        `json:"banMinutes"`  // 0: permanent
-	Version     int        `json:"version"`     // the saved format (pveVersion)
 }
 
 // pveComp is a victim to put back where they died once they respawn.
@@ -249,9 +244,6 @@ func loadPvE() {
 	if err == nil && s.Mode == "" && s.On {
 		s.Mode = pveStrict
 	}
-	if err == nil && s.Version < pveVersion {
-		pveUpgrade(&s.PvESettings)
-	}
 	if err != nil || checkPvE(&s.PvESettings) != nil {
 		log.Printf("live map: the saved PvE settings are unreadable; PvE mode is off")
 		return
@@ -261,21 +253,8 @@ func loadPvE() {
 	pve.Unlock()
 }
 
-// pveUpgrade turns settings saved before pveVersion 2 into On Kill's one
-// choice. Checked punishments then ran on every kill, so with Always unset
-// they become On Kill punish; with Always set, it stays. Freeze, kick and ban
-// in Punish are left for checkPvE to move to Always.
-func pveUpgrade(s *PvESettings) {
-	if s.Always == "" && slices.ContainsFunc(s.Punish, func(p string) bool { return pvePunishments[p] }) &&
-		!slices.ContainsFunc(s.Punish, func(p string) bool { return slices.Contains(pveAlways, p) }) {
-		s.Always = "punish"
-	}
-	s.Version = pveVersion
-}
-
 // setPvE keeps s (checked) and uses it from now on.
 func setPvE(s PvESettings) error {
-	s.Version = pveVersion
 	if db != nil {
 		b, err := json.Marshal(s)
 		if err != nil {
