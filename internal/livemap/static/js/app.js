@@ -184,12 +184,12 @@ async function saveRaidCool() {
 
 // PvE mode (pve.go): the settings as last saved.
 let pve = { mode: 'off', punish: [], teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0, zones: [], groups: [], zoneNotices: false };
-const PVE_MODE_TEXT = { off: 'Nothing happens on PvP.', strict: 'PvE everywhere: acts when a player hurts or kills another player.', mixed: 'PvE, except inside the PvP zones (PvP Zones tab).' };
+const PVE_MODE_TEXT = { off: 'PvP is allowed everywhere; nothing here acts.', strict: 'PvE everywhere: acts when a player hurts or kills another player.', mixed: 'PvE, except inside the PvP zones (PvP Zones tab).' };
 function showPvE() {
 	document.querySelectorAll('#setModal input[data-pveflag]').forEach(c => { c.checked = !!pve[c.dataset.pveflag]; });
 	document.querySelectorAll('#setModal input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
 	document.getElementById('pveMode').value = pve.mode;
-	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as Strict until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
+	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as PvE Only until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
 	document.getElementById('zonesTab').hidden = pve.mode !== 'mixed';
 	if (pve.mode !== 'mixed' && setTab === 'zones') showSetTab('pve');
 	// The reason and ban time only with Kick or Ban checked.
@@ -248,7 +248,7 @@ function showZones() {
 			el.className = 'zgroup'; el.dataset.group = g.id;
 			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-gact="fold"></button><div class="zsent"><span class="zpill">Group</span>' +
 				'<input class="zname" data-gf="name" maxlength="40" placeholder="Group name" aria-label="Group name"><span class="w zcount"></span></div>' +
-				'<div class="ztools"><button type="button" class="zadd" data-gact="draw" title="Drag on the map from the center out">+ Zone</button><button type="button" data-gact="show" title="Show its zones on the map" aria-label="Show group">⌖</button>' +
+				'<div class="ztools"><button type="button" class="zadd" data-gact="draw" title="Click the center on the map, then the edge">+ Zone</button><button type="button" data-gact="show" title="Show its zones on the map" aria-label="Show group">⌖</button>' +
 				'<button type="button" data-gact="del" title="Remove the group (its zones move to No group)" aria-label="Remove group">✕</button></div></div>' +
 				'<div class="zgbody"></div><div class="zgempty">No zones in this group yet: + Zone draws one.</div>' +
 				'<div class="zstep zjoint"><span class="zgrip"></span><span class="znum"></span><div class="zsent"><span class="zpill">End group</span></div></div>';
@@ -499,6 +499,7 @@ function showSetTab(t) {
 	document.getElementById('setRaid').hidden = t !== 'raid';
 	document.getElementById('setPvE').hidden = t !== 'pve';
 	document.getElementById('setZones').hidden = t !== 'zones';
+	document.getElementById('zoneFoot').hidden = t !== 'zones';
 }
 document.getElementById('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (b) showSetTab(b.dataset.stab); });
 

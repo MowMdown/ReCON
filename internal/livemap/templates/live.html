@@ -36,7 +36,7 @@
 					<button type="button" id="predBtn" onclick="togglePredators()" title="Show the bears, wolves and guard dogs">Predators</button>
 					<button type="button" id="townBtn" onclick="toggleTowns()" title="Show the map's town and place names">Towns</button>
 					<button type="button" id="gridBtn" onclick="toggleGrid()" title="Show the 1 km grid and its numbers">Grid</button>
-					<button type="button" id="zoneBtn" onclick="toggleZones()" title="Show the PvP zones (Mixed mode)" hidden>PvP zones</button>
+					<button type="button" id="zoneBtn" onclick="toggleZones()" title="Show the PvP zones (Hybrid mode)" hidden>PvP zones</button>
 					<div class="ovrow"><button type="button" id="deathBtn" onclick="toggleDeaths()" title="Show where players died">Deaths</button>
 					<select id="deathHours" aria-label="Deaths in the last" hidden><option value="1">last hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option></select></div>
 					<button type="button" id="placedBtn" class="ovhead" onclick="togglePlacedOpen()" aria-expanded="false" aria-controls="placedKinds" title="What players placed: bases, tents, storage, traps">Placed objects</button>
@@ -260,7 +260,7 @@
 <div id="setModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Settings</h2></div>
-		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid</button><button type="button" role="tab" data-stab="pve">PvE Mode</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>PvP Zones</button></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid Settings</button><button type="button" role="tab" data-stab="pve">PvP/PvE Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>PvP Zones</button></div>
 		<div id="setRaid">
 		<div class="wsec first"><h3>Raid alerts</h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button>
@@ -272,8 +272,8 @@
 		</div>
 		<div id="setPvE" class="pvegrid" hidden>
 		<section class="pvecard pv-mode"><h3>Mode</h3>
-			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Off</option><option value="strict">Strict</option><option value="mixed">Mixed</option></select>
-				<span class="muted" id="pveModeText"></span></div>
+			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="strict">PvE Only</option><option value="mixed">Hybrid</option></select></div>
+			<span class="muted pvemodetext" id="pveModeText"></span>
 		</section>
 		<section class="pvecard pv-pun"><h3>Punishment <span class="sub">One of the checked ones, picked at random for each kill.</span></h3>
 			<div class="pvelist" id="pvePunish">
@@ -310,15 +310,14 @@
 		</section>
 		</div>
 		<div id="setZones" class="zpanel" hidden>
-			<p class="muted zhint">PvP is allowed when the attacker and the victim are both in a zone. Each zone's buffer is added to its radius for that check; 100% doubles it.</p>
-			<div class="zempty" id="pveZoneEmpty"><span class="muted">No zones yet: Mixed acts as Strict.</span></div>
+			<p class="muted zhint">PvP is allowed when both players engaging in combat are within a designated PvP zone, and the buffer radius, if enabled.</p>
+			<div class="zempty" id="pveZoneEmpty"><span class="muted">No zones yet: Hybrid acts as PvE Only.</span></div>
 			<div id="pveZoneGroups"></div>
 			<div class="zlist" id="pveZoneList"></div>
-			<div class="zfoot"><button type="button" onclick="drawPvPZone(0)" title="Drag on the map from the center out">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></div>
 			<label class="pvechk zopts"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup when a player enters a zone, and when they leave its buffer. With no buffer, 10 s apart at most.</span></label>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
-		<div class="dfoot"><span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
+		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
 	</div>
 </div>
 

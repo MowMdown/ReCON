@@ -172,6 +172,7 @@ function initMap() {
 	L.control.zoom({ position: 'bottomright' }).addTo(map);
 	new BoxControl().addTo(map); // added after +/−, so it sits above them
 	initBoxZoom();
+	initZoneDraw();
 	// Stacking, top first: players, vehicles/predators/placed, towns,
 	// events/deaths, grid numbers; then grid lines (overlay pane, 400) and
 	// the picture. Popups (700) stay above all.

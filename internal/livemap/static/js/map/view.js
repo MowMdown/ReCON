@@ -127,7 +127,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 function setTouchDrag() {
 	if (!map) return;
-	if (boxMode) map.dragging.disable(); // a drag draws a box instead
+	if (boxMode && boxFor !== 'zone') map.dragging.disable(); // a drag draws a box instead (a zone is drawn by clicks)
 	else if (!TOUCH || document.querySelector('.mapwrap').classList.contains('full')) map.dragging.enable();
 	else map.dragging.disable();
 }
@@ -176,13 +176,44 @@ function setBoxMode(on, purpose) {
 		c.setAttribute('aria-pressed', k ? 'true' : 'false');
 		c.title = k ? 'Drag a box around the area to search (Esc to stop)' : 'Search an area for loose items, bodies, zombies and animals to clean up';
 	}
-	map.getContainer().classList.toggle('boxing', on);
+	map.getContainer().classList.toggle('boxing', on && boxFor !== 'zone');
+	map.getContainer().classList.toggle('zoning', on && boxFor === 'zone');
+	if (!on || boxFor !== 'zone') zoneDrawStop();
 	// The status at the top of the map, like Following; a click stops it.
 	const m = document.getElementById('modeBtn');
 	m.hidden = !on;
-	if (on) m.textContent = ({ clean: 'Search Mode', zone: 'Draw a PvP zone' }[boxFor] || 'Zoom Mode') + ' ✕';
+	if (on) m.textContent = ({ clean: 'Search Mode', zone: 'PvP zone: click its center' }[boxFor] || 'Zoom Mode') + ' ✕';
 	setTouchDrag();
 	edgeBar();
+}
+
+// Drawing a PvP zone: the map still pans; a click sets the center, the
+// circle then follows the pointer (pve.go allows 10 m to 20 km), and a
+// second click sets the edge. Esc or the status button stops it.
+let zoneDraw = null;
+function zoneDrawStop() { if (zoneDraw) { zoneDraw.circle.remove(); zoneDraw = null; } }
+function zoneDrawRadius(ll) {
+	const c = zoneDraw.center;
+	return Math.round(Math.max(10, Math.min(20000, Math.hypot(ll.lng - c.lng, ll.lat - c.lat))));
+}
+function initZoneDraw() {
+	map.on('click', e => {
+		if (!boxMode || boxFor !== 'zone') return;
+		if (!zoneDraw) {
+			zoneDraw = { center: e.latlng, circle: L.circle(e.latlng, { radius: 10, color: '#f28b82', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false })
+				.bindTooltip('10 m', { permanent: true, direction: 'center', className: 'zonetip' }).addTo(map) };
+			document.getElementById('modeBtn').textContent = 'PvP zone: click its edge ✕';
+			return;
+		}
+		const c = zoneDraw.center, r = zoneDrawRadius(e.latlng);
+		zoneDrawStop();
+		addPvPZone(c, r);
+	});
+	map.on('mousemove', e => {
+		if (!zoneDraw) return;
+		const r = zoneDrawRadius(e.latlng);
+		zoneDraw.circle.setRadius(r).setTooltipContent(r + ' m');
+	});
 }
 
 // initBoxZoom draws the box while boxMode is on and zooms to it on release.
@@ -190,9 +221,9 @@ function initBoxZoom() {
 	const el = map.getContainer();
 	let start = null, rect = null;
 	const at = e => { const r = el.getBoundingClientRect(); return L.point(e.clientX - r.left, e.clientY - r.top); };
-	const stop = () => { if (rect) { rect.remove(); rect = null; } if (start && start.circle) start.circle.remove(); start = null; };
+	const stop = () => { if (rect) { rect.remove(); rect = null; } start = null; };
 	el.addEventListener('pointerdown', e => {
-		if (!boxMode || e.button !== 0) return;
+		if (!boxMode || boxFor === 'zone' || e.button !== 0) return;
 		if (start) { stop(); return; } // a second finger: a pinch, not a box
 		if (e.target.closest('.leaflet-control, .leaflet-popup')) return;
 		start = { from: at(e), to: null, id: e.pointerId };
@@ -200,20 +231,7 @@ function initBoxZoom() {
 	el.addEventListener('pointermove', e => {
 		if (!start || e.pointerId !== start.id) return;
 		const p = at(e);
-		if (!rect && !start.circle && p.distanceTo(start.from) < 6) return; // not a drag yet: maybe a click on a marker
-		if (boxFor === 'zone') {
-			// A PvP zone: a circle from the center out (pve.go allows 10 m to 20 km).
-			const a = map.containerPointToLatLng(start.from), b = map.containerPointToLatLng(p);
-			const r = Math.round(Math.max(10, Math.min(20000, Math.hypot(b.lng - a.lng, b.lat - a.lat))));
-			if (!start.circle) {
-				el.setPointerCapture(e.pointerId);
-				start.circle = L.circle(a, { radius: r, color: '#f28b82', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false })
-					.bindTooltip('', { permanent: true, direction: 'center', className: 'zonetip' }).addTo(map);
-			}
-			start.circle.setRadius(r).setTooltipContent(r + ' m');
-			start.fromLL = a; start.r = r;
-			return;
-		}
+		if (!rect && p.distanceTo(start.from) < 6) return; // not a drag yet: maybe a click on a marker
 		if (!rect) { rect = L.DomUtil.create('div', 'zoomrect', el); el.setPointerCapture(e.pointerId); }
 		let to = p, from = start.from;
 		start.toLL = null;
@@ -232,13 +250,12 @@ function initBoxZoom() {
 	});
 	const end = e => {
 		if (!start || e.pointerId !== start.id) return;
-		const s = start, drew = !!rect || !!start.circle;
+		const s = start, drew = !!rect;
 		stop();
 		if (!drew) return;
 		boxEndedAt = Date.now(); // the click that follows the drag isn't a click on the map
 		if (e.type !== 'pointerup') return;
-		if (boxFor === 'zone') addPvPZone(s.fromLL, s.r);
-		else if (boxFor === 'clean') { if (s.toLL && s.toLL.lat !== s.fromLL.lat && s.toLL.lng !== s.fromLL.lng) askCleanArea(s.fromLL, s.toLL); } // a flat box finds nothing
+		if (boxFor === 'clean') { if (s.toLL && s.toLL.lat !== s.fromLL.lat && s.toLL.lng !== s.fromLL.lng) askCleanArea(s.fromLL, s.toLL); } // a flat box finds nothing
 		else map.fitBounds(L.latLngBounds(map.containerPointToLatLng(s.from), map.containerPointToLatLng(s.to)));
 	};
 	el.addEventListener('pointerup', end);

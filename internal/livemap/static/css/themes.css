@@ -55,10 +55,10 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .inl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .inl button { margin: 0; }
 #setModal p.muted { margin: 8px 0; font-size: 12.5px; }
-/* PvE tab: cards in two columns (Mode, victim, attacker and Always left;
-   punishments right), one column when narrow. */
+/* PvE tab: cards in two columns (Mode, victim, attacker and Always left, each
+   at least 120px tall; punishments right, as tall as the left column), one column when narrow. */
 .pvegrid:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px;
-	grid-template-areas: "mode pun" "vic pun" "att pun" "alw pun"; align-items: start; }
+	grid-template-areas: "mode pun" "vic pun" "att pun" "alw pun"; grid-auto-rows: minmax(120px, auto); align-items: stretch; }
 .pvegrid .pv-mode { grid-area: mode; } .pvegrid .pv-pun { grid-area: pun; }
 .pvegrid .pv-vic { grid-area: vic; } .pvegrid .pv-att { grid-area: att; } .pvegrid .pv-alw { grid-area: alw; }
 @media (max-width: 760px) { .pvegrid:not([hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mode" "pun" "alw" "vic" "att"; } }
@@ -66,6 +66,7 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .pvecard[hidden] { display: none; }
 .pvecard h3 { margin: 0; font-size: 14px; color: var(--lm-text); }
 .pvecard h3 .sub { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 400; color: var(--lm-muted); }
+.pvemodetext { display: block; font-size: 12.5px; }
 .pvelist { display: grid; gap: 7px; }
 .pvechk { display: grid; grid-template-columns: 16px 104px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 13px; line-height: 18px; cursor: pointer; }
 .pvechk input { width: 16px; height: 16px; margin: 1px 0 0; }
@@ -128,7 +129,7 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .zgempty { color: var(--lm-muted); font-size: 12.5px; padding: 8px; border: 1px dashed var(--lm-line2); border-radius: 6px; text-align: center; }
 .zgempty[hidden], .zgroup.closed .zgbody, .zgroup.closed .zgempty, .zgroup.closed .zjoint { display: none; }
 .zlist.titled::before { content: "No group"; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--lm-muted); padding: 6px 2px 0; }
-.zfoot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.zfoot:not([hidden]) { display: flex; gap: 8px; flex-wrap: wrap; }
 .zopts { border-top: 1px solid var(--lm-line); padding-top: 12px; margin-top: 6px; }
 .zempty { border: 1px dashed var(--lm-line2); border-radius: 6px; padding: 12px; text-align: center; font-size: 12.5px; }
 .zempty[hidden] { display: none; }

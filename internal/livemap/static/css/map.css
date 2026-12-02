@@ -45,6 +45,9 @@ html[data-theme="default"] .ctx button.bad { color: var(--lm-text); } /* the def
 #map.boxing, #map.boxing .leaflet-interactive { cursor: crosshair; touch-action: none; }
 /* Zooming to an area: marks can't be clicked or hovered, and the cursor stays a + over them. */
 #map.boxing .leaflet-marker-icon, #map.boxing .leaflet-marker-icon *, #map.boxing .leaflet-interactive { pointer-events: none !important; cursor: crosshair !important; }
+/* Drawing a PvP zone: the map still pans; marks can't be clicked, the cursor is a +. */
+#map.zoning, #map.zoning .leaflet-interactive, #map.zoning.leaflet-grab { cursor: crosshair; }
+#map.zoning .leaflet-marker-icon, #map.zoning .leaflet-marker-icon *, #map.zoning .leaflet-interactive { pointer-events: none !important; }
 #map .zoombox a { display: flex; align-items: center; justify-content: center; color: #333; }
 #map .zoombox a.on { background: var(--lm-sel); color: var(--lm-text-hi); }
 .zoomrect { position: absolute; z-index: 800; box-sizing: border-box; border: 1.5px dashed var(--lm-accent); background: color-mix(in srgb, var(--lm-accent) 15%, transparent); pointer-events: none; }
