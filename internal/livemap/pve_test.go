@@ -298,6 +298,34 @@ func TestPvEZoneNoticesWaitWithoutBuffer(t *testing.T) {
 	}
 }
 
+func TestPvEZoneNoticesTouchingZonesAreOne(t *testing.T) {
+	// A and B touch (100 + 100 = 200 m apart); C stands apart.
+	zones := []PvPZone{{ID: 1, Name: "A", X: 1000, Z: 1000, Radius: 100}, {ID: 2, Name: "B", X: 1200, Z: 1000, Radius: 100}, {ID: 3, Name: "C", X: 1600, Z: 1000, Radius: 100}}
+	if g := zoneGroups(zones); g[1] != 1 || g[2] != 1 || g[3] != 3 {
+		t.Fatalf("groups %v", g)
+	}
+	pveSetup(t, PvESettings{Mode: pveMixed, Zones: zones, Buffer: 10, ZoneNotices: true})
+	now := time.Now()
+	seen := map[int]bool{}
+	at := func(sec int, x float64) []string {
+		Sync(syncReq(PlayerState{SteamID: steamA, Name: "A", Alive: true, X: x, Z: 1000}), now.Add(time.Duration(sec)*time.Second))
+		return pveDid(steamA, seen)
+	}
+	in, out := []string{"message Entering PvP Zone"}, []string{"message Leaving PvP Zone"}
+	if got := at(0, 1000); !slices.Equal(got, in) {
+		t.Fatalf("into A: %v", got)
+	}
+	if got := at(1, 1250); len(got) != 0 {
+		t.Fatalf("from A into B, which touches it: %v", got)
+	}
+	if got := at(2, 1350); !slices.Equal(got, out) {
+		t.Fatalf("out of B's buffer: %v", got)
+	}
+	if got := at(3, 1550); !slices.Equal(got, in) {
+		t.Fatalf("into C, apart: %v", got)
+	}
+}
+
 func TestPvEZonesChecked(t *testing.T) {
 	for _, s := range []PvESettings{{Mode: "pvp"}, {Buffer: 101}, {Zones: []PvPZone{{X: 0, Z: 5, Radius: 50}}}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 5}}}} {
 		if checkPvE(&s) == nil {

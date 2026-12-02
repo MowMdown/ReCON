@@ -89,7 +89,7 @@ var pve struct {
 	cut      map[string]time.Time // attacker GUID: last bleed cut
 	comp     map[string]*pveComp  // victim GUID
 	ruin     map[string]time.Time // killer GUID: asked for their inventory then
-	inZone   map[string]int       // player GUID: the zone they were last told they are in
+	inZone   map[string]int       // player GUID: the area (zoneGroups) they were last told they are in
 	noticeAt map[string]time.Time // player GUID: their last zone notice
 	kick     func(guid, reason string) error
 	ban      func(guid, name string, minutes int, reason string) error
@@ -353,25 +353,66 @@ func zoneAt(zones []PvPZone, x, z, grow float64) *PvPZone {
 	return nil
 }
 
-// pveZoneNotices tells live players when they enter or leave a PvP zone.
-// They enter at the zone's own edge and leave at the buffer's, so walking
-// the edge doesn't repeat it; with no buffer, a player gets one notice per
-// pveNoticeEvery at most (a change in the meantime is told after it).
-func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
-	zones := map[int]PvPZone{}
-	for _, z := range s.Zones {
-		zones[z.ID] = z
+// zoneGroups gives each zone its group: zones that touch or overlap (their
+// own edges) are one area for notices, named by the group's lowest id.
+func zoneGroups(zones []PvPZone) map[int]int {
+	group := map[int]int{}
+	for _, z := range zones {
+		group[z.ID] = z.ID
 	}
+	var find func(int) int
+	find = func(id int) int {
+		for group[id] != id {
+			id = group[id]
+		}
+		return id
+	}
+	for i := range zones {
+		for j := i + 1; j < len(zones); j++ {
+			a, b := zones[i], zones[j]
+			dx, dz, r := a.X-b.X, a.Z-b.Z, a.Radius+b.Radius
+			if dx*dx+dz*dz <= r*r {
+				ra, rb := find(a.ID), find(b.ID)
+				group[max(ra, rb)] = min(ra, rb)
+			}
+		}
+	}
+	for id := range group {
+		group[id] = find(id)
+	}
+	return group
+}
+
+// pveZoneNotices tells live players when they enter or leave a PvP area
+// (zones that touch are one area). They enter at a zone's own edge and
+// leave once outside the buffer of every zone in the area, so walking an
+// edge, or from one zone into one it touches, says nothing; with no buffer,
+// a player gets one notice per pveNoticeEvery at most (a change in the
+// meantime is told after it).
+func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
+	group := zoneGroups(s.Zones)
 	grow := 1 + float64(s.Buffer)/100
+	// areaAt is the area x, z is in, each zone's radius times g (0: none).
+	areaAt := func(x, z, g float64, only int) int {
+		for _, zn := range s.Zones {
+			if only != 0 && group[zn.ID] != only {
+				continue
+			}
+			if zoneAt([]PvPZone{zn}, x, z, g) != nil {
+				return group[zn.ID]
+			}
+		}
+		return 0
+	}
 	type notice struct{ guid, text string }
 	var out []notice
 	pve.Lock()
-	for g, id := range pve.inZone {
+	for g, area := range pve.inZone {
 		if _, on := players[g]; !on {
 			delete(pve.inZone, g) // gone: back in a zone is a fresh enter
 			delete(pve.noticeAt, g)
-		} else if _, ok := zones[id]; !ok {
-			delete(pve.inZone, g) // their zone was removed
+		} else if _, ok := group[area]; !ok {
+			delete(pve.inZone, g) // their area's zones were removed or regrouped
 		}
 	}
 	for g, p := range players {
@@ -379,25 +420,25 @@ func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
 			continue
 		}
 		was := pve.inZone[g]
-		id := 0
-		if z, ok := zones[was]; was != 0 && ok && zoneAt([]PvPZone{z}, p.X, p.Z, grow) != nil {
-			id = was // still within its buffer
-		} else if z := zoneAt(s.Zones, p.X, p.Z, 1); z != nil {
-			id = z.ID
+		area := 0
+		if was != 0 && areaAt(p.X, p.Z, grow, was) != 0 {
+			area = was // still within the buffer of a zone in their area
+		} else {
+			area = areaAt(p.X, p.Z, 1, 0)
 		}
-		if id == was {
+		if area == was {
 			continue
 		}
 		if s.Buffer == 0 && now.Sub(pve.noticeAt[g]) < pveNoticeEvery {
 			continue // told again once the wait is over, if it still holds
 		}
 		pve.noticeAt[g] = now
-		if id == 0 {
+		if area == 0 {
 			delete(pve.inZone, g)
 			out = append(out, notice{g, "Leaving PvP Zone"})
 			continue
 		}
-		pve.inZone[g] = id
+		pve.inZone[g] = area
 		out = append(out, notice{g, "Entering PvP Zone"})
 	}
 	pve.Unlock()

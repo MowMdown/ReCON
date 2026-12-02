@@ -321,6 +321,20 @@
 	</div>
 </div>
 
+<!-- Edit a PvP zone: the zone stays in the middle; drag the map to move it,
+     drag the dot on its edge to resize it -->
+<div id="zModal" class="modal">
+	<div class="box wide" role="dialog" aria-labelledby="zTitle">
+		<div class="dlg-head"><h2 id="zTitle">Edit zone</h2><span class="badge" id="zWhere"></span></div>
+		<div class="pvefield zedit"><label for="zName">Name</label><input id="zName" maxlength="40" placeholder="Zone name" autocomplete="off">
+			<label for="zRadius">Radius</label><span class="unit"><input id="zRadius" type="number" min="10" max="20000" step="1"><span>m</span></span></div>
+		<div id="zMap" aria-label="The zone: drag the map to move it, drag the dot on its edge to resize it"></div>
+		<p class="muted zhint">Drag the map to move the zone. Drag the white dot on its edge to resize it.</p>
+		<div class="dlg-err" id="zErr"></div>
+		<div class="dfoot"><span></span><span class="zbtns"><button type="button" onclick="closeZoneEdit()">Cancel</button><button type="button" class="go" onclick="saveZoneEdit()">Save</button></span></div>
+	</div>
+</div>
+
 <script src="/live/static/live.js"></script>
 </body>
 </html>

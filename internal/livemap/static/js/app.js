@@ -216,7 +216,7 @@ function showZones() {
 			row.className = 'inl zrow'; row.dataset.zone = z.id;
 			row.innerHTML = '<input class="grow" data-zf="name" maxlength="40" placeholder="Zone name" aria-label="Zone name" title="The zone\'s name, shown on the map and in the enter and leave popups">' +
 				'<span class="unit"><input type="number" data-zf="radius" min="10" max="20000" step="1" aria-label="Radius in meters"><span>m</span></span>' +
-				'<span class="muted zgrid" title="Grid reference of the center"></span><button type="button" data-zact="show">Show</button><button type="button" data-zact="del">Remove</button>';
+				'<span class="muted zgrid" title="Grid reference of the center"></span><button type="button" data-zact="edit" title="Move or resize it on a map">Edit</button><button type="button" data-zact="show">Show</button><button type="button" data-zact="del">Remove</button>';
 			list.appendChild(row);
 		}
 		const n = row.querySelector('[data-zf="name"]'), rad = row.querySelector('[data-zf="radius"]');
@@ -237,6 +237,7 @@ document.getElementById('pveZoneList').addEventListener('click', e => {
 	const id = +row.dataset.zone, z = pve.zones.find(x => x.id === id);
 	if (!z) return;
 	if (b.dataset.zact === 'del') savePvE({ zones: pve.zones.filter(x => x.id !== id) });
+	else if (b.dataset.zact === 'edit') openZoneEdit(id);
 	else { closeLiveSettings(); toggleZones(true); map.fitBounds([[z.z - z.radius, z.x - z.radius], [z.z + z.radius, z.x + z.radius]], { padding: [40, 40] }); }
 });
 // drawZones shows the PvP zones on the map: a layer only in mixed mode,
@@ -271,6 +272,92 @@ async function addPvPZone(at, radius) {
 	const z = pve.zones.find(x => !before.has(x.id)), n = z && document.querySelector('#pveZoneList [data-zone="' + z.id + '"] [data-zf="name"]');
 	if (n) { n.focus(); n.select(); }
 }
+// ---- Edit zone: a map of its own (like the cleanup's Map tab). The zone
+// stays in the middle: dragging the map moves it; the dot on its edge sizes it.
+let zEdit = null, zMap = null, zMapPic = null, zCircle = null, zHandle = null, zOthers = null, zDragged = false;
+const ZONE_MIN = 10, ZONE_MAX = 20000;
+function openZoneEdit(id) {
+	const z = pve.zones.find(x => x.id === id);
+	if (!z) return;
+	zEdit = { ...z }; zDragged = false;
+	closeLiveSettings();
+	document.getElementById('zErr').textContent = '';
+	document.getElementById('zName').value = z.name;
+	document.getElementById('zModal').style.display = 'flex';
+	drawZoneEdit();
+}
+function closeZoneEdit(saved) {
+	document.getElementById('zModal').style.display = 'none';
+	zEdit = null;
+	if (!saved) openLiveSettings('pve');
+}
+function drawZoneEdit() {
+	const el = document.getElementById('zMap');
+	if (!zMap) {
+		zMap = L.map(el, { crs: L.CRS.Simple, zoomSnap: 0, minZoom: -6, maxZoom: zoomForBar(SCALE_STEPS[0]),
+			scrollWheelZoom: false, doubleClickZoom: false, attributionControl: false, boxZoom: false, keyboard: false, zoomControl: false });
+		smoothWheel(zMap, el, () => true); // zooms about the middle: the zone stays put
+		L.control.zoom({ position: 'bottomright' }).addTo(zMap);
+		zOthers = L.layerGroup().addTo(zMap);
+		zCircle = L.circle([0, 0], { radius: ZONE_MIN, color: '#f28b82', weight: 2, fillOpacity: 0.12, interactive: false }).addTo(zMap);
+		zHandle = L.marker([0, 0], { draggable: true, keyboard: false, icon: L.divIcon({ className: 'zhandle', iconSize: [14, 14] }) }).addTo(zMap);
+		zMap.on('dragstart', () => { zDragged = true; });
+		zMap.on('move', () => {
+			if (!zEdit || !zDragged) return; // opening and zooming keep the spot
+			const c = zMap.getCenter(), top = size || Infinity;
+			zEdit.x = Math.max(1, Math.min(top, c.lng)); zEdit.z = Math.max(1, Math.min(top, c.lat));
+			placeZoneEdit(true);
+		});
+		zHandle.on('drag', e => { if (!zEdit) return; const p = e.target.getLatLng(); setZoneRadius(Math.hypot(p.lng - zEdit.x, p.lat - zEdit.z), true); });
+		zHandle.on('dragend', () => placeZoneEdit(true));
+		document.getElementById('zRadius').addEventListener('input', e => { const r = Number(e.target.value); if (zEdit && r >= ZONE_MIN && r <= ZONE_MAX) setZoneRadius(r); });
+	}
+	zMap.invalidateSize({ pan: false });
+	if (zMapPic) { zMapPic.remove(); zMapPic = null; }
+	if (pic) {
+		const P = placement();
+		zMapPic = new PictureLayer({ bounds: [[P.N - P.L, P.W], [P.N, P.W + P.L]] }).addTo(zMap);
+		zMapPic.bringToBack();
+	}
+	zOthers.clearLayers();
+	for (const o of pve.zones) if (o.id !== zEdit.id)
+		L.circle([o.z, o.x], { radius: o.radius, color: '#f28b82', weight: 1, dashArray: '4 4', fillOpacity: 0.05, interactive: false })
+			.bindTooltip(o.name, { permanent: true, direction: 'center', className: 'zonetip' }).addTo(zOthers);
+	const r = zEdit.radius * 1.8;
+	zMap.fitBounds([[zEdit.z - r, zEdit.x - r], [zEdit.z + r, zEdit.x + r]], { animate: false });
+	placeZoneEdit(false);
+}
+// placeZoneEdit puts the circle and its dot where zEdit says (moved: keep
+// the radius box alone if it's being typed in).
+function placeZoneEdit() {
+	zCircle.setLatLng([zEdit.z, zEdit.x]).setRadius(zEdit.radius);
+	zHandle.setLatLng([zEdit.z, zEdit.x + zEdit.radius]);
+	const ri = document.getElementById('zRadius');
+	if (document.activeElement !== ri) ri.value = Math.round(zEdit.radius);
+	document.getElementById('zWhere').textContent = Math.round(zEdit.radius) + ' m · ' + grid(zEdit.x, zEdit.z);
+}
+function setZoneRadius(r, dragging) {
+	zEdit.radius = Math.round(Math.max(ZONE_MIN, Math.min(ZONE_MAX, r)));
+	zCircle.setRadius(zEdit.radius);
+	if (!dragging) zHandle.setLatLng([zEdit.z, zEdit.x + zEdit.radius]);
+	const ri = document.getElementById('zRadius');
+	if (document.activeElement !== ri) ri.value = zEdit.radius;
+	document.getElementById('zWhere').textContent = zEdit.radius + ' m · ' + grid(zEdit.x, zEdit.z);
+}
+async function saveZoneEdit() {
+	if (!zEdit) return;
+	const err = document.getElementById('zErr'), r = Number(document.getElementById('zRadius').value);
+	if (!(r >= ZONE_MIN && r <= ZONE_MAX)) { err.textContent = 'The radius is 10 to 20000 m.'; return; }
+	const z = { ...zEdit, radius: Math.round(r), name: document.getElementById('zName').value.trim() };
+	try {
+		const next = { ...pve, zones: pve.zones.map(x => x.id === z.id ? z : x) };
+		pve = await api('POST', '/api/mod/pve', next);
+	} catch (e) { err.textContent = e.message; return; }
+	closeZoneEdit(true);
+	openLiveSettings('pve');
+	showPvE();
+}
+
 async function loadPvE() {
 	try { pve = await api('GET', '/api/mod/pve'); showPvE(); } catch (e) { }
 }
@@ -330,7 +417,7 @@ function setRainRange() {
 // ---- Startup, dialog closing and the refresh loop ----
 
 // The dialogs, topmost first, and how each closes (Esc, or a click outside it).
-const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['setModal', closeLiveSettings], ['pModal', closePlayer]];
+const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['setModal', closeLiveSettings], ['zModal', () => closeZoneEdit()], ['pModal', closePlayer]];
 
 function isOpen(id) { return document.getElementById(id).style.display === 'flex'; }
 
