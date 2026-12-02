@@ -14,10 +14,13 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/MowMdown/ReCON/internal/battleye"
 	"github.com/MowMdown/ReCON/internal/flows"
@@ -118,5 +121,16 @@ func main() {
 
 	addr := environmentOrDefault("LISTEN_ADDR", ":8080")
 	log.Printf("listening on %s -> RCON %s", addr, address)
-	log.Fatal(web.Serve(addr))
+	// On a stop (docker stop sends SIGTERM; Ctrl-C is SIGINT) the web server
+	// finishes what it is doing, then the database closes, which folds the
+	// -wal file back into players.db, so a stopped ReCON leaves one file.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := web.Serve(ctx, addr); err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("stopping: closing the database")
+	if err := db.Close(); err != nil {
+		log.Printf("closing the database: %v", err)
+	}
 }
