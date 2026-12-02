@@ -160,6 +160,7 @@ const BoxControl = L.Control.extend({
 });
 
 function setBoxMode(on, purpose) {
+	if (on) stopZoneEdit(); // one thing at a time at the top of the map
 	boxMode = on;
 	if (purpose) boxFor = purpose;
 	if (!on || boxFor !== 'clean') map.closePopup(areaPopup); // leaving Search Mode drops a box not searched

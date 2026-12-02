@@ -133,12 +133,10 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .zopts { border-top: 1px solid var(--lm-line); padding-top: 12px; margin-top: 6px; }
 .zempty { border: 1px dashed var(--lm-line2); border-radius: 6px; padding: 12px; text-align: center; font-size: 12.5px; }
 .zempty[hidden] { display: none; }
-#zMap { height: min(560px, 58vh); margin-top: 12px; background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 6px; cursor: move; }
 .zhandle { background: #fff; border: 2px solid #f28b82; border-radius: 50%; box-sizing: border-box; cursor: ew-resize; box-shadow: 0 0 2px #000; }
-.zedit > input:not([type=number]) { flex: 1; min-width: 160px; max-width: 320px; }
-#zModal input { margin: 0; padding: 5px 8px; background: var(--lm-ground); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; font: inherit; font-size: 13px; }
-.zhint { margin: 8px 0 0; font-size: 12.5px; }
-.zbtns { display: flex; gap: 8px; }
+/* Editing a zone on the map: its skull drags to move it. */
+.emark.zgrab, .emark.zgrab * { cursor: grab; }
+.leaflet-dragging .emark.zgrab, .leaflet-dragging .emark.zgrab * { cursor: grabbing; }
 .leaflet-tooltip.zonetip { background: rgba(0, 0, 0, .55); color: #fff; border: none; box-shadow: none; font-size: 11px; padding: 1px 6px; }
 .leaflet-tooltip.zonetip::before { display: none; }
 .seg { display: inline-flex; border: 1px solid var(--lm-line2); border-radius: 6px; overflow: hidden; }

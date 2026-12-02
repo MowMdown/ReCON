@@ -378,101 +378,73 @@ function drawZones() {
 	const mixed = pve.mode === 'mixed';
 	document.getElementById('zoneBtn').hidden = !pve.zones.length;
 	layerButton('zoneBtn', zonesOn, 'PvP Zones', mixed ? 'Show the PvP zones' : 'Show the PvP zones (inactive: PvP/PvE Settings isn\'t on Hybrid)');
-	if (!zonesOn) return;
+	if (!zonesOn) { stopZoneEdit(); return; }
 	const skull = mixed ? SKULL_SVG : skullSVG(ZONE_OFF);
 	for (const z of pve.zones) {
-		const zc = mixed ? zoneColor(z) : ZONE_OFF;
-		if (z.buffer > 0) L.circle([z.z, z.x], { radius: z.radius * (1 + z.buffer / 100), color: zc, weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer);
-		L.circle([z.z, z.x], { radius: z.radius, color: zc, weight: 1.5, fillOpacity: 0.1, interactive: false }).addTo(zoneLayer);
-		L.marker([z.z, z.x], { icon: L.divIcon({ className: 'emark', html: skull, iconSize: [0, 0] }), keyboard: false, interactive: false })
+		const zc = mixed ? zoneColor(z) : ZONE_OFF, editing = z.id === zEditId;
+		const ring = z.buffer > 0 ? L.circle([z.z, z.x], { radius: z.radius * (1 + z.buffer / 100), color: zc, weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer) : null;
+		const circle = L.circle([z.z, z.x], { radius: z.radius, color: zc, weight: editing ? 2.5 : 1.5, fillOpacity: editing ? 0.18 : 0.1, interactive: false }).addTo(zoneLayer);
+		const mark = L.marker([z.z, z.x], { icon: L.divIcon({ className: 'emark' + (editing ? ' zgrab' : ''), html: skull, iconSize: [0, 0] }), keyboard: false, interactive: editing, draggable: editing, zIndexOffset: editing ? 1000 : 0 })
 			.bindTooltip(z.name, { permanent: true, direction: 'bottom', offset: [0, 10], className: 'zonetip' }).addTo(zoneLayer);
+		if (editing) zoneEditLayers(z, circle, ring, mark);
 	}
 }
-// ---- Edit zone: a map of its own (like the cleanup's Map tab). The zone
-// stays in the middle: dragging the map moves it; the dot on its edge sizes it.
-let zEdit = null, zMap = null, zMapPic = null, zCircle = null, zHandle = null, zOthers = null, zDragged = false;
+// ---- Edit zone, on the big map: Settings closes, the map goes to the zone,
+// and its skull drags to move it and the white dot on its edge to resize it
+// (each drop saves). "Edit Zone <name> ✕" at the top of the map (or Esc)
+// stops editing, locking the zones in place.
+let zEditId = 0;
 const ZONE_MIN = 10, ZONE_MAX = 20000;
 function openZoneEdit(id) {
 	const z = pve.zones.find(x => x.id === id);
 	if (!z) return;
-	zEdit = { ...z }; zDragged = false;
 	closeLiveSettings();
-	document.getElementById('zErr').textContent = '';
-	document.getElementById('zName').value = z.name;
-	document.getElementById('zModal').style.display = 'flex';
-	drawZoneEdit();
+	if (boxMode) setBoxMode(false);
+	zEditId = id;
+	toggleZones(true); // draws it editable
+	const r = z.radius * (1 + (z.buffer || 0) / 100) * 1.4;
+	map.fitBounds([[z.z - r, z.x - r], [z.z + r, z.x + r]]);
+	zoneEditBar();
 }
-function closeZoneEdit(saved) {
-	document.getElementById('zModal').style.display = 'none';
-	zEdit = null;
-	if (!saved) openLiveSettings('zones');
+function stopZoneEdit() {
+	if (!zEditId) return;
+	zEditId = 0;
+	zoneEditBar();
+	drawZones();
 }
-function drawZoneEdit() {
-	const el = document.getElementById('zMap');
-	if (!zMap) {
-		zMap = L.map(el, { crs: L.CRS.Simple, zoomSnap: 0, minZoom: -6, maxZoom: zoomForBar(SCALE_STEPS[0]),
-			scrollWheelZoom: false, doubleClickZoom: false, attributionControl: false, boxZoom: false, keyboard: false, zoomControl: false });
-		smoothWheel(zMap, el, () => true); // zooms about the middle: the zone stays put
-		L.control.zoom({ position: 'bottomright' }).addTo(zMap);
-		zOthers = L.layerGroup().addTo(zMap);
-		zCircle = L.circle([0, 0], { radius: ZONE_MIN, color: '#f28b82', weight: 2, fillOpacity: 0.12, interactive: false }).addTo(zMap);
-		zHandle = L.marker([0, 0], { draggable: true, keyboard: false, icon: L.divIcon({ className: 'zhandle', iconSize: [14, 14] }) }).addTo(zMap);
-		zMap.on('dragstart', () => { zDragged = true; });
-		zMap.on('move', () => {
-			if (!zEdit || !zDragged) return; // opening and zooming keep the spot
-			const c = zMap.getCenter(), top = size || Infinity;
-			zEdit.x = Math.max(1, Math.min(top, c.lng)); zEdit.z = Math.max(1, Math.min(top, c.lat));
-			placeZoneEdit(true);
-		});
-		zHandle.on('drag', e => { if (!zEdit) return; const p = e.target.getLatLng(); setZoneRadius(Math.hypot(p.lng - zEdit.x, p.lat - zEdit.z), true); });
-		zHandle.on('dragend', () => placeZoneEdit(true));
-		document.getElementById('zRadius').addEventListener('input', e => { const r = Number(e.target.value); if (zEdit && r >= ZONE_MIN && r <= ZONE_MAX) setZoneRadius(r); });
-	}
-	zMap.invalidateSize({ pan: false });
-	if (zMapPic) { zMapPic.remove(); zMapPic = null; }
-	if (pic) {
-		const P = placement();
-		zMapPic = new PictureLayer({ bounds: [[P.N - P.L, P.W], [P.N, P.W + P.L]] }).addTo(zMap);
-		zMapPic.bringToBack();
-	}
-	zCircle.setStyle({ color: zoneColor(zEdit) });
-	zOthers.clearLayers();
-	for (const o of pve.zones) if (o.id !== zEdit.id)
-		L.circle([o.z, o.x], { radius: o.radius, color: zoneColor(o), weight: 1, dashArray: '4 4', fillOpacity: 0.05, interactive: false })
-			.bindTooltip(o.name, { permanent: true, direction: 'center', className: 'zonetip' }).addTo(zOthers);
-	const r = zEdit.radius * 1.8;
-	zMap.fitBounds([[zEdit.z - r, zEdit.x - r], [zEdit.z + r, zEdit.x + r]], { animate: false });
-	placeZoneEdit(false);
+function zoneEditBar() {
+	const m = document.getElementById('modeBtn'), z = zEditId && pve.zones.find(x => x.id === zEditId);
+	if (zEditId && !z) { zEditId = 0; } // removed meanwhile
+	if (z) { m.hidden = false; m.textContent = 'Edit Zone ' + z.name + ' ✕'; m.title = 'Stop editing: the zone stays where it is (Esc)'; }
+	else if (!boxMode) m.hidden = true;
 }
-// placeZoneEdit puts the circle and its dot where zEdit says (moved: keep
-// the radius box alone if it's being typed in).
-function placeZoneEdit() {
-	zCircle.setLatLng([zEdit.z, zEdit.x]).setRadius(zEdit.radius);
-	zHandle.setLatLng([zEdit.z, zEdit.x + zEdit.radius]);
-	const ri = document.getElementById('zRadius');
-	if (document.activeElement !== ri) ri.value = Math.round(zEdit.radius);
-	document.getElementById('zWhere').textContent = Math.round(zEdit.radius) + ' m · ' + grid(zEdit.x, zEdit.z);
-}
-function setZoneRadius(r, dragging) {
-	zEdit.radius = Math.round(Math.max(ZONE_MIN, Math.min(ZONE_MAX, r)));
-	zCircle.setRadius(zEdit.radius);
-	if (!dragging) zHandle.setLatLng([zEdit.z, zEdit.x + zEdit.radius]);
-	const ri = document.getElementById('zRadius');
-	if (document.activeElement !== ri) ri.value = zEdit.radius;
-	document.getElementById('zWhere').textContent = zEdit.radius + ' m · ' + grid(zEdit.x, zEdit.z);
-}
-async function saveZoneEdit() {
-	if (!zEdit) return;
-	const err = document.getElementById('zErr'), r = Number(document.getElementById('zRadius').value);
-	if (!(r >= ZONE_MIN && r <= ZONE_MAX)) { err.textContent = 'The radius is 10 to 20000 m.'; return; }
-	const z = { ...zEdit, radius: Math.round(r), name: document.getElementById('zName').value.trim() };
-	try {
-		const next = { ...pve, zones: pve.zones.map(x => x.id === z.id ? z : x) };
-		pve = await api('POST', '/api/mod/pve', next);
-	} catch (e) { err.textContent = e.message; return; }
-	closeZoneEdit(true);
-	openLiveSettings('zones');
-	showPvE();
+// modeStop is the status button at the top of the map: it stops whatever it names.
+function modeStop() { if (zEditId) stopZoneEdit(); else setBoxMode(false); }
+// zoneEditLayers adds the edited zone's drag handles to the map (drawZones).
+function zoneEditLayers(z, circle, ring, skull) {
+	const saveAt = async (change) => {
+		await savePvE({ zones: pve.zones.map(x => x.id === z.id ? { ...x, ...change } : x) });
+		zoneEditBar();
+	};
+	const grow = 1 + (z.buffer || 0) / 100;
+	const handle = L.marker([z.z, z.x + z.radius], { draggable: true, keyboard: false, zIndexOffset: 1000,
+		icon: L.divIcon({ className: 'zhandle', iconSize: [14, 14] }), title: 'Drag to resize' }).addTo(zoneLayer);
+	skull.on('drag', e => {
+		const p = e.target.getLatLng();
+		circle.setLatLng(p); if (ring) ring.setLatLng(p);
+		handle.setLatLng([p.lat, p.lng + circle.getRadius()]);
+	});
+	skull.on('dragend', e => {
+		const p = e.target.getLatLng(), top = size || Infinity;
+		saveAt({ x: Math.max(1, Math.min(top, p.lng)), z: Math.max(1, Math.min(top, p.lat)) });
+	});
+	handle.on('drag', e => {
+		const c = circle.getLatLng(), p = e.target.getLatLng();
+		const r = Math.round(Math.max(ZONE_MIN, Math.min(ZONE_MAX, Math.hypot(p.lng - c.lng, p.lat - c.lat))));
+		circle.setRadius(r); if (ring) ring.setRadius(r * grow);
+		skull.setTooltipContent(z.name + ' · ' + r + ' m');
+	});
+	handle.on('dragend', () => saveAt({ radius: Math.round(circle.getRadius()) }));
 }
 
 async function loadPvE() {
@@ -541,7 +513,7 @@ function setRainRange() {
 // ---- Startup, dialog closing and the refresh loop ----
 
 // The dialogs, topmost first, and how each closes (Esc, or a click outside it).
-const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['setModal', closeLiveSettings], ['zModal', () => closeZoneEdit()], ['pModal', closePlayer]];
+const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['setModal', closeLiveSettings], ['pModal', closePlayer]];
 
 function isOpen(id) { return document.getElementById(id).style.display === 'flex'; }
 
@@ -552,6 +524,7 @@ document.addEventListener('keydown', e => {
 	if (pickSend) { endPick(); return; }
 	const open = DIALOGS.find(([id]) => isOpen(id));
 	if (open) open[1]();
+	else if (zEditId) stopZoneEdit();
 	else if (boxMode) setBoxMode(false);
 	else if (document.querySelector('.mapwrap.full')) toggleFull(false);
 });
