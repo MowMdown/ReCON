@@ -219,6 +219,9 @@ function groupColorName(id) { return ZONE_COLOR_NAMES[(Math.imul(id, 2654435761)
 function zoneColorName(z) { return z && z.group && pve.groups.some(x => x.id === z.group) ? groupColorName(z.group) : 'red'; }
 function zoneColor(z) { return ZONE_COLORS[zoneColorName(z)]; }
 const zClosed = new Set(layerPref('zoneGroupsClosed', '').split(',').filter(Boolean));
+// TODO: add a pencil button below the magnifying glass (the zone's show button).
+// Selecting it unlocks the PvP zones to be moved and resized; deselecting locks them
+// in place again.
 function zoneRow(z) {
 	let row = document.querySelector('#setZones [data-zone="' + z.id + '"]');
 	if (!row) {
