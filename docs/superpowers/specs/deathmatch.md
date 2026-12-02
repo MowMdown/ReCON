@@ -68,6 +68,9 @@ sent to a random spawn point. Players can switch loadouts at any time with
 - Spawns are used for the first join, every respawn, and every return after
   leaving.
 
+- On the Live Map, spawn zones are drawn with a green heal icon (a plus) and a mint
+  green bubble, to match the color palette.
+
 ## Leaving the arena
 
 - Leaving is defined by the existing "Leaving PvP Zone" trigger: a player passes
