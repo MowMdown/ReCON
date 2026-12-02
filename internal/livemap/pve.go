@@ -13,15 +13,25 @@ import (
 	"log"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-// Punishments, one picked at random per PvP death.
+// Punishments: on a PvP death one of the checked in-game ones is picked at
+// random, then each checked pveAlways one is done too.
 var pvePunishments = map[string]bool{"kill": true, "legs": true, "knockout": true, "freeze": true, "ruin": true,
-	"warn": true, "kick": true, "ban": true, "drain": true}
+	"kick": true, "ban": true, "drain": true}
+
+// pveAlways are done on every PvP death when checked, after the random one,
+// in this order.
+var pveAlways = []string{"kick", "ban"}
+
+// pveKickWait gives the random punishment time to reach the mod before a kick
+// or ban takes the killer off the server.
+var pveKickWait = 3 * time.Second
 
 const (
 	pveWarnEvery     = 5 * time.Second  // hit warnings: one per attacker per round (fixed)
@@ -62,7 +72,8 @@ type PvPZone struct {
 	Group  int     `json:"group,omitempty"` // its PvPGroup's ID (0: none)
 }
 
-// PvPGroup is a named set of PvP zones, only to keep the list tidy.
+// PvPGroup is a named set of PvP zones, only to keep the list tidy (the
+// Live Map colors it, and its zones, from its ID).
 type PvPGroup struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
@@ -128,6 +139,9 @@ func checkPvE(s *PvESettings) error {
 	seen := map[string]bool{}
 	out := []string{}
 	for _, p := range s.Punish {
+		if p == "warn" {
+			continue // gone: the attacker's hit warnings do it
+		}
 		if !pvePunishments[p] {
 			return errors.New("unknown punishment " + p)
 		}
@@ -512,8 +526,21 @@ func pveHit(s PvESettings, attacker string, fatal bool, now time.Time) {
 
 // pveKill punishes the killer and sets up the victim's teleport back.
 func pveKill(s PvESettings, killer, victim string, e Event, players map[string]Player, now time.Time) {
-	if len(s.Punish) > 0 {
-		pvePunish(s, s.Punish[rand.IntN(len(s.Punish))], killer, e.KillerName, players, now)
+	var pick []string
+	for _, p := range s.Punish {
+		if !slices.Contains(pveAlways, p) {
+			pick = append(pick, p)
+		}
+	}
+	wait := time.Duration(0)
+	if len(pick) > 0 {
+		pvePunish(s, pick[rand.IntN(len(pick))], killer, e.KillerName, players, now, 0)
+		wait = pveKickWait
+	}
+	for _, p := range pveAlways {
+		if slices.Contains(s.Punish, p) {
+			pvePunish(s, p, killer, e.KillerName, players, now, wait)
+		}
 	}
 	if !s.Teleport {
 		return
@@ -526,11 +553,11 @@ func pveKill(s PvESettings, killer, victim string, e Event, players map[string]P
 // pvePunishText is the "Punished" popup's text for each punishment (kick
 // and ban show their reason instead).
 var pvePunishText = map[string]string{"kill": "Instant Death", "legs": "Broken Legs", "knockout": "Unconscious", "freeze": "Frozen",
-	"ruin": "Gear Ruined", "drain": "Stats Drained", "warn": "Warning"}
+	"ruin": "Gear Ruined", "drain": "Stats Drained"}
 
-// pvePunish does punishment p to the killer. Only a ban reaches one who is
-// dead or offline; the rest are skipped.
-func pvePunish(s PvESettings, p, killer, name string, players map[string]Player, now time.Time) {
+// pvePunish does punishment p to the killer, a kick or ban after wait. Only a
+// ban reaches one who is dead or offline; the rest are skipped.
+func pvePunish(s PvESettings, p, killer, name string, players map[string]Player, now time.Time, wait time.Duration) {
 	pl, online := players[killer]
 	pve.Lock()
 	kick, ban := pve.kick, pve.ban
@@ -538,6 +565,7 @@ func pvePunish(s PvESettings, p, killer, name string, players map[string]Player,
 	if p == "ban" {
 		if ban != nil {
 			go func() {
+				time.Sleep(wait)
 				if err := ban(killer, name, s.BanMinutes, s.Reason); err != nil {
 					log.Printf("pve: banning %s: %v", killer, err)
 				}
@@ -567,6 +595,7 @@ func pvePunish(s PvESettings, p, killer, name string, players map[string]Player,
 	case "kick":
 		if kick != nil {
 			go func() {
+				time.Sleep(wait)
 				if err := kick(killer, s.Reason); err != nil {
 					log.Printf("pve: kicking %s: %v", killer, err)
 				}

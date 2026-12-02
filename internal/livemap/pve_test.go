@@ -133,6 +133,27 @@ func TestPvEPunishes(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("no ban")
 	}
+	// Kick and ban aren't in the random pick: they come every time,
+	// after it (a kick once the punishment has had time to land).
+	kicked := make(chan string, 1)
+	pveKickWait = 50 * time.Millisecond
+	t.Cleanup(func() { pveKickWait = 3 * time.Second })
+	pve.Lock()
+	pve.s.Punish = []string{"kick", "drain"}
+	pve.kick = func(g, reason string) error { kicked <- g; return nil }
+	pve.Unlock()
+	a.Alive = true
+	req = syncReq(a, b)
+	req.Events = []Event{{Type: "kill", Killer: steamA, Victim: steamB, Cause: "player"}}
+	Sync(req, now.Add(3*time.Second))
+	if got := pveDid(steamA, seen); !slices.Equal(got, []string{"message Stats Drained", "set blood", "set water", "set energy"}) {
+		t.Errorf("drain: %v", got)
+	}
+	select {
+	case <-kicked:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no kick")
+	}
 }
 
 func TestPvERuin(t *testing.T) {
@@ -353,11 +374,11 @@ func TestPvELoadsTheOldOnSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { pve.Lock(); pve.s = PvESettings{}; pve.Unlock() })
-	if _, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('pve', '{"on":true,"punish":["warn"]}')`); err != nil {
+	if _, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('pve', '{"on":true,"punish":["warn","kill"]}')`); err != nil {
 		t.Fatal(err)
 	}
 	loadPvE()
-	if s := PvE(); s.Mode != pveStrict || !slices.Equal(s.Punish, []string{"warn"}) {
+	if s := PvE(); s.Mode != pveStrict || !slices.Equal(s.Punish, []string{"kill"}) {
 		t.Errorf("loaded %+v", s)
 	}
 }

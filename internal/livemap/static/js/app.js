@@ -187,7 +187,7 @@ let pve = { mode: 'off', punish: [], teleport: false, bleed: false, hitWarnings:
 const PVE_MODE_TEXT = { off: 'Nothing happens on PvP.', strict: 'PvE everywhere: acts when a player hurts or kills another player.', mixed: 'PvE, except inside the PvP zones (PvP Zones tab).' };
 function showPvE() {
 	document.querySelectorAll('#setModal input[data-pveflag]').forEach(c => { c.checked = !!pve[c.dataset.pveflag]; });
-	document.querySelectorAll('#pvePunish input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
+	document.querySelectorAll('#setModal input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
 	document.getElementById('pveMode').value = pve.mode;
 	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as Strict until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
 	document.getElementById('zonesTab').hidden = pve.mode !== 'mixed';
@@ -207,28 +207,31 @@ function showPvE() {
 // block (its zones inside, down to End group) that folds open and closed
 // (kept per browser), then the zones in no group. Rows and groups are added,
 // moved or removed and values changed; a field being typed in is left alone.
+// A group's color is one of the Flows step colors, picked by its ID (as
+// player arrows are by GUID), so it keeps it; a zone takes its group's (red
+// in none).
+const ZONE_COLORS = { purple: '#c58af9', blue: '#8ab4f8', yellow: '#fdd663', orange: '#fcad70', red: '#f28b82' };
+const ZONE_COLOR_NAMES = Object.keys(ZONE_COLORS);
+function groupColorName(id) { return ZONE_COLOR_NAMES[(Math.imul(id, 2654435761) >>> 16) % ZONE_COLOR_NAMES.length]; }
+function zoneColorName(z) { return z && z.group && pve.groups.some(x => x.id === z.group) ? groupColorName(z.group) : 'red'; }
+function zoneColor(z) { return ZONE_COLORS[zoneColorName(z)]; }
 const zClosed = new Set(layerPref('zoneGroupsClosed', '').split(',').filter(Boolean));
 function zoneRow(z) {
 	let row = document.querySelector('#setZones [data-zone="' + z.id + '"]');
 	if (!row) {
 		row = document.createElement('div');
 		row.className = 'zstep'; row.dataset.zone = z.id;
-		row.innerHTML = '<span class="znum"></span><div class="zsent"><span class="zpill zone">Zone</span>' +
+		row.innerHTML = '<span class="zgrip" draggable="true" title="Drag into a group" aria-hidden="true"></span><span class="znum"></span><div class="zsent"><span class="zpill">Zone</span>' +
 			'<input class="zname" data-zf="name" maxlength="40" placeholder="Zone name" aria-label="Zone name" title="The zone\'s name, shown on the map and in the enter and leave popups">' +
 			'<span class="w">radius</span><span class="unit"><input type="number" data-zf="radius" min="10" max="20000" step="1" aria-label="Radius in meters"><span>m</span></span>' +
-			'<span class="w">buffer</span><span class="unit"><input type="number" data-zf="buffer" min="0" max="100" step="1" aria-label="Buffer in percent" title="Added to its radius for the PvP check; 100% doubles it"><span>%</span></span>' +
-			'<select data-zf="group" aria-label="Group" title="Move it to another group"></select></div>' +
+			'<span class="w">buffer</span><span class="unit"><input type="number" data-zf="buffer" min="0" max="100" step="1" aria-label="Buffer in percent" title="Added to its radius for the PvP check; 100% doubles it"><span>%</span></span></div>' +
 			'<div class="ztools"><button type="button" data-zact="edit" title="Move or resize it on a map" aria-label="Edit zone">✎</button><button type="button" data-zact="show" title="Show it on the map" aria-label="Show zone">⌖</button><button type="button" data-zact="del" title="Remove" aria-label="Remove zone">✕</button></div>';
 	}
-	const n = row.querySelector('[data-zf="name"]'), rad = row.querySelector('[data-zf="radius"]'), buf = row.querySelector('[data-zf="buffer"]'), g = row.querySelector('[data-zf="group"]');
+	const n = row.querySelector('[data-zf="name"]'), rad = row.querySelector('[data-zf="radius"]'), buf = row.querySelector('[data-zf="buffer"]');
 	if (document.activeElement !== n) n.value = z.name;
+	row.querySelector('.zpill').className = 'zpill zc-' + zoneColorName(z);
 	if (document.activeElement !== rad) rad.value = Math.round(z.radius);
 	if (document.activeElement !== buf) buf.value = z.buffer || 0;
-	if (document.activeElement !== g) {
-		const opts = '<option value="0">No group</option>' + pve.groups.map(x => '<option value="' + x.id + '">' + esc(x.name) + '</option>').join('');
-		if (g.dataset.opts !== opts) { g.innerHTML = opts; g.dataset.opts = opts; }
-		g.value = z.group || 0;
-	}
 	return row;
 }
 function showZones() {
@@ -243,16 +246,19 @@ function showZones() {
 		if (!el) {
 			el = document.createElement('section');
 			el.className = 'zgroup'; el.dataset.group = g.id;
-			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-gact="fold"></button><div class="zsent"><span class="zpill group">Group</span>' +
+			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-gact="fold"></button><div class="zsent"><span class="zpill">Group</span>' +
 				'<input class="zname" data-gf="name" maxlength="40" placeholder="Group name" aria-label="Group name"><span class="w zcount"></span></div>' +
 				'<div class="ztools"><button type="button" class="zadd" data-gact="draw" title="Drag on the map from the center out">+ Zone</button><button type="button" data-gact="show" title="Show its zones on the map" aria-label="Show group">⌖</button>' +
 				'<button type="button" data-gact="del" title="Remove the group (its zones move to No group)" aria-label="Remove group">✕</button></div></div>' +
 				'<div class="zgbody"></div><div class="zgempty">No zones in this group yet: + Zone draws one.</div>' +
-				'<div class="zstep zjoint"><span class="znum"></span><div class="zsent"><span class="zpill group">End group</span></div></div>';
+				'<div class="zstep zjoint"><span class="zgrip"></span><span class="znum"></span><div class="zsent"><span class="zpill">End group</span></div></div>';
 			groups.appendChild(el);
 		}
 		const n = el.querySelector('[data-gf="name"]'), zs = pve.zones.filter(z => z.group === g.id), open = !zClosed.has(String(g.id)), fold = el.querySelector('.zfold');
 		if (document.activeElement !== n) n.value = g.name;
+		const col = groupColorName(g.id);
+		el.querySelectorAll('.zghead .zpill, .zjoint .zpill').forEach(p => { p.className = 'zpill zc-' + col; });
+		el.style.setProperty('--zc', ZONE_COLORS[col]);
 		el.classList.toggle('closed', !open);
 		fold.setAttribute('aria-expanded', open); fold.title = open ? 'Hide the zones inside' : 'Show the zones inside';
 		fold.textContent = open ? '▾' : '▸';
@@ -306,6 +312,44 @@ document.getElementById('setZones').addEventListener('click', e => {
 	else if (b.dataset.zact === 'edit') openZoneEdit(id);
 	else showZoneArea([z]);
 });
+// Dragging a zone by its dotted handle onto a group (head, zones or End
+// group, open or closed) puts it in that group; onto No group takes it out.
+let zDragId = 0;
+function zDropTarget(e) {
+	const g = e.target.closest('#pveZoneGroups [data-group]');
+	if (g) return { el: g, group: +g.dataset.group };
+	const l = e.target.closest('#pveZoneList');
+	return l ? { el: l, group: 0 } : null;
+}
+function zDropClear() { document.querySelectorAll('#setZones .zdrop').forEach(x => x.classList.remove('zdrop')); }
+const zPanel = document.getElementById('setZones');
+zPanel.addEventListener('dragstart', e => {
+	const grip = e.target.closest && e.target.closest('.zgrip'), row = grip && grip.closest('[data-zone]');
+	if (!row) return;
+	zDragId = +row.dataset.zone;
+	e.dataTransfer.effectAllowed = 'move';
+	e.dataTransfer.setData('text/plain', String(zDragId));
+	e.dataTransfer.setDragImage(row, 20, 20);
+	row.classList.add('dragging'); zPanel.classList.add('zdragging');
+});
+zPanel.addEventListener('dragend', () => {
+	zDragId = 0; zDropClear(); zPanel.classList.remove('zdragging');
+	zPanel.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging'));
+});
+zPanel.addEventListener('dragover', e => {
+	if (!zDragId) return;
+	const t = zDropTarget(e);
+	if (!t) { zDropClear(); return; }
+	e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+	if (!t.el.classList.contains('zdrop')) { zDropClear(); t.el.classList.add('zdrop'); }
+});
+zPanel.addEventListener('drop', e => {
+	const t = zDragId && zDropTarget(e), id = zDragId;
+	if (!t) return;
+	e.preventDefault(); zDropClear();
+	const z = pve.zones.find(x => x.id === id);
+	if (z && (z.group || 0) !== t.group) savePvE({ zones: pve.zones.map(x => x.id === id ? { ...x, group: t.group } : x) });
+});
 // drawPvPZone closes Settings for a drag on the map (view.js), the new zone
 // going into group g (0: none); addPvPZone keeps the circle drawn and opens
 // Settings again.
@@ -335,8 +379,9 @@ function drawZones() {
 	layerButton('zoneBtn', zonesOn, 'PvP zones');
 	if (!mixed || !zonesOn) return;
 	for (const z of pve.zones) {
-		if (z.buffer > 0) L.circle([z.z, z.x], { radius: z.radius * (1 + z.buffer / 100), color: '#f28b82', weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer);
-		L.circle([z.z, z.x], { radius: z.radius, color: '#f28b82', weight: 1.5, fillOpacity: 0.1, interactive: false }).addTo(zoneLayer);
+		const zc = zoneColor(z);
+		if (z.buffer > 0) L.circle([z.z, z.x], { radius: z.radius * (1 + z.buffer / 100), color: zc, weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer);
+		L.circle([z.z, z.x], { radius: z.radius, color: zc, weight: 1.5, fillOpacity: 0.1, interactive: false }).addTo(zoneLayer);
 		L.marker([z.z, z.x], { icon: L.divIcon({ className: 'emark', html: SKULL_SVG, iconSize: [0, 0] }), keyboard: false, interactive: false })
 			.bindTooltip(z.name, { permanent: true, direction: 'bottom', offset: [0, 10], className: 'zonetip' }).addTo(zoneLayer);
 	}
@@ -388,9 +433,10 @@ function drawZoneEdit() {
 		zMapPic = new PictureLayer({ bounds: [[P.N - P.L, P.W], [P.N, P.W + P.L]] }).addTo(zMap);
 		zMapPic.bringToBack();
 	}
+	zCircle.setStyle({ color: zoneColor(zEdit) });
 	zOthers.clearLayers();
 	for (const o of pve.zones) if (o.id !== zEdit.id)
-		L.circle([o.z, o.x], { radius: o.radius, color: '#f28b82', weight: 1, dashArray: '4 4', fillOpacity: 0.05, interactive: false })
+		L.circle([o.z, o.x], { radius: o.radius, color: zoneColor(o), weight: 1, dashArray: '4 4', fillOpacity: 0.05, interactive: false })
 			.bindTooltip(o.name, { permanent: true, direction: 'center', className: 'zonetip' }).addTo(zOthers);
 	const r = zEdit.radius * 1.8;
 	zMap.fitBounds([[zEdit.z - r, zEdit.x - r], [zEdit.z + r, zEdit.x + r]], { animate: false });
