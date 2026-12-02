@@ -374,15 +374,17 @@ function drawZones() {
 	if (!map) return;
 	if (!zoneLayer) zoneLayer = L.layerGroup().addTo(map);
 	zoneLayer.clearLayers();
+	// Outside Hybrid mode the zones don't count: drawn gray, so admins still see them.
 	const mixed = pve.mode === 'mixed';
-	document.getElementById('zoneBtn').hidden = !mixed;
-	layerButton('zoneBtn', zonesOn, 'PvP zones');
-	if (!mixed || !zonesOn) return;
+	document.getElementById('zoneBtn').hidden = !pve.zones.length;
+	layerButton('zoneBtn', zonesOn, 'PvP Zones', mixed ? 'Show the PvP zones' : 'Show the PvP zones (inactive: PvP/PvE Settings isn\'t on Hybrid)');
+	if (!zonesOn) return;
+	const skull = mixed ? SKULL_SVG : skullSVG(ZONE_OFF);
 	for (const z of pve.zones) {
-		const zc = zoneColor(z);
+		const zc = mixed ? zoneColor(z) : ZONE_OFF;
 		if (z.buffer > 0) L.circle([z.z, z.x], { radius: z.radius * (1 + z.buffer / 100), color: zc, weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer);
 		L.circle([z.z, z.x], { radius: z.radius, color: zc, weight: 1.5, fillOpacity: 0.1, interactive: false }).addTo(zoneLayer);
-		L.marker([z.z, z.x], { icon: L.divIcon({ className: 'emark', html: SKULL_SVG, iconSize: [0, 0] }), keyboard: false, interactive: false })
+		L.marker([z.z, z.x], { icon: L.divIcon({ className: 'emark', html: skull, iconSize: [0, 0] }), keyboard: false, interactive: false })
 			.bindTooltip(z.name, { permanent: true, direction: 'bottom', offset: [0, 10], className: 'zonetip' }).addTo(zoneLayer);
 	}
 }
@@ -474,14 +476,18 @@ async function saveZoneEdit() {
 }
 
 async function loadPvE() {
-	try { pve = await api('GET', '/api/mod/pve'); showPvE(); } catch (e) { }
+	try { pve = await api('GET', '/api/mod/pve'); pveLoaded = true; showPvE(); } catch (e) { }
 }
+// pveLoaded: nothing is saved before the settings have loaded, so a change
+// made too soon can't save the page's empty defaults over the zones.
+let pveLoaded = false;
 async function savePvE(change) {
 	const err = document.getElementById('setErr'), m = document.getElementById('pveBan');
 	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: document.getElementById('pveMode').value, ...change, reason: document.getElementById('pveReason').value.trim() };
 	const mins = Number(m.value);
 	if (!Number.isInteger(mins) || mins < 0 || mins > 525600) { m.classList.add('bad'); err.textContent = 'Ban minutes are 0 (permanent) to 525600.'; return; }
 	next.banMinutes = mins;
+	if (!pveLoaded) { err.textContent = 'Still loading the settings; try again in a moment.'; showPvE(); return; }
 	err.textContent = '';
 	try { pve = await api('POST', '/api/mod/pve', next); }
 	catch (e) { err.textContent = e.message; }
