@@ -55,8 +55,8 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .inl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .inl button { margin: 0; }
 #setModal p.muted { margin: 8px 0; font-size: 12.5px; }
-/* PvE tab: cards in two columns (Mode, victim, attacker and Always left, each
-   at least 120px tall; punishments right, as tall as the left column), one column when narrow. */
+/* PvE tab: cards in two columns (Mode, victim, attacker and On PvE Kill left; punishments right,
+   as tall as the left column), one column when narrow. */
 .pvegrid:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px;
 	grid-template-areas: "mode pun" "vic pun" "att pun" "alw pun"; grid-auto-rows: minmax(120px, auto); align-items: stretch; }
 .pvegrid .pv-mode { grid-area: mode; } .pvegrid .pv-pun { grid-area: pun; }
@@ -71,6 +71,9 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .pvechk { display: grid; grid-template-columns: 16px 104px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 13px; line-height: 18px; cursor: pointer; }
 .pvechk input { width: 16px; height: 16px; margin: 1px 0 0; }
 .pvechk .muted { font-size: 12.5px; }
+.pvechk.stack { grid-template-columns: 16px minmax(0, 1fr); }
+.pvechk.stack input { grid-row: span 2; }
+.pvechk.stack .muted { grid-column: 2; }
 .pvefield { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
 .pvefield > label { min-width: 56px; }
 .pvefield > input:not([type=number]) { flex: 1; min-width: 160px; max-width: 320px; }
