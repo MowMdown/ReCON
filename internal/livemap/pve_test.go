@@ -12,7 +12,7 @@ func pveSetup(t *testing.T, s PvESettings) {
 	setup(t)
 	reset := func() {
 		pve.Lock()
-		pve.s, pve.warned, pve.cut, pve.comp, pve.ruin, pve.inZone, pve.kick, pve.ban = PvESettings{}, nil, nil, nil, nil, nil, nil, nil
+		pve.s, pve.warned, pve.cut, pve.comp, pve.ruin, pve.inZone, pve.noticeAt, pve.kick, pve.ban = PvESettings{}, nil, nil, nil, nil, nil, nil, nil, nil
 		pve.Unlock()
 	}
 	reset()
@@ -66,7 +66,7 @@ func TestPvEHitsWarnAndCut(t *testing.T) {
 		}
 		return pveDid(steamA, seen)
 	}
-	msg := "message PvP is against the server rules. Stop attacking players."
+	msg := "message No Killing Allowed"
 	if got := step(0, hit(steamA, steamB, 80)); !slices.Equal(got, []string{msg, "curse bleed"}) {
 		t.Fatalf("first hit: %v", got)
 	}
@@ -98,7 +98,7 @@ func TestPvEPunishes(t *testing.T) {
 	req := syncReq(a, b)
 	req.Events = []Event{{Type: "kill", Killer: steamA, Victim: steamB, Cause: "player"}}
 	Sync(req, now)
-	want := []string{"message PvP is against the server rules. You were drained.", "set blood", "set water", "set energy"}
+	want := []string{"message Stats Drained", "set blood", "set water", "set energy"}
 	if got := pveDid(steamA, seen); !slices.Equal(got, want) {
 		t.Fatalf("drain: %v", got)
 	}
@@ -172,7 +172,7 @@ func TestPvERespawnTeleport(t *testing.T) {
 	}
 	b.Alive = true // respawned
 	Sync(syncReq(a, b), now.Add(3*time.Second))
-	if got := pveDid(steamB, seen); !slices.Equal(got, []string{"message Teleporting you in 5..."}) {
+	if got := pveDid(steamB, seen); !slices.Equal(got, []string{"message Returning you in 5..."}) {
 		t.Fatalf("on respawn: %v", got)
 	}
 	Sync(syncReq(a, b), now.Add(5*time.Second))
@@ -249,20 +249,52 @@ func TestPvEZoneNotices(t *testing.T) {
 		Sync(syncReq(PlayerState{SteamID: steamA, Name: "A", Alive: true, X: x, Z: 1000}), now.Add(time.Duration(sec)*time.Second))
 		return pveDid(steamA, seen)
 	}
+	in, out := []string{"message Entering PvP Zone"}, []string{"message Leaving PvP Zone"}
 	if got := at(0, 1500); len(got) != 0 {
 		t.Fatalf("outside: %v", got)
 	}
 	if got := at(1, 1150); len(got) != 0 {
-		t.Fatalf("in the buffer only (notices use the zone's own edge): %v", got)
+		t.Fatalf("in the buffer only: %v", got)
 	}
-	if got := at(2, 1050); !slices.Equal(got, []string{"message You entered the PvP zone Tisy. PvP is allowed here."}) {
+	if got := at(2, 1050); !slices.Equal(got, in) {
+		t.Fatalf("entering the zone: %v", got)
+	}
+	// Back and forth over the zone's edge, inside the buffer: nothing.
+	for i, x := range []float64{1150, 1050, 1190, 1099} {
+		if got := at(3+i, x); len(got) != 0 {
+			t.Fatalf("walking the edge (%v): %v", x, got)
+		}
+	}
+	if got := at(8, 1250); !slices.Equal(got, out) {
+		t.Fatalf("leaving the buffer: %v", got)
+	}
+	if got := at(9, 1150); len(got) != 0 {
+		t.Fatalf("back in the buffer only: %v", got)
+	}
+}
+
+func TestPvEZoneNoticesWaitWithoutBuffer(t *testing.T) {
+	pveSetup(t, PvESettings{Mode: pveMixed, Zones: []PvPZone{{Name: "Tisy", X: 1000, Z: 1000, Radius: 100}}, ZoneNotices: true})
+	now := time.Now()
+	seen := map[int]bool{}
+	at := func(sec int, x float64) []string {
+		Sync(syncReq(PlayerState{SteamID: steamA, Name: "A", Alive: true, X: x, Z: 1000}), now.Add(time.Duration(sec)*time.Second))
+		return pveDid(steamA, seen)
+	}
+	if got := at(0, 1050); !slices.Equal(got, []string{"message Entering PvP Zone"}) {
 		t.Fatalf("entering: %v", got)
 	}
-	if got := at(3, 1060); len(got) != 0 {
-		t.Fatalf("still in: %v", got)
+	if got := at(1, 1150); len(got) != 0 {
+		t.Fatalf("out within the wait: %v", got)
 	}
-	if got := at(4, 1300); !slices.Equal(got, []string{"message You left the PvP zone Tisy."}) {
-		t.Fatalf("leaving: %v", got)
+	if got := at(2, 1050); len(got) != 0 {
+		t.Fatalf("in again within the wait: %v", got)
+	}
+	if got := at(5, 1150); len(got) != 0 {
+		t.Fatalf("out again within the wait: %v", got)
+	}
+	if got := at(10, 1150); !slices.Equal(got, []string{"message Leaving PvP Zone"}) {
+		t.Fatalf("still out once the wait is over: %v", got)
 	}
 }
 

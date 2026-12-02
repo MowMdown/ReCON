@@ -26,14 +26,17 @@ var pvePunishments = map[string]bool{"kill": true, "legs": true, "knockout": tru
 const (
 	pveWarnEvery     = 5 * time.Second  // hit warnings: one per attacker per round (fixed)
 	pveCutEvery      = time.Second      // PvP bleed: one cut per second of hits
-	pveCountdown     = 5 * time.Second  // "Teleporting you in 5..."
+	pveCountdown     = 5 * time.Second  // "Returning you in 5..."
+	pveNoticeEvery   = 10 * time.Second // zone notices with no buffer: one per player per 10 s
 	pveCompKeep      = 30 * time.Minute // a death's teleport waits this long for a respawn
 	pveRuinWait      = 30 * time.Second // ruin waits this long for the killer's inventory
 	pveDefaultReason = "PvP is against server rules"
 	pveMaxReason     = 200
 	pveMaxBanMinutes = 525600 // a year
-	pveTitle         = "PvE Server"
-	pveZoneTitle     = "PvP Zone"
+	// Popup titles.
+	pveWarnTitle     = "Warning"
+	pvePunishTitle   = "Punished"
+	pveTeleportTitle = "Teleport"
 	pveMaxZones      = 50
 	pveMaxZoneName   = 40
 	pveMinRadius     = 10
@@ -81,14 +84,15 @@ type pveComp struct {
 
 var pve struct {
 	sync.Mutex
-	s      PvESettings
-	warned map[string]time.Time // attacker GUID: last hit warning
-	cut    map[string]time.Time // attacker GUID: last bleed cut
-	comp   map[string]*pveComp  // victim GUID
-	ruin   map[string]time.Time // killer GUID: asked for their inventory then
-	inZone map[string]int       // player GUID: the zone they are in (0: none), for notices
-	kick   func(guid, reason string) error
-	ban    func(guid, name string, minutes int, reason string) error
+	s        PvESettings
+	warned   map[string]time.Time // attacker GUID: last hit warning
+	cut      map[string]time.Time // attacker GUID: last bleed cut
+	comp     map[string]*pveComp  // victim GUID
+	ruin     map[string]time.Time // killer GUID: asked for their inventory then
+	inZone   map[string]int       // player GUID: the zone they were last told they are in
+	noticeAt map[string]time.Time // player GUID: their last zone notice
+	kick     func(guid, reason string) error
+	ban      func(guid, name string, minutes int, reason string) error
 }
 
 // PvE is the current PvE settings.
@@ -254,9 +258,9 @@ func pveQueue(guid string, c Command, now time.Time) {
 	state.Unlock()
 }
 
-// pveTell shows guid a PvE popup.
-func pveTell(guid, text string, secs float64, now time.Time) {
-	pveQueue(guid, Command{Action: "message", Title: pveTitle, Text: text, Seconds: secs}, now)
+// pveTell shows guid a popup.
+func pveTell(guid, title, text string, secs float64, now time.Time) {
+	pveQueue(guid, Command{Action: "message", Title: title, Text: text, Seconds: secs}, now)
 }
 
 // runPvE acts on a sync's events and players (state isn't locked).
@@ -265,7 +269,7 @@ func runPvE(players map[string]Player, events []Event, now time.Time) {
 	s := pveCopy(pve.s)
 	if pve.warned == nil {
 		pve.warned, pve.cut, pve.comp, pve.ruin = map[string]time.Time{}, map[string]time.Time{}, map[string]*pveComp{}, map[string]time.Time{}
-		pve.inZone = map[string]int{}
+		pve.inZone, pve.noticeAt = map[string]int{}, map[string]time.Time{}
 	}
 	pve.Unlock()
 	if s.Mode != pveStrict && s.Mode != pveMixed {
@@ -273,6 +277,7 @@ func runPvE(players map[string]Player, events []Event, now time.Time) {
 		clear(pve.comp)
 		clear(pve.ruin)
 		clear(pve.inZone)
+		clear(pve.noticeAt)
 		pve.Unlock()
 		return
 	}
@@ -281,6 +286,7 @@ func runPvE(players map[string]Player, events []Event, now time.Time) {
 	} else {
 		pve.Lock()
 		clear(pve.inZone)
+		clear(pve.noticeAt)
 		pve.Unlock()
 	}
 	// Who killed whom this sync: those hits don't warn.
@@ -347,44 +353,56 @@ func zoneAt(zones []PvPZone, x, z, grow float64) *PvPZone {
 	return nil
 }
 
-// pveZoneNotices tells live players when they enter or leave a PvP zone
-// (its own edge, not the buffer's).
+// pveZoneNotices tells live players when they enter or leave a PvP zone.
+// They enter at the zone's own edge and leave at the buffer's, so walking
+// the edge doesn't repeat it; with no buffer, a player gets one notice per
+// pveNoticeEvery at most (a change in the meantime is told after it).
 func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
-	names := map[int]string{}
+	zones := map[int]PvPZone{}
 	for _, z := range s.Zones {
-		names[z.ID] = z.Name
+		zones[z.ID] = z
 	}
+	grow := 1 + float64(s.Buffer)/100
 	type notice struct{ guid, text string }
 	var out []notice
 	pve.Lock()
-	for g := range pve.inZone {
-		if _, on := players[g]; !on || names[pve.inZone[g]] == "" {
-			delete(pve.inZone, g) // gone, or their zone was removed
+	for g, id := range pve.inZone {
+		if _, on := players[g]; !on {
+			delete(pve.inZone, g) // gone: back in a zone is a fresh enter
+			delete(pve.noticeAt, g)
+		} else if _, ok := zones[id]; !ok {
+			delete(pve.inZone, g) // their zone was removed
 		}
 	}
 	for g, p := range players {
 		if !bool(p.Alive) {
 			continue
 		}
+		was := pve.inZone[g]
 		id := 0
-		if z := zoneAt(s.Zones, p.X, p.Z, 1); z != nil {
+		if z, ok := zones[was]; was != 0 && ok && zoneAt([]PvPZone{z}, p.X, p.Z, grow) != nil {
+			id = was // still within its buffer
+		} else if z := zoneAt(s.Zones, p.X, p.Z, 1); z != nil {
 			id = z.ID
 		}
-		was := pve.inZone[g]
 		if id == was {
 			continue
 		}
+		if s.Buffer == 0 && now.Sub(pve.noticeAt[g]) < pveNoticeEvery {
+			continue // told again once the wait is over, if it still holds
+		}
+		pve.noticeAt[g] = now
 		if id == 0 {
 			delete(pve.inZone, g)
-			out = append(out, notice{g, "You left the PvP zone " + names[was] + "."})
+			out = append(out, notice{g, "Leaving PvP Zone"})
 			continue
 		}
 		pve.inZone[g] = id
-		out = append(out, notice{g, "You entered the PvP zone " + names[id] + ". PvP is allowed here."})
+		out = append(out, notice{g, "Entering PvP Zone"})
 	}
 	pve.Unlock()
 	for _, n := range out {
-		pveQueue(n.guid, Command{Action: "message", Title: pveZoneTitle, Text: n.text, Seconds: 6}, now)
+		pveTell(n.guid, pveWarnTitle, n.text, 6, now)
 	}
 }
 
@@ -401,7 +419,7 @@ func pveHit(s PvESettings, attacker string, fatal bool, now time.Time) {
 	}
 	pve.Unlock()
 	if warn {
-		pveTell(attacker, "PvP is against the server rules. Stop attacking players.", 5, now)
+		pveTell(attacker, pveWarnTitle, "No Killing Allowed", 5, now)
 	}
 	if cut {
 		// At 15 cuts the mod has nowhere to cut and says so; once one is
@@ -422,6 +440,11 @@ func pveKill(s PvESettings, killer, victim string, e Event, players map[string]P
 	pve.comp[victim] = &pveComp{died: now, x: e.X, y: e.Y, z: e.Z}
 	pve.Unlock()
 }
+
+// pvePunishText is the "Punished" popup's text for each punishment (kick
+// and ban show their reason instead).
+var pvePunishText = map[string]string{"kill": "Instant Death", "legs": "Broken Legs", "knockout": "Unconscious", "freeze": "Frozen",
+	"ruin": "Gear Ruined", "drain": "Stats Drained", "warn": "Warning"}
 
 // pvePunish does punishment p to the killer. Only a ban reaches one who is
 // dead or offline; the rest are skipped.
@@ -444,25 +467,21 @@ func pvePunish(s PvESettings, p, killer, name string, players map[string]Player,
 		log.Printf("pve: %s isn't online and alive; %s skipped", killer, p)
 		return
 	}
-	why := "PvP is against the server rules. "
+	if text := pvePunishText[p]; text != "" {
+		pveTell(killer, pvePunishTitle, text, 8, now)
+	}
 	switch p {
 	case "kill":
-		pveTell(killer, why+"You were killed.", 8, now)
 		pveQueue(killer, Command{Action: "kill"}, now)
 	case "legs", "knockout":
-		pveTell(killer, why+map[string]string{"legs": "Your legs were broken.", "knockout": "You were knocked out."}[p], 8, now)
 		pveQueue(killer, Command{Action: "curse", Text: p}, now)
 	case "freeze":
-		pveTell(killer, why+"You are frozen until an admin lets you go.", 10, now)
 		pveQueue(killer, Command{Action: "freeze", Value: 1}, now)
 	case "ruin":
-		pveTell(killer, why+"Your gear was ruined.", 8, now)
 		Watch(killer, now)
 		pve.Lock()
 		pve.ruin[killer] = now
 		pve.Unlock()
-	case "warn":
-		pveTell(killer, why+"This is your warning.", 10, now)
 	case "kick":
 		if kick != nil {
 			go func() {
@@ -472,7 +491,6 @@ func pvePunish(s PvESettings, p, killer, name string, players map[string]Player,
 			}()
 		}
 	case "drain":
-		pveTell(killer, why+"You were drained.", 8, now)
 		pveQueue(killer, Command{Action: "set", Stat: "blood", Value: 2501}, now)
 		pveQueue(killer, Command{Action: "set", Stat: "water", Value: 0}, now)
 		pveQueue(killer, Command{Action: "set", Stat: "energy", Value: 0}, now)
@@ -552,7 +570,7 @@ func pveRespawns(players map[string]Player, now time.Time) {
 	}
 	pve.Unlock()
 	for _, g := range tell {
-		pveTell(g, "Teleporting you in 5...", 5, now)
+		pveTell(g, pveTeleportTitle, "Returning you in 5...", 5, now)
 	}
 	for i, c := range send {
 		pveQueue(to[i], Command{Action: "teleport", X: c.x, Y: c.y, Z: c.z}, now)
