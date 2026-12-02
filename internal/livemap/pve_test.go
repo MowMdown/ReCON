@@ -113,7 +113,7 @@ func TestPvEPunishes(t *testing.T) {
 	// A ban reaches them anyway, with the default reason.
 	banned := make(chan string, 1)
 	pve.Lock()
-	pve.s.Punish, pve.s.BanMinutes = []string{"ban"}, 60
+	pve.s.Punish, pve.s.Always, pve.s.BanMinutes = nil, "ban", 60
 	pve.ban = func(g, name string, minutes int, reason string) error {
 		banned <- g + " " + name + " " + reason
 		if minutes != 60 {
@@ -133,13 +133,13 @@ func TestPvEPunishes(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("no ban")
 	}
-	// Kick and ban aren't in the random pick: they come every time,
+	// Always (here a kick) isn't in the random pick: they come every time,
 	// after it (a kick once the punishment has had time to land).
 	kicked := make(chan string, 1)
 	pveKickWait = 50 * time.Millisecond
 	t.Cleanup(func() { pveKickWait = 3 * time.Second })
 	pve.Lock()
-	pve.s.Punish = []string{"kick", "drain"}
+	pve.s.Punish, pve.s.Always = []string{"drain"}, "kick"
 	pve.kick = func(g, reason string) error { kicked <- g; return nil }
 	pve.Unlock()
 	a.Alive = true
@@ -220,8 +220,9 @@ func TestPvESettingsChecked(t *testing.T) {
 			t.Errorf("%+v passed", s)
 		}
 	}
-	s := PvESettings{Punish: []string{"kick", "kick", "ban"}, Reason: "  no  "}
-	if err := checkPvE(&s); err != nil || !slices.Equal(s.Punish, []string{"kick", "ban"}) || s.Reason != "no" {
+	// Freeze, kick and ban checked in the old list become Always: the strongest.
+	s := PvESettings{Punish: []string{"kick", "kill", "kill", "ban", "freeze"}, Reason: "  no  "}
+	if err := checkPvE(&s); err != nil || !slices.Equal(s.Punish, []string{"kill"}) || s.Always != "ban" || s.Reason != "no" {
 		t.Errorf("%+v, %v", s, err)
 	}
 }
@@ -351,7 +352,7 @@ func TestPvEZoneNoticesTouchingZonesAreOne(t *testing.T) {
 }
 
 func TestPvEZonesChecked(t *testing.T) {
-	for _, s := range []PvESettings{{Mode: "pvp"}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 50, Buffer: 101}}}, {Zones: []PvPZone{{X: 0, Z: 5, Radius: 50}}}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 5}}}} {
+	for _, s := range []PvESettings{{Mode: "pvp"}, {Always: "kill"}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 50, Buffer: 101}}}, {Zones: []PvPZone{{X: 0, Z: 5, Radius: 50}}}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 5}}}} {
 		if checkPvE(&s) == nil {
 			t.Errorf("%+v passed", s)
 		}

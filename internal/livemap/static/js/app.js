@@ -183,8 +183,9 @@ async function saveRaidCool() {
 }
 
 // PvE mode (pve.go): the settings as last saved.
-let pve = { mode: 'off', punish: [], teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0, zones: [], groups: [], zoneNotices: false };
+let pve = { mode: 'off', punish: [], always: '', teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0, zones: [], groups: [], zoneNotices: false };
 const PVE_MODE_TEXT = { off: 'PvP is allowed everywhere; nothing here acts.', strict: 'PvE everywhere: acts when a player hurts or kills another player.', mixed: 'PvE, except inside the PvP zones (PvP Zones tab).' };
+const PVE_ALWAYS_TEXT = { '': 'Only the punishment.', freeze: 'Held in place until an admin unfreezes them, or they log out or die.', kick: 'Kicked with the reason below, 3 s after the punishment.', ban: 'Banned with the reason and duration below, 3 s after the punishment.' };
 function showPvE() {
 	document.querySelectorAll('#setModal input[data-pveflag]').forEach(c => { c.checked = !!pve[c.dataset.pveflag]; });
 	document.querySelectorAll('#setModal input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
@@ -193,9 +194,12 @@ function showPvE() {
 	document.getElementById('zonesTab').hidden = pve.mode !== 'mixed';
 	if (pve.mode !== 'mixed' && setTab === 'zones') showSetTab('pve');
 	// The reason and ban time only with Kick or Ban checked.
-	const kick = pve.punish.includes('kick'), ban = pve.punish.includes('ban');
-	document.getElementById('pveKickBan').hidden = !kick && !ban;
-	document.getElementById('pveBanRow').hidden = !ban;
+	// On Kill: the reason with Kick or Ban, the duration with Ban.
+	const al = document.getElementById('pveAlways');
+	if (document.activeElement !== al) al.value = pve.always || '';
+	document.getElementById('pveAlwaysText').textContent = PVE_ALWAYS_TEXT[pve.always || ''];
+	document.getElementById('pveKickBan').hidden = pve.always !== 'kick' && pve.always !== 'ban';
+	document.getElementById('pveBanRow').hidden = pve.always !== 'ban';
 	const r = document.getElementById('pveReason'), m = document.getElementById('pveBan');
 	if (document.activeElement !== r) r.value = pve.reason === 'PvP is against server rules' ? '' : pve.reason;
 	if (document.activeElement !== m) m.value = pve.banMinutes;
@@ -455,7 +459,7 @@ async function loadPvE() {
 let pveLoaded = false;
 async function savePvE(change) {
 	const err = document.getElementById('setErr'), m = document.getElementById('pveBan');
-	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: document.getElementById('pveMode').value, ...change, reason: document.getElementById('pveReason').value.trim() };
+	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: document.getElementById('pveMode').value, always: document.getElementById('pveAlways').value, ...change, reason: document.getElementById('pveReason').value.trim() };
 	const mins = Number(m.value);
 	if (!Number.isInteger(mins) || mins < 0 || mins > 525600) { m.classList.add('bad'); err.textContent = 'Ban minutes are 0 (permanent) to 525600.'; return; }
 	next.banMinutes = mins;

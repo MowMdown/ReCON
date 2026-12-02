@@ -280,21 +280,18 @@
 				<label class="pvechk"><input type="checkbox" data-punish="kill"><span>Instant death</span><span class="muted">Killed on the spot.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="legs"><span>Broken legs</span><span class="muted">Both legs broken; they fall prone.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="knockout"><span>Unconscious</span><span class="muted">Knocked out; they wake up as usual.</span></label>
-				<label class="pvechk"><input type="checkbox" data-punish="freeze"><span>Frozen</span><span class="muted">Held in place until an admin unfreezes them, or they log out or die.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="ruin"><span>Ruin all gear</span><span class="muted">Everything they carry is set to Ruined.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="drain"><span>Vampire</span><span class="muted">Blood 2501, food and water 0. Health stays.</span></label>
 			</div>
 		</section>
-		<section class="pvecard pv-alw"><h3>Always <span class="sub">Every checked one, on each kill, after the punishment.</span></h3>
-			<div class="pvelist">
-				<label class="pvechk"><input type="checkbox" data-punish="kick"><span>Kick</span><span class="muted">Kicked with the reason below.</span></label>
-				<label class="pvechk"><input type="checkbox" data-punish="ban"><span>Ban</span><span class="muted">Banned with the reason and time below.</span></label>
-			</div>
+		<section class="pvecard pv-alw"><h3>On Kill <span class="sub">Done on every PvP kill, after the punishment.</span></h3>
+			<div class="pvefield"><select id="pveAlways" aria-label="On kill" onchange="savePvE()"><option value="">Nothing</option><option value="freeze">Frozen</option><option value="kick">Kick</option><option value="ban">Ban</option></select></div>
+			<span class="muted pvemodetext" id="pveAlwaysText"></span>
 			<div class="pvesub" id="pveKickBan" hidden>
 				<div class="pvefield"><label for="pveReason">Reason</label>
 					<input id="pveReason" maxlength="200" placeholder="PvP is against server rules" autocomplete="off" onchange="savePvE()"></div>
-				<div class="pvefield" id="pveBanRow"><label for="pveBan">Ban for</label>
-					<span class="unit"><input id="pveBan" type="number" min="0" max="525600" step="1" onchange="savePvE()"><span>min</span></span><span class="muted">0 is permanent.</span></div>
+				<div class="pvefield" id="pveBanRow"><label for="pveBan">Duration</label>
+					<span class="unit"><input id="pveBan" type="number" min="0" max="525600" step="1" onchange="savePvE()"><span>min</span></span><span class="muted">0 = permanent</span></div>
 			</div>
 		</section>
 		<section class="pvecard pv-vic"><h3>Victim</h3>
