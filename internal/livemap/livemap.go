@@ -84,6 +84,10 @@ func Start(h Host) error {
 	if h.DB == nil || h.RCONPassword == nil || h.AddRoute == nil || h.Page == nil {
 		return errors.New("recon-mod: ReCON didn't give the Live Map its database, RCON password, routes or pages")
 	}
+	// The database first: the settings below are read from it (this used to
+	// be set later, by openKills, so they were never read and the first save
+	// in Settings wrote the defaults over them, PvP zones included).
+	db = h.DB
 	// Inventories saved at death and last known ones are the mod's files
 	// now (recon-mod 1.0.7): ReCON's old tables go.
 	if _, err := h.DB.Exec(`DROP TABLE IF EXISTS inventory_saves; DROP TABLE IF EXISTS last_inventory`); err != nil {

@@ -205,3 +205,35 @@ func TestBundleServesETag(t *testing.T) {
 		t.Errorf("repeat with the ETag: %d, want 304", rec.Code)
 	}
 }
+
+// Start reads the saved settings: PvP zones and raid alerts survive a
+// restart (a fresh process, where db isn't set yet).
+func TestStartLoadsSavedSettings(t *testing.T) {
+	setup(t)
+	openTestDB(t)
+	if err := openMapState(db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('pve', '{"mode":"mixed","zones":[{"id":1,"name":"Tisy","x":1000,"z":1000,"radius":100,"buffer":10}]}'), ('raidAlerts', '1')`); err != nil {
+		t.Fatal(err)
+	}
+	d := db
+	db = nil
+	raidAlerts.Store(false)
+	pve.Lock()
+	pve.s = PvESettings{}
+	pve.Unlock()
+	t.Cleanup(func() { db = d })
+	mux := http.NewServeMux()
+	if err := Start(Host{DB: d, RCONPassword: func() string { return "" }, AddRoute: func(p string, h http.HandlerFunc) { mux.HandleFunc(p, h) },
+		AddNavLink: func(key, label, href string) {}, AddQuiet: func(func(*http.Request) bool) {},
+		Page: func(fs.FS, string) http.HandlerFunc { return func(http.ResponseWriter, *http.Request) {} }}); err != nil {
+		t.Fatal(err)
+	}
+	if s := PvE(); s.Mode != pveMixed || len(s.Zones) != 1 || s.Zones[0].Name != "Tisy" || s.Zones[0].Buffer != 10 {
+		t.Errorf("PvE after a restart: %+v", s)
+	}
+	if !RaidAlerts() {
+		t.Error("raid alerts were lost on restart")
+	}
+}
