@@ -20,16 +20,12 @@ import (
 	"time"
 )
 
-// Punishments: on a PvP death one of the checked ones is picked at random,
-// then the Always one (PvESettings.Always), if set, is done too.
+// Punishments: On Kill (PvESettings.Always) is one choice: nothing, punish
+// (one of the checked punishments, picked at random), or freeze, kick or ban.
 var pvePunishments = map[string]bool{"kill": true, "legs": true, "knockout": true, "ruin": true, "drain": true}
 
-// pveAlways are what Always can be ("": nothing), strongest last.
+// pveAlways are the On Kill actions besides punish ("": nothing), strongest last.
 var pveAlways = []string{"freeze", "kick", "ban"}
-
-// pveKickWait gives the random punishment time to reach the mod before a kick
-// or ban takes the killer off the server.
-var pveKickWait = 3 * time.Second
 
 const (
 	pveWarnEvery     = 5 * time.Second  // hit warnings: one per attacker per round (fixed)
@@ -85,7 +81,7 @@ type PvESettings struct {
 	Groups      []PvPGroup `json:"groups"`      // the zones' groups
 	ZoneNotices bool       `json:"zoneNotices"` // mixed: tell a player when they enter or leave a zone
 	Punish      []string   `json:"punish"`      // the punishments to pick from
-	Always      string     `json:"always"`      // done on every kill too: "", freeze, kick or ban
+	Always      string     `json:"always"`      // On Kill: "" (nothing), punish, freeze, kick or ban
 	Teleport    bool       `json:"teleport"`    // put the victim back where they died
 	Bleed       bool       `json:"bleed"`       // every PvP hit cuts the attacker
 	HitWarnings bool       `json:"hitWarnings"` // warn an attacker when they hit a player
@@ -144,7 +140,7 @@ func checkPvE(s *PvESettings) error {
 		}
 		if i := slices.Index(pveAlways, p); i >= 0 {
 			// Once checkboxes in the list: now Always, the strongest one checked.
-			if slices.Index(pveAlways, s.Always) < i {
+			if s.Always != "punish" && slices.Index(pveAlways, s.Always) < i {
 				s.Always = p
 			}
 			continue
@@ -158,8 +154,8 @@ func checkPvE(s *PvESettings) error {
 		}
 	}
 	s.Punish = out
-	if s.Always != "" && !slices.Contains(pveAlways, s.Always) {
-		return errors.New("Always is nothing, freeze, kick or ban")
+	if s.Always != "" && s.Always != "punish" && !slices.Contains(pveAlways, s.Always) {
+		return errors.New("On Kill is nothing, punish, freeze, kick or ban")
 	}
 	s.Reason = strings.TrimSpace(s.Reason)
 	if len(s.Reason) > pveMaxReason {
@@ -536,13 +532,13 @@ func pveHit(s PvESettings, attacker string, fatal bool, now time.Time) {
 
 // pveKill punishes the killer and sets up the victim's teleport back.
 func pveKill(s PvESettings, killer, victim string, e Event, players map[string]Player, now time.Time) {
-	wait := time.Duration(0)
-	if len(s.Punish) > 0 {
-		pvePunish(s, s.Punish[rand.IntN(len(s.Punish))], killer, e.KillerName, players, now, 0)
-		wait = pveKickWait
-	}
-	if s.Always != "" {
-		pvePunish(s, s.Always, killer, e.KillerName, players, now, wait)
+	switch {
+	case s.Always == "punish":
+		if len(s.Punish) > 0 {
+			pvePunish(s, s.Punish[rand.IntN(len(s.Punish))], killer, e.KillerName, players, now, 0)
+		}
+	case s.Always != "":
+		pvePunish(s, s.Always, killer, e.KillerName, players, now, 0)
 	}
 	if !s.Teleport {
 		return

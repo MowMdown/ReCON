@@ -275,7 +275,7 @@
 			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="strict">PvE Only</option><option value="mixed">Hybrid</option></select></div>
 			<span class="muted pvemodetext" id="pveModeText"></span>
 		</section>
-		<section class="pvecard pv-pun"><h3>Punishment <span class="sub">One of the checked ones, picked at random for each kill.</span></h3>
+		<section class="pvecard pv-pun"><h3>Punishment <span class="sub">With On Kill set to Punish, one of the checked ones, picked at random for each kill.</span></h3>
 			<div class="pvelist" id="pvePunish">
 				<label class="pvechk"><input type="checkbox" data-punish="kill"><span>Instant death</span><span class="muted">Killed on the spot.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="legs"><span>Broken legs</span><span class="muted">Both legs broken; they fall prone.</span></label>
@@ -284,8 +284,8 @@
 				<label class="pvechk"><input type="checkbox" data-punish="drain"><span>Vampire</span><span class="muted">Blood 2501, food and water 0. Health stays.</span></label>
 			</div>
 		</section>
-		<section class="pvecard pv-alw"><h3>On Kill <span class="sub">Done on every PvP kill, after the punishment.</span></h3>
-			<div class="pvefield"><select id="pveAlways" aria-label="On kill" onchange="savePvE()"><option value="">Nothing</option><option value="freeze">Frozen</option><option value="kick">Kick</option><option value="ban">Ban</option></select></div>
+		<section class="pvecard pv-alw"><h3>On Kill <span class="sub">Actions against players killing outside of PvP Zones or in PvE Only mode.</span></h3>
+			<div class="pvefield"><select id="pveAlways" aria-label="On kill" onchange="savePvE()"><option value="">Nothing</option><option value="punish">Punish</option><option value="freeze">Frozen</option><option value="kick">Kick</option><option value="ban">Ban</option></select></div>
 			<span class="muted pvemodetext" id="pveAlwaysText"></span>
 			<div class="pvesub" id="pveKickBan" hidden>
 				<div class="pvefield"><label for="pveReason">Reason</label>

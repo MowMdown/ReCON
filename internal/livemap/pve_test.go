@@ -90,7 +90,7 @@ func TestPvEHitsWarnAndCut(t *testing.T) {
 }
 
 func TestPvEPunishes(t *testing.T) {
-	pveSetup(t, PvESettings{Punish: []string{"drain"}})
+	pveSetup(t, PvESettings{Punish: []string{"drain"}, Always: "punish"})
 	now := time.Now()
 	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
 	b := PlayerState{SteamID: steamB, Name: "B", Alive: false}
@@ -133,13 +133,10 @@ func TestPvEPunishes(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("no ban")
 	}
-	// Always (here a kick) isn't in the random pick: they come every time,
-	// after it (a kick once the punishment has had time to land).
+	// On Kill punish picks one of the checked punishments (here drain).
 	kicked := make(chan string, 1)
-	pveKickWait = 50 * time.Millisecond
-	t.Cleanup(func() { pveKickWait = 3 * time.Second })
 	pve.Lock()
-	pve.s.Punish, pve.s.Always = []string{"drain"}, "kick"
+	pve.s.Punish, pve.s.Always = []string{"drain"}, "punish"
 	pve.kick = func(g, reason string) error { kicked <- g; return nil }
 	pve.Unlock()
 	a.Alive = true
@@ -149,6 +146,17 @@ func TestPvEPunishes(t *testing.T) {
 	if got := pveDid(steamA, seen); !slices.Equal(got, []string{"message Stats Drained", "set blood", "set water", "set energy"}) {
 		t.Errorf("drain: %v", got)
 	}
+	// On Kill kick is its own choice: no punishment, just the kick.
+	pve.Lock()
+	pve.s.Always = "kick"
+	pve.Unlock()
+	a.Alive = true
+	req = syncReq(a, b)
+	req.Events = []Event{{Type: "kill", Killer: steamA, Victim: steamB, Cause: "player"}}
+	Sync(req, now.Add(4*time.Second))
+	if got := pveDid(steamA, seen); len(got) != 0 {
+		t.Errorf("kick alone did %v", got)
+	}
 	select {
 	case <-kicked:
 	case <-time.After(2 * time.Second):
@@ -157,7 +165,7 @@ func TestPvEPunishes(t *testing.T) {
 }
 
 func TestPvERuin(t *testing.T) {
-	pveSetup(t, PvESettings{Punish: []string{"ruin"}})
+	pveSetup(t, PvESettings{Punish: []string{"ruin"}, Always: "punish"})
 	now := time.Now()
 	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
 	seen := map[int]bool{}

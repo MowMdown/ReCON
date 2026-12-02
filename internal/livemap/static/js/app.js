@@ -185,7 +185,7 @@ async function saveRaidCool() {
 // PvE mode (pve.go): the settings as last saved.
 let pve = { mode: 'off', punish: [], always: '', teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0, zones: [], groups: [], zoneNotices: false };
 const PVE_MODE_TEXT = { off: 'PvP is allowed everywhere; nothing here acts.', strict: 'PvE everywhere: acts when a player hurts or kills another player.', mixed: 'PvE, except inside the PvP zones (PvP Zones tab).' };
-const PVE_ALWAYS_TEXT = { '': 'Only the punishment.', freeze: 'Held in place until an admin unfreezes them, or they log out or die.', kick: 'Kicked with the reason below, 3 s after the punishment.', ban: 'Banned with the reason and duration below, 3 s after the punishment.' };
+const PVE_ALWAYS_TEXT = { '': 'Nothing happens to the killer.', punish: 'One of the checked punishments, picked at random.', freeze: 'Held in place until an admin unfreezes them, or they log out or die.', kick: 'Kicked with the reason below.', ban: 'Banned with the reason and duration below.' };
 function showPvE() {
 	document.querySelectorAll('#setModal input[data-pveflag]').forEach(c => { c.checked = !!pve[c.dataset.pveflag]; });
 	document.querySelectorAll('#setModal input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
