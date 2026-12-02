@@ -4,7 +4,7 @@ package livemap
 // cut and punished, and the one they killed can be put back where they died
 // (their gear is left to an admin). That is strict mode; mixed mode is the
 // same outside the PvP zones drawn on the Live Map: PvP is allowed when attacker and victim are
-// both in a zone (made larger by the buffer). It runs on the mod's events, with the mod's
+// both in a zone (made larger by its buffer). It runs on the mod's events, with the mod's
 // own player actions; nothing here is in the mod.
 
 import (
@@ -58,6 +58,7 @@ type PvPZone struct {
 	X      float64 `json:"x"`
 	Z      float64 `json:"z"`
 	Radius float64 `json:"radius"`
+	Buffer int     `json:"buffer"`          // % added to its radius for the PvP check (0-100)
 	Group  int     `json:"group,omitempty"` // its PvPGroup's ID (0: none)
 }
 
@@ -72,7 +73,6 @@ type PvESettings struct {
 	Mode        string     `json:"mode"`        // off, strict or mixed
 	Zones       []PvPZone  `json:"zones"`       // mixed: where PvP is allowed
 	Groups      []PvPGroup `json:"groups"`      // the zones' groups
-	Buffer      int        `json:"buffer"`      // mixed: % added to each zone's radius for the PvP check (0-100)
 	ZoneNotices bool       `json:"zoneNotices"` // mixed: tell a player when they enter or leave a zone
 	Punish      []string   `json:"punish"`      // the punishments to pick from
 	Teleport    bool       `json:"teleport"`    // put the victim back where they died
@@ -151,9 +151,6 @@ func checkPvE(s *PvESettings) error {
 	default:
 		return errors.New("the mode is off, strict or mixed")
 	}
-	if s.Buffer < 0 || s.Buffer > 100 {
-		return errors.New("the zone buffer is 0 to 100%")
-	}
 	if len(s.Zones) > pveMaxZones {
 		return errors.New("50 PvP zones at most")
 	}
@@ -202,6 +199,9 @@ func checkPvE(s *PvESettings) error {
 		}
 		if z.Radius < pveMinRadius || z.Radius > pveMaxRadius {
 			return errors.New(z.Name + "'s radius is 10 to 20000 m")
+		}
+		if z.Buffer < 0 || z.Buffer > 100 {
+			return errors.New(z.Name + "'s buffer is 0 to 100%")
 		}
 	}
 	return nil
@@ -364,21 +364,24 @@ func pvp(e Event) bool {
 
 // pvpAllowed says whether, in mixed mode (as strict until a zone is drawn), the attacker (where they are
 // now) and the victim (where they were hit or died) are both in a PvP zone,
-// each zone made larger by the buffer. An attacker ReCON can't place is
+// each zone made larger by its buffer. An attacker ReCON can't place is
 // outside.
 func pvpAllowed(s PvESettings, attacker Player, e Event) bool {
 	if attacker.X <= 0 || attacker.Z <= 0 {
 		return false
 	}
-	grow := 1 + float64(s.Buffer)/100
-	return zoneAt(s.Zones, attacker.X, attacker.Z, grow) != nil && zoneAt(s.Zones, e.X, e.Z, grow) != nil
+	return zoneAt(s.Zones, attacker.X, attacker.Z, true) != nil && zoneAt(s.Zones, e.X, e.Z, true) != nil
 }
 
-// zoneAt is the first zone x, z is in, each radius times grow (nil: none).
-func zoneAt(zones []PvPZone, x, z, grow float64) *PvPZone {
+// zoneAt is the first zone x, z is in, with each zone's buffer or without
+// (nil: none).
+func zoneAt(zones []PvPZone, x, z float64, buffered bool) *PvPZone {
 	for i := range zones {
 		dx, dz := x-zones[i].X, z-zones[i].Z
-		r := zones[i].Radius * grow
+		r := zones[i].Radius
+		if buffered {
+			r *= 1 + float64(zones[i].Buffer)/100
+		}
 		if dx*dx+dz*dz <= r*r {
 			return &zones[i]
 		}
@@ -424,9 +427,14 @@ func zoneGroups(zones []PvPZone) map[int]int {
 // meantime is told after it).
 func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
 	group := zoneGroups(s.Zones)
-	grow := 1 + float64(s.Buffer)/100
-	// areaAt is the area x, z is in, each zone's radius times g (0: none).
-	areaAt := func(x, z, g float64, only int) int {
+	buffered := map[int]bool{} // an area with a buffer on any of its zones
+	for _, zn := range s.Zones {
+		if zn.Buffer > 0 {
+			buffered[group[zn.ID]] = true
+		}
+	}
+	// areaAt is the area x, z is in, with buffers or without (0: none).
+	areaAt := func(x, z float64, g bool, only int) int {
 		for _, zn := range s.Zones {
 			if only != 0 && group[zn.ID] != only {
 				continue
@@ -454,15 +462,15 @@ func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
 		}
 		was := pve.inZone[g]
 		area := 0
-		if was != 0 && areaAt(p.X, p.Z, grow, was) != 0 {
+		if was != 0 && areaAt(p.X, p.Z, true, was) != 0 {
 			area = was // still within the buffer of a zone in their area
 		} else {
-			area = areaAt(p.X, p.Z, 1, 0)
+			area = areaAt(p.X, p.Z, false, 0)
 		}
 		if area == was {
 			continue
 		}
-		if s.Buffer == 0 && now.Sub(pve.noticeAt[g]) < pveNoticeEvery {
+		if !buffered[area] && !buffered[was] && now.Sub(pve.noticeAt[g]) < pveNoticeEvery {
 			continue // told again once the wait is over, if it still holds
 		}
 		pve.noticeAt[g] = now

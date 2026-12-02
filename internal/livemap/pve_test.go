@@ -206,8 +206,8 @@ func TestPvESettingsChecked(t *testing.T) {
 }
 
 func TestPvEMixedZones(t *testing.T) {
-	zone := PvPZone{Name: "Tisy", X: 1000, Z: 1000, Radius: 100}
-	pveSetup(t, PvESettings{Mode: pveMixed, Zones: []PvPZone{zone}, Buffer: 50, Bleed: true})
+	zone := PvPZone{Name: "Tisy", X: 1000, Z: 1000, Radius: 100, Buffer: 50}
+	pveSetup(t, PvESettings{Mode: pveMixed, Zones: []PvPZone{zone}, Bleed: true})
 	now := time.Now()
 	seen := map[int]bool{}
 	cut := func(at time.Duration, ax, vx float64) []string {
@@ -242,7 +242,7 @@ func TestPvEMixedZones(t *testing.T) {
 }
 
 func TestPvEZoneNotices(t *testing.T) {
-	pveSetup(t, PvESettings{Mode: pveMixed, Zones: []PvPZone{{Name: "Tisy", X: 1000, Z: 1000, Radius: 100}}, Buffer: 100, ZoneNotices: true})
+	pveSetup(t, PvESettings{Mode: pveMixed, Zones: []PvPZone{{Name: "Tisy", X: 1000, Z: 1000, Radius: 100, Buffer: 100}}, ZoneNotices: true})
 	now := time.Now()
 	seen := map[int]bool{}
 	at := func(sec int, x float64) []string {
@@ -304,7 +304,10 @@ func TestPvEZoneNoticesTouchingZonesAreOne(t *testing.T) {
 	if g := zoneGroups(zones); g[1] != 1 || g[2] != 1 || g[3] != 3 {
 		t.Fatalf("groups %v", g)
 	}
-	pveSetup(t, PvESettings{Mode: pveMixed, Zones: zones, Buffer: 10, ZoneNotices: true})
+	for i := range zones {
+		zones[i].Buffer = 10
+	}
+	pveSetup(t, PvESettings{Mode: pveMixed, Zones: zones, ZoneNotices: true})
 	now := time.Now()
 	seen := map[int]bool{}
 	at := func(sec int, x float64) []string {
@@ -327,7 +330,7 @@ func TestPvEZoneNoticesTouchingZonesAreOne(t *testing.T) {
 }
 
 func TestPvEZonesChecked(t *testing.T) {
-	for _, s := range []PvESettings{{Mode: "pvp"}, {Buffer: 101}, {Zones: []PvPZone{{X: 0, Z: 5, Radius: 50}}}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 5}}}} {
+	for _, s := range []PvESettings{{Mode: "pvp"}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 50, Buffer: 101}}}, {Zones: []PvPZone{{X: 0, Z: 5, Radius: 50}}}, {Zones: []PvPZone{{X: 5, Z: 5, Radius: 5}}}} {
 		if checkPvE(&s) == nil {
 			t.Errorf("%+v passed", s)
 		}
@@ -360,7 +363,7 @@ func TestPvELoadsTheOldOnSwitch(t *testing.T) {
 }
 
 func TestPvEMixedWithoutZonesIsStrict(t *testing.T) {
-	pveSetup(t, PvESettings{Mode: pveMixed, Buffer: 100, Bleed: true, ZoneNotices: true})
+	pveSetup(t, PvESettings{Mode: pveMixed, Bleed: true, ZoneNotices: true})
 	a := PlayerState{SteamID: steamA, Name: "A", Alive: true, X: 1000, Z: 1000}
 	b := PlayerState{SteamID: steamB, Name: "B", Alive: true, X: 1000, Z: 1000}
 	req := syncReq(a, b)

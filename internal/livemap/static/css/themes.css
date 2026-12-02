@@ -82,30 +82,37 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 #setModal input, #setModal select { margin: 0; padding: 5px 8px; background: var(--lm-ground); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; font: inherit; font-size: 13px; }
 #setModal input[type=checkbox] { padding: 0; }
 #setModal input.bad { border-color: #f28b82; }
-.zlist { display: grid; gap: 6px; }
-.zlist:empty { display: none; }
-/* PvP Zones tab: full width; groups fold open and closed. */
-.zpanel:not([hidden]) { display: grid; gap: 10px; }
-.ztools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
-#pveZoneGroups { display: grid; gap: 8px; }
-#pveZoneGroups:empty { display: none; }
-.zgroup { background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 8px; padding: 6px 8px; display: grid; gap: 6px; }
-.zghead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.zghead input { font-weight: 600; min-width: 140px; }
-.zghead .zcount { font-size: 12.5px; }
-.zcaret { width: 26px; padding: 4px 0; text-align: center; }
-.zcaret::before { content: "\25BE"; }
-.zgroup.closed .zcaret::before { content: "\25B8"; }
-.zgroup.closed .zgbody, .zgroup.closed .zgempty { display: none; }
-.zgbody { padding-left: 34px; }
-.zgempty { padding: 2px 0 4px 34px; font-size: 12.5px; }
-.zgempty[hidden] { display: none; }
-.zlist.titled::before { content: "No group"; font-size: 12.5px; color: var(--lm-muted); padding: 4px 2px 0; }
-.zopts { display: grid; gap: 10px; border-top: 1px solid var(--lm-line); padding-top: 12px; }
-.zrow select { max-width: 160px; }
-.zrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 6px; padding: 6px 8px; }
-.zrow > input { flex: 1; min-width: 120px; }
-.zrow .zgrid { font-family: ui-monospace, monospace; font-size: 12px; }
+/* PvP Zones tab, drawn like a flow's steps: numbered rows with a colored
+   label; a group is a block (head, its zones indented, End group) that folds. */
+.zpanel:not([hidden]) { display: grid; gap: 6px; }
+.zhint { margin: 0 0 6px; font-size: 12.5px; }
+#pveZoneGroups, .zlist, .zgbody, .zgroup { display: flex; flex-direction: column; gap: 6px; }
+#pveZoneGroups:empty, .zlist:empty { display: none; }
+.zstep { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 7px 8px; }
+.znum { color: var(--lm-muted); font-size: 15px; font-variant-numeric: tabular-nums; text-align: left; }
+.zsent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.zsent .w { color: var(--lm-muted); }
+.zsent .zname { flex: 1 1 180px; min-width: 120px; }
+.zsent select { max-width: 170px; }
+#setZones input[type=number] { text-align: left; }
+.zpill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; border: 1px solid; }
+.zpill.zone { color: #f28b82; border-color: #6b3632; background: #2d1a19; }
+.zpill.group { color: #c58af9; border-color: #523a6e; background: #241b30; }
+.ztools { display: flex; gap: 2px; }
+#setModal .ztools button { padding: 3px 7px; font-size: 16px; line-height: 1; background: transparent; border: 1px solid transparent; color: var(--lm-muted); cursor: pointer; }
+#setModal .ztools button:hover { background: #333; color: var(--lm-text); }
+#setModal .ztools button.zadd { font-size: 12px; color: #c58af9; }
+.zfold { width: 26px; height: 24px; padding: 0; background: none; border: 0; color: var(--lm-muted); font-size: 15px; line-height: 1; cursor: pointer; }
+.zfold:hover { color: var(--lm-text); }
+.zghead .zname { font-weight: 600; }
+.zjoint { padding: 4px 8px; background: #1c1922; border-style: dashed; border-color: #3d3350; }
+.zgbody, .zgempty { margin-left: 26px; }
+.zgbody:empty { display: none; }
+.zgempty { color: var(--lm-muted); font-size: 12.5px; padding: 8px; border: 1px dashed var(--lm-line2); border-radius: 6px; text-align: center; }
+.zgempty[hidden], .zgroup.closed .zgbody, .zgroup.closed .zgempty, .zgroup.closed .zjoint { display: none; }
+.zlist.titled::before { content: "No group"; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--lm-muted); padding: 6px 2px 0; }
+.zfoot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.zopts { border-top: 1px solid var(--lm-line); padding-top: 12px; margin-top: 6px; }
 .zempty { border: 1px dashed var(--lm-line2); border-radius: 6px; padding: 12px; text-align: center; font-size: 12.5px; }
 .zempty[hidden] { display: none; }
 #zMap { height: min(560px, 58vh); margin-top: 12px; background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 6px; cursor: move; }

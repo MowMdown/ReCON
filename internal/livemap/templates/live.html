@@ -307,20 +307,12 @@
 		</section>
 		</div>
 		<div id="setZones" class="zpanel" hidden>
-			<div class="ztools">
-				<span class="muted">PvP is allowed when the attacker and the victim are both in a zone.</span>
-				<span style="flex:1"></span>
-				<button type="button" onclick="addZoneGroup()">New group</button>
-				<button type="button" onclick="drawPvPZone(0)" title="Drag on the map from the center out">Draw a zone</button>
-			</div>
+			<p class="muted zhint">PvP is allowed when the attacker and the victim are both in a zone. Each zone's buffer is added to its radius for that check; 100% doubles it.</p>
 			<div class="zempty" id="pveZoneEmpty"><span class="muted">No zones yet: Mixed acts as Strict.</span></div>
 			<div id="pveZoneGroups"></div>
 			<div class="zlist" id="pveZoneList"></div>
-			<div class="zopts">
-				<div class="pvefield"><label for="pveBuffer">Buffer</label>
-					<span class="unit"><input id="pveBuffer" type="number" min="0" max="100" step="1" onchange="savePvE()"><span>%</span></span><span class="muted">Added to each zone for the PvP check; 100% doubles it.</span></div>
-				<label class="pvechk"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup when a player enters a zone, and when they leave its buffer. With no buffer, 10 s apart at most.</span></label>
-			</div>
+			<div class="zfoot"><button type="button" onclick="drawPvPZone(0)" title="Drag on the map from the center out">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></div>
+			<label class="pvechk zopts"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup when a player enters a zone, and when they leave its buffer. With no buffer, 10 s apart at most.</span></label>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
 		<div class="dfoot"><span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
