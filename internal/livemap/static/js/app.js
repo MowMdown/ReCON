@@ -222,6 +222,9 @@ const zClosed = new Set(layerPref('zoneGroupsClosed', '').split(',').filter(Bool
 // TODO: add a pencil button below the magnifying glass (the zone's show button).
 // Selecting it unlocks the PvP zones to be moved and resized; deselecting locks them
 // in place again.
+// TODO: draw tangent lines between the edges of touching zones, so a touching group
+// makes one closed perimeter with no gaps between its circles. Only zones that touch
+// are joined; a lone zone or a zone that doesn't touch the others keeps its circle.
 function zoneRow(z) {
 	let row = document.querySelector('#setZones [data-zone="' + z.id + '"]');
 	if (!row) {
