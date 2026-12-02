@@ -14,7 +14,8 @@
 <body>
 <nav>{{template "navlinks" "live"}}</nav>
 {{template "statusbar" .}}
-<div class="top"><button type="button" class="icon-btn hdrbtn" onclick="openLiveSettings()" title="Settings"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg> Settings </button><div class="worldbar"><button type="button" class="badge" id="wxBadge" hidden onclick="openWorld()" title="Change the weather and in-game time"></button><button type="button" class="badge" id="timeBadge" hidden onclick="openWorld()" title="Change the in-game time and weather"></button></div></div>
+<div class="top"><button type="button" class="icon-btn hdrbtn" onclick="openLiveSettings()" title="Settings"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg> Settings </button><!-- TODO: rename this button to "Game Modes" (and the setTitle heading in the dialog below). Add a "Deathmatch" tab to it, next to the PvP/PvE tabs. -->
+<div class="worldbar"><button type="button" class="badge" id="wxBadge" hidden onclick="openWorld()" title="Change the weather and in-game time"></button><button type="button" class="badge" id="timeBadge" hidden onclick="openWorld()" title="Change the in-game time and weather"></button></div></div>
 <div class="live">
 	<div class="side">
 		<input id="find" type="search" placeholder="Find a player" aria-label="Find a player" autocomplete="off">
@@ -260,14 +261,13 @@
 <div id="setModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Settings</h2></div>
-		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid Settings</button><button type="button" role="tab" data-stab="pve">PvP/PvE Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>PvP Zones</button></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid Settings</button><button type="button" role="tab" data-stab="pve">PvP/PvE Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button></div>
 		<div id="setRaid">
-		<div class="wsec first"><h3>Raid alerts</h3>
-			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button>
-				<span class="muted">When a base part is destroyed or dismantled, the flag pole's owner gets a popup.</span></div>
+		<div class="wsec first"><h3>Raid alerts <span class="muted">When part of a base is destroyed or dismantled, the owner gets a warning.</span></h3>
+			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button></div>
 			<div class="inl"><label for="raidCool">Wait between alerts</label>
-				<input id="raidCool" class="dur" type="text" placeholder="mod's setting" title="Seconds, or h m s such as 1m30s; blank uses the mod's raidCooldown (ReCON.json)" autocomplete="off" spellcheck="false" onchange="saveRaidCool()">
-				<span class="muted">per flag: 1s, 1m, 1h, 1m30s, 1h5m47s; blank: the mod's (ReCON.json)</span></div>
+				<input id="raidCool" class="dur" type="text" placeholder="5m" title="Example: 1s 1m30s 1h30m30s" autocomplete="off" spellcheck="false" onchange="saveRaidCool()">
+				<span class="muted">Set a cooldown between alerts sent to the base owner. Example: 1s 1m30s 1h30m30s</span></div>
 		</div>
 		</div>
 		<div id="setPvE" class="pvegrid" hidden>

@@ -73,8 +73,9 @@ type PvPZone struct {
 // PvPGroup is a named set of PvP zones, only to keep the list tidy (the
 // Live Map colors it, and its zones, from its ID).
 type PvPGroup struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Spawn bool   `json:"spawn"` // its zones are spawn points, not PvP (they're ignored by the PvP rules)
 }
 
 // PvESettings is PvE mode as set on the Live Map (kept in live_map_state).

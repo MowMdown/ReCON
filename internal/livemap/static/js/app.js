@@ -252,7 +252,7 @@ function showZones() {
 			el.className = 'zgroup'; el.dataset.group = g.id;
 			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-gact="fold"></button><div class="zsent"><span class="zpill">Group</span>' +
 				'<input class="zname" data-gf="name" maxlength="40" placeholder="Group name" aria-label="Group name"><span class="w zcount"></span></div>' +
-				'<div class="ztools"><button type="button" class="zadd" data-gact="draw" title="Click the center on the map, then the edge">+ Zone</button><button type="button" data-gact="show" title="Show its zones on the map" aria-label="Show group">⌖</button>' +
+				'<div class="ztools"><button type="button" class="zadd" data-gact="draw" title="Click the center on the map, then the edge">+ Zone</button><label class="zspawn" title="Use the zones in this group as spawn points"><input type="checkbox" data-gf="spawn"> Spawns</label>' +
 				'<button type="button" data-gact="del" title="Remove the group (its zones move to No group)" aria-label="Remove group">✕</button></div></div>' +
 				'<div class="zgbody"></div><div class="zgempty">No zones in this group yet: + Zone draws one.</div>' +
 				'<div class="zstep zjoint"><span class="zgrip"></span><span class="znum"></span><div class="zsent"><span class="zpill">End group</span></div></div>';
@@ -260,6 +260,7 @@ function showZones() {
 		}
 		const n = el.querySelector('[data-gf="name"]'), zs = pve.zones.filter(z => z.group === g.id), open = !zClosed.has(String(g.id)), fold = el.querySelector('.zfold');
 		if (document.activeElement !== n) n.value = g.name;
+		el.querySelector('[data-gf="spawn"]').checked = !!g.spawn;
 		const col = groupColorName(g.id);
 		el.querySelectorAll('.zghead .zpill, .zjoint .zpill').forEach(p => { p.className = 'zpill zc-' + col; });
 		el.style.setProperty('--zc', ZONE_COLORS[col]);
@@ -291,8 +292,8 @@ document.getElementById('setZones').addEventListener('change', e => {
 		const f = t.dataset.zf, id = +row.dataset.zone, v = f === 'name' ? t.value.trim() : Number(t.value);
 		savePvE({ zones: pve.zones.map(z => z.id === id ? { ...z, [f]: v } : z) });
 	} else if (t.dataset.gf && grp) {
-		const id = +grp.dataset.group;
-		savePvE({ groups: pve.groups.map(g => g.id === id ? { ...g, name: t.value.trim() } : g) });
+		const id = +grp.dataset.group, f = t.dataset.gf;
+		savePvE({ groups: pve.groups.map(g => g.id === id ? { ...g, [f]: f === 'spawn' ? t.checked : t.value.trim() } : g) });
 	}
 });
 document.getElementById('setZones').addEventListener('click', e => {
@@ -304,8 +305,7 @@ document.getElementById('setZones').addEventListener('click', e => {
 			setLayerPref('zoneGroupsClosed', [...zClosed].join(','));
 			showZones();
 		} else if (act === 'draw') drawPvPZone(id);
-		else if (act === 'show') showZoneArea(pve.zones.filter(z => z.group === id));
-		else if (act === 'del') savePvE({ groups: pve.groups.filter(g => g.id !== id), zones: pve.zones.map(z => z.group === id ? { ...z, group: 0 } : z) });
+				else if (act === 'del') savePvE({ groups: pve.groups.filter(g => g.id !== id), zones: pve.zones.map(z => z.group === id ? { ...z, group: 0 } : z) });
 		return;
 	}
 	const b = e.target.closest('[data-zact]'), row = e.target.closest('[data-zone]');
