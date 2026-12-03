@@ -218,13 +218,13 @@ function showPvE() {
 	pr.hidden = pve.mode !== 'mixed';
 	if (document.activeElement !== pr) pr.value = pve.pvpRule || 'strict';
 	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as PvE Only until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
-	const dmOn = gmOn(), ctf = pve.mode === 'ctf', zonesOn = pve.mode !== 'off'; // Zones and Loadouts: every mode but Default
+	const dmOn = gmOn(), ctf = pve.mode === 'ctf', zonesOn = pve.mode !== 'off'; // Zones: every mode but Default; Loadouts: the games
 	document.getElementById('zonesTab').hidden = !zonesOn;
 	document.getElementById('raidTab').hidden = dmOn; // base raids aren't part of the arena games
 	if (dmOn && setTab === 'raid') showSetTab('pve');
 	document.getElementById('setPvE').classList.toggle('dm', dmOn);
-	document.getElementById('loadsTab').hidden = !zonesOn;
-	if (!zonesOn && setTab === 'loads') showSetTab('pve');
+	document.getElementById('loadsTab').hidden = !dmOn;
+	if (!dmOn && setTab === 'loads') showSetTab('pve');
 	document.getElementById('setPvE').classList.toggle('off', pve.mode === 'off'); // Default: nothing acts, so only the Mode card
 	if (!zonesOn && setTab === 'zones') showSetTab('pve');
 	document.getElementById('zoneHint').textContent = dmOn ? 'Each group is an arena: its zones are the play area' + (pve.mode === 'koth' ? ' and the hill' : '') + ', and + Spawn places where players are put in.' + (ctf ? ' + Flag places a flag pole.' : '')
@@ -927,11 +927,12 @@ function pveModeOf() {
 	return m === 'pve' ? document.getElementById('pveKind').value : m;
 }
 // openLiveSettings opens Game Modes on tab, if the mode has it: Base Raid
-// with Default and PvE Mode, Zones and Loadouts with every mode but Default.
+// with Default and PvE Mode, Zones with every mode but Default, Loadouts
+// with the games.
 function openLiveSettings(tab) {
 	document.getElementById('setErr').textContent = '';
 	showRaid(); loadRaid(); showPvE(); loadPvE();
-	const has = { pve: true, raid: !gmOn(), zones: pve.mode !== 'off', loads: pve.mode !== 'off' };
+	const has = { pve: true, raid: !gmOn(), zones: pve.mode !== 'off', loads: gmOn() };
 	showSetTab(has[tab] ? tab : 'pve');
 	if (gmOn()) loadDM();
 	document.getElementById('setModal').style.display = 'flex';
