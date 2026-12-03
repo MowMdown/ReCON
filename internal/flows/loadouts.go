@@ -119,7 +119,7 @@ func answerEquip(p battleye.Player, message string) bool {
 	return true
 }
 
-// Deathmatch's loadouts (livemap's dm.go), as package vars so tests can
+// Deathmatch's loadouts (livemap's gamemode.go), as package vars so tests can
 // stand in for them.
 var (
 	dmOn       = livemap.DMOn

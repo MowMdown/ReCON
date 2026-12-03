@@ -1,6 +1,6 @@
 # Deathmatch mode
 
-Status: built (`internal/livemap/dm.go`), in testing.
+Status: built (`internal/livemap/gamemode.go`), in testing.
 
 ## Summary
 
