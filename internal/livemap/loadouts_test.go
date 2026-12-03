@@ -27,8 +27,8 @@ func TestLoadoutsSaveMoveDelete(t *testing.T) {
 	if _, e := loadoutList(); !strings.Contains(e, "no loadouts.json") {
 		t.Fatalf("no file: %q", e)
 	}
-	// A loadout built on the Live Map: a mag count picked there gets its max.
-	gun := Item{ID: 7, Type: "M4A1", Slot: "Hands", Health: 50, Attachments: []Item{{Type: "Mag_STANAG_30Rnd", Quantity: 20}}}
+	// A copied loadout: its half-empty magazine is saved full.
+	gun := Item{ID: 7, Type: "M4A1", Slot: "Hands", Health: 50, Attachments: []Item{{Type: "Mag_STANAG_30Rnd", Slot: "magazine", Quantity: 20, QuantityMax: 30}}}
 	l, err := saveLoadout(DMLoadout{Slot: "03", Name: " Rifle ", Items: []Item{gun}}, "")
 	if err != nil || l.Slot != "3" || l.Name != "Rifle" || l.Count != 2 {
 		t.Fatalf("save: %+v %v", l, err)
@@ -39,7 +39,7 @@ func TestLoadoutsSaveMoveDelete(t *testing.T) {
 	if err := json.Unmarshal(b, &raw); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(b), "health") || strings.Contains(string(b), `"id"`) || !strings.Contains(string(b), `"quantityMax": 20`) {
+	if strings.Contains(string(b), "health") || strings.Contains(string(b), `"id"`) || !strings.Contains(string(b), `"quantity": 30`) {
 		t.Fatalf("file:\n%s", b)
 	}
 	if got := loadoutLabels(); !slices.Equal(got, []string{"3 Rifle"}) {

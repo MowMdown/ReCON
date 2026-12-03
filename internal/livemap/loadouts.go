@@ -3,8 +3,8 @@ package livemap
 // loadouts.go is deathmatch's loadouts: loadouts.json in the data folder,
 // numbered slots each with a name and the items given (in the mod's item
 // shape). An admin can edit the file by hand (ReCON reads it again when it
-// changes) or on the Live Map's Loadouts tab: build one from the server's
-// item list, or copy an online player's inventory into a slot.
+// changes) or use the Live Map's Loadouts tab: copy an online player's
+// inventory into a slot, then rename, renumber or delete it.
 
 import (
 	"encoding/json"
@@ -262,9 +262,6 @@ func checkLoadout(l *DMLoadout) error {
 			if it.Quantity < 0 || it.QuantityMax < 0 {
 				return errors.New(it.Type + ": a quantity can't be negative")
 			}
-			if it.Quantity > 0 && it.QuantityMax < it.Quantity {
-				it.QuantityMax = it.Quantity // a count picked on the Live Map
-			}
 			work = append(work, at{it.Attachments, w.depth + 1}, at{it.Cargo, w.depth + 1})
 		}
 	}
@@ -304,7 +301,7 @@ func saveLoadout(l DMLoadout, from string) (DMLoadout, error) {
 // handleLoadouts serves GET /api/mod/loadouts.
 func handleLoadouts(w http.ResponseWriter, r *http.Request) {
 	l, e := loadoutList()
-	writeJSON(w, http.StatusOK, map[string]any{"loadouts": l, "error": e, "file": loadoutFile})
+	writeJSON(w, http.StatusOK, map[string]any{"loadouts": l, "error": e})
 }
 
 // handleLoadoutSave serves PUT /api/mod/loadouts/{slot}: {name, items,

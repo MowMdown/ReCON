@@ -217,16 +217,17 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 .ldmain { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .ldnone { padding: 24px; text-align: center; border: 1px dashed var(--lm-line2); border-radius: 6px; }
 .ldnone[hidden], #ldEdit[hidden] { display: none; }
-.ldhead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.ldhead { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; margin-bottom: 8px; }
+#setModal .ldhead #ldName { flex: 1 1 auto; width: auto !important; min-width: 0; margin: 0; }
+#setModal .ldhead #ldSlot { margin: 0; }
+.ldhead #ldCount { white-space: nowrap; }
 .ldnum { display: inline-flex; align-items: center; gap: 4px; color: var(--lm-muted); }
 .ldnum input { width: 56px; }
-.ldtree { display: grid; gap: 3px; max-height: 52vh; overflow: auto; }
-.ldi { display: grid; grid-template-columns: auto 82px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid var(--lm-line); border-radius: 6px; background: var(--lm-surface); font-size: 13px; }
-.ldi.sub { border-style: dashed; }
-.ldi.none .nm { font-style: italic; }
-.ldi .ldind { width: calc(var(--d) * 18px); }
-.ldi .ldq { font-size: 12px; white-space: nowrap; }
-.ldi .zfold { width: 18px; }
-.ldi .sl { color: var(--lm-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ldi .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ldi .nm small { color: var(--lm-muted); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; margin-left: 6px; }
+.ldtree { display: flex; flex-direction: column; gap: 4px; min-height: 540px; max-height: max(52vh, 540px); overflow: auto; } /* the 14 body slots fit unscrolled; opening an item keeps the height */
+.ldtree > * { flex-shrink: 0; } /* an opened item's box holds all its rows; the list scrolls */
+/* Back stays at the top of a long item's list, on the dialog's own background. */
+.ldnav { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 1; padding-bottom: 4px; }
+#setLoads, #setLoads .ldmain, #ldEdit, #ldTree, #ldTree > .ldnav { background: inherit; }
+.ldnav .crumbs { color: var(--lm-muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.ldnav .crumbs a { color: var(--lm-accent); cursor: pointer; }
+#setModal .ldback { margin: 0; padding: 3px 10px; font-size: 12.5px; }

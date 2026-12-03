@@ -659,11 +659,11 @@ dmOrderEl.addEventListener('dragend', () => {
 
 // ---- Loadouts (loadouts.go): deathmatch's loadouts.json. A loadout is
 // copied from what an online player wears and carries; here it can be
-// renamed, renumbered or deleted (each saves at once), and its items are
-// listed by body slot as a player's inventory is, with what is on and in each.
-let lds = [], ldErr = '', ldSel = null;
-// Body slots folded open (the rest show only their item), kept per browser.
-const ldOpen = new Set(layerPref('loadoutSlotsOpen', '').split(',').filter(Boolean));
+// renamed, renumbered or deleted (each saves at once). Its items are listed
+// by body slot as a player's inventory is; an item opens in their place,
+// with what is on and in it, and Back goes up a level.
+let lds = [], ldErr = '', ldSel = null, ldShown = null;
+let ldAddr = ''; // the item open: "" the slots, "2" item 2, "2/a0/c1" item 2's first attachment's second item in cargo
 async function loadLoadouts() {
 	try { const d = await api('GET', '/api/mod/loadouts'); lds = d.loadouts || []; ldErr = d.error || ''; }
 	catch (e) { ldErr = e.message; }
@@ -700,42 +700,68 @@ function showLoads() {
 	// Online players to copy from (patched by GUID).
 	const sel = document.getElementById('ldPlayer'), want = [['', players.length ? 'Pick a player' : 'No one online']].concat(players.filter(p => p.alive).map(p => [p.guid, p.name]));
 	if (sel._k !== JSON.stringify(want)) { const v = sel.value; sel.innerHTML = want.map(([g, n]) => '<option value="' + esc(g) + '">' + esc(n) + '</option>').join(''); sel.value = want.some(w => w[0] === v) ? v : ''; sel._k = JSON.stringify(want); }
-	document.getElementById('ldCopyBtn').disabled = !sel.value;
 	const l = ldCur();
+	document.getElementById('ldCopyBtn').disabled = !sel.value || !l;
 	document.getElementById('ldNone').hidden = !!l;
 	document.getElementById('ldEdit').hidden = !l;
-	document.getElementById('ldDelBtn').hidden = !l || setTab !== 'loads';
+	ldDelShow(l && setTab === 'loads' ? l.slot : '');
 	if (!l) return;
+	if (ldShown !== l.slot) { ldShown = l.slot; ldAddr = ''; }
 	const num = document.getElementById('ldSlot'), nm = document.getElementById('ldName');
 	if (document.activeElement !== num) num.value = l.slot;
 	if (document.activeElement !== nm) nm.value = l.name;
 	document.getElementById('ldCount').textContent = l.count === 1 ? '1 item' : l.count + ' items';
-	patchRows(document.getElementById('ldTree'), ldTreeRows(l.items));
+	setHTML(document.getElementById('ldTree'), ldView(l.items));
 }
-// ldTreeRows is the list's rows: every body slot (empty or not), then items
-// in other places, each with what is on and in it below.
-function ldTreeRows(items) {
-	const rows = [], used = new Set();
-	const add = (it, addr, depth, where, fold) => {
-		const mag = it.slot === 'magazine' || /^mag_/i.test(it.type) || (catalogBy && catalogBy[it.type] && catalogBy[it.type].kind === 'magazine');
-		const qty = mag ? 'full' + (it.quantityMax ? ' (' + it.quantityMax + ')' : '') : it.quantityMax > 0 ? (it.quantity || 0) + ' / ' + it.quantityMax : '';
-		const kids = (it.attachments || []).length + (it.cargo || []).length, open = !fold || ldOpen.has(fold);
-		const lead = fold ? (kids ? '<button type="button" class="zfold" data-fold="' + esc(fold) + '" aria-expanded="' + open + '" title="' + (open ? 'Hide' : 'Show') + ' what is on and in it">' + (open ? '▾' : '▸') + '</button>' : '<span class="ldind" style="--d:1"></span>')
-			: '<span class="ldind" style="--d:' + (depth + 1) + '"></span>';
-		rows.push({ k: addr, c: 'ldi' + (depth ? ' sub' : ''), h: lead + '<span class="sl">' + esc(where) + (fold && !open && kids ? ' <span class="muted">· ' + kids + '</span>' : '') + '</span>' +
-			'<span class="nm">' + esc(ldName(it.type)) + '<small>' + esc(it.type) + '</small></span><span class="muted ldq">' + qty + '</span>' });
-		if (!open) return;
-		(it.attachments || []).forEach((c, i) => add(c, addr + '/a' + i, depth + 1, 'on'));
-		(it.cargo || []).forEach((c, i) => add(c, addr + '/c' + i, depth + 1, 'in'));
-	};
-	for (const [slot, label] of SLOTS) {
-		const i = items.findIndex((it, j) => !used.has(j) && it.slot === slot);
-		if (i < 0) { rows.push({ k: 'empty:' + slot, c: 'ldi none', h: '<span class="ldind" style="--d:1"></span><span class="sl">' + label + '</span><span class="nm muted">Empty</span><span class="ldq"></span>' }); continue; }
-		used.add(i);
-		add(items[i], String(i), 0, label, slot);
+// ldPath is the items from the top down to the one at addr, or null.
+function ldPath(items, addr) {
+	const parts = addr.split('/'), path = [];
+	let list = items;
+	for (const p of parts) {
+		const it = /^\d+$/.test(p) ? list[+p] : p[0] === 'a' ? list[+p.slice(1)] : p[0] === 'c' ? list[+p.slice(1)] : null;
+		if (!it) return null;
+		path.push(it);
+		list = null;
+		const nx = parts[path.length];
+		if (nx) list = nx[0] === 'a' ? it.attachments || [] : it.cargo || [];
 	}
-	items.forEach((it, i) => { if (!used.has(i)) add(it, String(i), 0, it.slot ? slotLabel(it.slot) : 'Inventory', 'x' + i + ':' + it.type); });
-	return rows;
+	return path;
+}
+function ldMag(it) { return it.slot === 'magazine' || /^mag_/i.test(it.type) || (catalogBy && catalogBy[it.type] && catalogBy[it.type].kind === 'magazine'); }
+// ldExtra is a row's right side: how many items are on and in it, else its
+// amount (a magazine is given full).
+function ldExtra(it) {
+	const n = countIn(it);
+	if (n) return itemsText(n);
+	if (ldMag(it)) return it.quantityMax ? it.quantityMax + ' / ' + it.quantityMax : 'Full';
+	return it.quantityMax > 0 ? (it.quantity || 0) + ' / ' + it.quantityMax : '';
+}
+// Every item is given pristine, so every row has the Pristine dot.
+function ldRow(it, addr, label) { return irow('data-la="' + addr + '"', label, ldName(it.type), ldExtra(it), CONDITION[0], false); }
+function ldView(items) {
+	const path = ldAddr ? ldPath(items, ldAddr) : null;
+	if (!path) ldAddr = '';
+	if (!ldAddr) {
+		const used = new Set();
+		return SLOTS.map(([slot, label]) => {
+			const i = items.findIndex((it, j) => !used.has(j) && it.slot === slot);
+			if (i < 0) return '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">Empty</span><span class="ex"></span></div>';
+			used.add(i);
+			return ldRow(items[i], String(i), label);
+		}).join('') + items.map((it, i) => used.has(i) ? '' : ldRow(it, String(i), it.slot ? slotLabel(it.slot) : 'Inventory')).join('');
+	}
+	const it = path[path.length - 1], parts = ldAddr.split('/');
+	const crumbs = ['<a data-la="">Loadout</a>'].concat(path.slice(0, -1).map((x, i) => '<a data-la="' + parts.slice(0, i + 1).join('/') + '">' + esc(ldName(x.type)) + '</a>'));
+	const where = path.length === 1 ? (SLOT_LABEL[it.slot] || (it.slot ? slotLabel(it.slot) : 'Inventory')) : parts[parts.length - 1][0] === 'a' ? 'On ' + ldName(path[path.length - 2].type) : 'In ' + ldName(path[path.length - 2].type);
+	const facts = [['Where', esc(where)], ['Condition', '<span style="color:' + CONDITION[0][1] + '">Pristine</span>']];
+	const amt = ldMag(it) ? (it.quantityMax ? it.quantityMax + ' / ' + it.quantityMax + ' (full)' : 'Full') : it.quantityMax > 0 ? (it.quantity || 0) + ' / ' + it.quantityMax : '';
+	if (amt) facts.push([ldMag(it) ? 'Rounds' : 'Quantity', esc(amt)]);
+	const att = it.attachments || [], cargo = it.cargo || [];
+	let h = '<div class="ldnav"><button type="button" class="ldback" data-ldback title="Up one level">‹ Back</button><div class="crumbs">' + crumbs.join(' › ') + '</div></div>' +
+		'<div class="idet"><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div>' + props(facts);
+	if (att.length) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + att.map((c, j) => ldRow(c, ldAddr + '/a' + j, c.slot ? slotLabel(c.slot) : 'Attached')).join('') + '</div>';
+	if (cargo.length) h += '<h5>Contents · ' + cargo.length + '</h5><div class="sub-items">' + cargo.map((c, j) => ldRow(c, ldAddr + '/c' + j, 'Cargo')).join('') + '</div>';
+	return h + '</div>';
 }
 async function ldSave(l, from) {
 	const err = document.getElementById('setErr');
@@ -747,36 +773,52 @@ async function ldSave(l, from) {
 	} catch (e) { err.textContent = e.message; }
 	showLoads();
 }
+// ldNew makes a blank loadout at the first free number, to copy a player into.
+function ldNew() {
+	const slot = ldFree();
+	if (!slot) { document.getElementById('setErr').textContent = '99 loadouts at most.'; return; }
+	ldSave({ slot, name: '', items: [] }).then(() => document.getElementById('ldName').focus());
+}
+// ldCopy puts what the player picked has now into the loadout picked (named
+// after them if it has no name), replacing what it had.
 async function ldCopy() {
-	const g = document.getElementById('ldPlayer').value, p = byGuid[g], slot = ldFree(), b = document.getElementById('ldCopyBtn'), err = document.getElementById('setErr');
-	if (!g) return;
-	if (!slot) { err.textContent = '99 loadouts at most.'; return; }
+	const g = document.getElementById('ldPlayer').value, p = byGuid[g], l = ldCur(), b = document.getElementById('ldCopyBtn'), err = document.getElementById('setErr');
+	if (!g || !l) return;
 	b.disabled = true; b.textContent = 'Copying…'; err.textContent = '';
 	try {
-		const r = await api('POST', '/api/mod/loadouts/' + slot + '/copy', { guid: g, name: p ? p.name : '' });
-		lds = lds.concat([r]).sort((a, c) => a.slot - c.slot); ldSel = r.slot;
+		const r = await api('POST', '/api/mod/loadouts/' + encodeURIComponent(l.slot) + '/copy', { guid: g, name: l.name || (p ? p.name : '') });
+		lds = lds.filter(x => x.slot !== r.slot).concat([r]).sort((a, c) => a.slot - c.slot); ldSel = r.slot; ldAddr = '';
 	} catch (e) { err.textContent = e.message; }
 	b.textContent = 'Copy';
 	showLoads();
 }
-async function ldDelete() {
+// ldDelShow shows Delete for loadout slot ("" hides it). A Cancel / Confirm
+// still asking about another loadout (or with the tab left) is cancelled.
+function ldDelShow(slot) {
+	const b = document.getElementById('ldDelBtn');
+	if (b.dataset.asking && b.dataset.slot !== slot) { const no = b.nextElementSibling && b.nextElementSibling.querySelector('button'); if (no) no.click(); }
+	b.hidden = !slot || !!b.dataset.asking;
+}
+// ldDelete asks again in place (Cancel / Confirm), then deletes the loadout picked.
+function ldDelete(btn) {
 	const l = ldCur();
-	if (!l || !confirm('Delete loadout ' + l.slot + (l.name ? ' (' + l.name + ')' : '') + '?')) return;
-	try { await api('DELETE', '/api/mod/loadouts/' + encodeURIComponent(l.slot)); lds = lds.filter(x => x !== l); ldSel = null; }
-	catch (e) { document.getElementById('setErr').textContent = e.message; }
-	showLoads();
+	if (!l) return;
+	btn.dataset.slot = l.slot;
+	inlineConfirm(btn, 'Confirm', async () => {
+		try { await api('DELETE', '/api/mod/loadouts/' + encodeURIComponent(l.slot)); lds = lds.filter(x => x.slot !== l.slot); if (ldSel === l.slot) ldSel = null; }
+		catch (e) { document.getElementById('setErr').textContent = e.message; }
+		showLoads();
+	});
 }
 document.getElementById('ldList').addEventListener('click', e => { const r = e.target.closest('[data-k]'); if (r) { ldSel = r.dataset.k; showLoads(); } });
-document.getElementById('ldPlayer').addEventListener('change', () => { document.getElementById('ldCopyBtn').disabled = !document.getElementById('ldPlayer').value; });
+document.getElementById('ldPlayer').addEventListener('change', () => { document.getElementById('ldCopyBtn').disabled = !document.getElementById('ldPlayer').value || !ldCur(); });
 document.getElementById('ldSlot').addEventListener('change', e => { const l = ldCur(), v = e.target.value.trim(); if (l && v !== l.slot) ldSave({ ...l, slot: v }, l.slot); });
 document.getElementById('ldName').addEventListener('change', e => { const l = ldCur(); if (l) ldSave({ ...l, name: e.target.value.trim() }); });
 document.getElementById('ldTree').addEventListener('click', e => {
-	const b = e.target.closest('[data-fold]');
-	if (!b) return;
-	const f = b.dataset.fold;
-	ldOpen.has(f) ? ldOpen.delete(f) : ldOpen.add(f);
-	setLayerPref('loadoutSlotsOpen', [...ldOpen].filter(x => !x.startsWith('x')).join(','));
+	if (e.target.closest('[data-ldback]')) ldAddr = ldAddr.includes('/') ? ldAddr.slice(0, ldAddr.lastIndexOf('/')) : '';
+	else { const r = e.target.closest('[data-la]'); if (!r) return; ldAddr = r.dataset.la; }
 	showLoads();
+	document.getElementById('ldTree').scrollTop = 0;
 });
 
 async function loadPvE() {
@@ -810,7 +852,7 @@ function showSetTab(t) {
 	document.getElementById('setPvE').hidden = t !== 'pve';
 	document.getElementById('setZones').hidden = t !== 'zones';
 	document.getElementById('setLoads').hidden = t !== 'loads';
-	document.getElementById('ldDelBtn').hidden = t !== 'loads' || !ldCur();
+	ldDelShow(t === 'loads' && ldCur() ? ldCur().slot : '');
 	if (t === 'loads') loadLoadouts();
 	document.getElementById('zoneFoot').hidden = t !== 'zones';
 }

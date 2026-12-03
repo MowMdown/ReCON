@@ -21,8 +21,8 @@ time is up the most kills wins; after a break everyone moves to the next arena.
 ## Matches
 
 - Match length: 15 minutes by default (1 to 180). Break: 30 s (1 to 600).
-- The Deathmatch tab lists the arenas. Drag them to set the order; Randomize
-  picks a random other arena each match.
+- With Deathmatch picked, the PvP/PvE tab lists the arenas. Drag them to set
+  the order; Randomize picks a random other arena each match.
 - Winner: the most kills. A tie goes to whoever reached that count first.
   Everyone online gets a popup with the result.
 - After the break, everyone alive gets a new random loadout and is teleported
@@ -56,10 +56,12 @@ time is up the most kills wins; after a break everyone moves to the next arena.
 - `loadouts.json` in ReCON's data folder: numbered slots (1 to 99), each with
   a name and its items in the mod's item shape (`type`, `slot`,
   `attachments`, `cargo`, `quantity`). See `examples/loadouts.json`.
-- The Loadouts tab (Deathmatch only): copy an online player's inventory into
-  the next free number (named after them), then rename, renumber or delete it.
-  Each saves at once. Its items are listed by body slot (each slot folds),
-  with what is on and in each; they aren't edited there.
+- The Loadouts tab (Deathmatch only): "+ New loadout" makes a blank one at
+  the next free number; Copy fills the loadout picked with what an online
+  player has now, replacing what it had. A loadout can be renamed,
+  renumbered or deleted; each saves at once. Its items are listed by body
+  slot; an item opens in their place with what is on and in it, and Back
+  goes up a level. Items aren't edited there.
 - The file can also be edited by hand; ReCON reads it again when it changes.
   An unreadable file isn't written over from the Live Map.
 - Loadouts replace the player's gear, every item pristine. Magazines are
@@ -79,7 +81,8 @@ off and hidden while DM is on.
 ## Map
 
 - The Settings button is now "Game Modes". The PvP/PvE tab's Mode menu has
-  Deathmatch, which hides the PvE cards and shows the Deathmatch tab.
+  Deathmatch, which swaps the PvE cards for the match settings and shows the
+  Loadouts tab.
 - The pencil under Search unlocks every zone and spawn point to drag on the
   map. Esc or the bar at the top locks them again.
 
