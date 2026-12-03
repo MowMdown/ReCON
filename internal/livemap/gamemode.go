@@ -26,6 +26,7 @@ package livemap
 // at the arena's flag points.
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"log"
@@ -1459,6 +1460,16 @@ func ctfStalePoles(g PvPGroup, now time.Time) []Command {
 	return out
 }
 
+// kothCmp ranks two king of the hill scores: the longer time on the hill
+// (whole seconds, as shown), then the more kills this match. 0: they tie,
+// and share the win.
+func kothCmp(a, b gmScore) int {
+	if c := cmp.Compare(int(a.Secs), int(b.Secs)); c != 0 {
+		return c
+	}
+	return cmp.Compare(a.Kills, b.Kills)
+}
+
 // gmClock is seconds as m:ss.
 func gmClock(secs float64) string {
 	n := int(secs)
@@ -1467,22 +1478,42 @@ func gmClock(secs float64) string {
 
 // gmResult is the match's winner when the time is up (gm locked).
 // Deathmatch: the most kills, a tie to whoever got there first. King of the
-// hill: the longest on the hill. Capture the flag: nobody put a flag up.
+// hill: the longest on the hill, then the most kills; still even, they share
+// the win. Capture the flag: nobody put a flag up.
 func gmResult(mode string) string {
 	switch mode {
 	case pveCTF:
 		return "Match over: no flag went up"
 	case pveKOTH:
-		var best *gmScore
+		var best []*gmScore
 		for _, sc := range gm.score {
-			if sc.Secs >= 1 && (best == nil || sc.Secs > best.Secs || (sc.Secs == best.Secs && sc.first.Before(best.first))) {
-				best = sc
+			if sc.Secs < 1 {
+				continue
+			}
+			c := 1
+			if len(best) > 0 {
+				c = kothCmp(*sc, *best[0])
+			}
+			switch {
+			case c > 0:
+				best = []*gmScore{sc}
+			case c == 0:
+				best = append(best, sc)
 			}
 		}
-		if best == nil {
+		if len(best) == 0 {
 			return "Match over: nobody held the hill"
 		}
-		return "Winner: " + best.Name + " with " + gmClock(best.Secs) + " on the hill"
+		names := make([]string, len(best))
+		for i, sc := range best {
+			names[i] = sc.Name
+		}
+		sort.Strings(names)
+		who := "Winner: " + names[0]
+		if n := len(names); n > 1 {
+			who = "Winners: " + strings.Join(names[:n-1], ", ") + " and " + names[n-1]
+		}
+		return who + " with " + gmClock(best[0].Secs) + " on the hill"
 	}
 	var best *gmScore
 	for _, sc := range gm.score {
@@ -1569,8 +1600,8 @@ func handleGM(w http.ResponseWriter, r *http.Request) {
 	sort.SliceStable(st.Scores, func(i, j int) bool {
 		a, b := st.Scores[i], st.Scores[j]
 		switch {
-		case st.Mode == pveKOTH && a.Secs != b.Secs:
-			return a.Secs > b.Secs
+		case st.Mode == pveKOTH && kothCmp(a, b) != 0:
+			return kothCmp(a, b) > 0
 		case st.Mode == pveCTF && a.Flags != b.Flags:
 			return a.Flags > b.Flags
 		}

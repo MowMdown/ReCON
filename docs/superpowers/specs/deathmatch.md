@@ -101,6 +101,8 @@ Kills still count on the scoreboard in both.
 
 - The arena's zones (with their buffers) are the hill. Each second a player
   is alive on it counts for them; the longest when the time is up wins.
+- Ties: even time (whole seconds) goes to the most kills that match; even
+  time and kills share the win ("Winners: A and B with 3:00 on the hill").
 - Leaving the hill only stops the clock: nobody is returned to it, so spawn
   points can sit off the hill.
 - A popup tells a player each full minute they reach ("On the hill: 2:00").

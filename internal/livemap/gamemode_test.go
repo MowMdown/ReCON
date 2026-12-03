@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -821,5 +822,34 @@ func TestGameModeArenasAndSettings(t *testing.T) {
 	}
 	if !gameMode(pveDM) || !gameMode(pveKOTH) || !gameMode(pveCTF) || gameMode(pveMixed) {
 		t.Error("gameMode")
+	}
+}
+
+func TestKingOfTheHillTies(t *testing.T) {
+	gm.Lock()
+	defer gm.Unlock()
+	old := gm.score
+	defer func() { gm.score = old }()
+	for _, c := range []struct {
+		scores []gmScore
+		want   string
+	}{
+		{nil, "Match over: nobody held the hill"},
+		{[]gmScore{{Name: "A", Secs: 0.6}}, "Match over: nobody held the hill"},
+		{[]gmScore{{Name: "A", Secs: 90.2}, {Name: "B", Secs: 120.1}}, "Winner: B with 2:00 on the hill"},
+		// Even time (whole seconds): the most kills wins.
+		{[]gmScore{{Name: "A", Secs: 120.9, Kills: 1}, {Name: "B", Secs: 120.1, Kills: 3}}, "Winner: B with 2:00 on the hill"},
+		// Even time and kills: they share the win.
+		{[]gmScore{{Name: "C", Secs: 60.4, Kills: 2}, {Name: "A", Secs: 60.7, Kills: 2}, {Name: "B", Secs: 60, Kills: 2}, {Name: "D", Secs: 10, Kills: 9}},
+			"Winners: A, B and C with 1:00 on the hill"},
+		{[]gmScore{{Name: "B", Secs: 75}, {Name: "A", Secs: 75}}, "Winners: A and B with 1:15 on the hill"},
+	} {
+		gm.score = map[string]*gmScore{}
+		for i := range c.scores {
+			gm.score[strconv.Itoa(i)] = &c.scores[i]
+		}
+		if got := gmResult(pveKOTH); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.scores, got, c.want)
+		}
 	}
 }
