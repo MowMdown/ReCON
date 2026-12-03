@@ -890,6 +890,7 @@ type gmPlayer struct {
 	exitZ  float64
 	exitZn int
 	warned time.Time // their last leave warning
+	onHill bool      // king of the hill: in the arena's zones at the last check
 }
 
 // gmScore is a player's score in this match.
@@ -1132,7 +1133,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		r, a := gmSpawnSpread*math.Sqrt(rand.Float64()), 2*math.Pi*rand.Float64()
 		x, z := max(sp.X+r*math.Cos(a), 1), max(sp.Z+r*math.Sin(a), 1)
 		out = append(out, send{guid, Command{Action: "teleport", X: x, Z: z}})
-		p.inAt, p.leftAt, p.landAt = time.Time{}, time.Time{}, now.Add(gmLandWait)
+		p.inAt, p.leftAt, p.landAt, p.onHill = time.Time{}, time.Time{}, now.Add(gmLandWait), false
 	}
 	startMatch := func(next PvPGroup) {
 		g, gm.group, gm.phase, gm.ends, gm.endNow = next, next.ID, "match", now.Add(time.Duration(s.DMMatchMins)*time.Minute), false
@@ -1255,7 +1256,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			continue
 		}
 		if !alive {
-			p.dead, p.inAt, p.leftAt = true, time.Time{}, time.Time{}
+			p.dead, p.inAt, p.leftAt, p.onHill = true, time.Time{}, time.Time{}, false
 			continue
 		}
 		if p.dead {
@@ -1279,6 +1280,10 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		in := zoneAt(zones, pl.X, pl.Z, true) != nil
 		if s.Mode == pveKOTH {
 			// The hill is free to leave: only the time on it counts.
+			if in && !p.onHill {
+				tell(guid, "Entering KotH Zone", 4)
+			}
+			p.onHill = in
 			if in && dt > 0 {
 				sc := gm.score[guid]
 				if sc == nil {
