@@ -261,7 +261,7 @@
 <div id="setModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Game Modes</h2></div>
-		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid Settings</button><button type="button" role="tab" data-stab="pve">PvP/PvE Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="loads" id="loadsTab" hidden>Loadouts</button></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="loads" id="loadsTab" hidden>Loadouts</button></div>
 		<div id="setRaid">
 		<div class="wsec first"><h3>Raid alerts <span class="muted">When part of a base is destroyed or dismantled, the owner gets a warning.</span></h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button></div>
@@ -272,7 +272,7 @@
 		</div>
 		<div id="setPvE" class="pvegrid" hidden>
 		<section class="pvecard pv-mode"><h3>Mode</h3>
-			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="strict">PvE Only</option><option value="mixed">Hybrid</option><option value="deathmatch">Deathmatch</option><option value="koth">King of the Hill</option><option value="ctf">Capture the Flag</option></select><select id="pvpRule" aria-label="PvP rule" onchange="savePvE()" hidden><option value="strict">Strict</option><option value="relaxed">Relaxed</option></select></div>
+			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="pve">PvE Mode</option><option value="deathmatch">Deathmatch</option><option value="koth">King of the Hill</option><option value="ctf">Capture the Flag</option></select><select id="pveKind" aria-label="PvE mode" onchange="savePvE()" hidden><option value="strict">PvE Only</option><option value="mixed">Hybrid</option></select><select id="pvpRule" aria-label="PvP rule" onchange="savePvE()" hidden><option value="strict">Strict</option><option value="relaxed">Relaxed</option></select></div>
 			<span class="muted pvemodetext" id="pveModeText"></span>
 		</section>
 		

@@ -204,19 +204,26 @@ const PVE_MODE_TEXT = { off: 'PvP is allowed everywhere; nothing here acts.', st
 function showPvE() {
 	document.querySelectorAll('#setModal input[data-pveflag]').forEach(c => { c.checked = !!pve[c.dataset.pveflag]; });
 	document.querySelectorAll('#setModal input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
-	document.getElementById('pveMode').value = pve.mode;
+	// Mode is Default, PvE Mode or a game; PvE Mode picks PvE Only or Hybrid
+	// in the next menu, and Hybrid its PvP rule in the one after.
+	const pveOn = pve.mode === 'strict' || pve.mode === 'mixed', mk = document.getElementById('pveKind');
+	document.getElementById('pveMode').value = pveOn ? 'pve' : pve.mode;
+	mk.hidden = !pveOn;
+	if (pveOn && document.activeElement !== mk) mk.value = pve.mode;
 	const pr = document.getElementById('pvpRule');
 	pr.hidden = pve.mode !== 'mixed';
 	if (document.activeElement !== pr) pr.value = pve.pvpRule || 'strict';
 	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as PvE Only until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
-	const dmOn = gmOn(), ctf = pve.mode === 'ctf', zonesOn = pve.mode === 'mixed' || dmOn;
+	const dmOn = gmOn(), ctf = pve.mode === 'ctf', zonesOn = pve.mode !== 'off'; // Zones and Loadouts: every mode but Default
 	document.getElementById('ctfFlagRow').hidden = !ctf;
 	const cf = document.getElementById('ctfFlag');
 	if (document.activeElement !== cf) cf.value = pve.ctfFlag || 'Flag_Chernarus';
 	document.getElementById('zonesTab').hidden = !zonesOn;
+	document.getElementById('raidTab').hidden = dmOn; // base raids aren't part of the arena games
+	if (dmOn && setTab === 'raid') showSetTab('pve');
 	document.getElementById('setPvE').classList.toggle('dm', dmOn);
-	document.getElementById('loadsTab').hidden = !dmOn;
-	if (!dmOn && setTab === 'loads') showSetTab('pve');
+	document.getElementById('loadsTab').hidden = !zonesOn;
+	if (!zonesOn && setTab === 'loads') showSetTab('pve');
 	document.getElementById('setPvE').classList.toggle('off', pve.mode === 'off'); // Default: nothing acts, so only the Mode card
 	if (!zonesOn && setTab === 'zones') showSetTab('pve');
 	document.getElementById('zoneHint').textContent = dmOn ? 'Each group is an arena: its zones are the play area' + (pve.mode === 'koth' ? ' and the hill' : '') + ', and + Spawn places where players are put in.' + (ctf ? ' + Flag places a flag pole.' : '')
@@ -883,7 +890,7 @@ async function loadPvE() {
 let pveLoaded = false;
 async function savePvE(change) {
 	const err = document.getElementById('setErr'), m = document.getElementById('pveBan');
-	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: document.getElementById('pveMode').value, pvpRule: document.getElementById('pvpRule').value, always: document.getElementById('pveAlways').value, ...change, reason: document.getElementById('pveReason').value.trim() };
+	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: pveModeOf(), pvpRule: document.getElementById('pvpRule').value, always: document.getElementById('pveAlways').value, ...change, reason: document.getElementById('pveReason').value.trim() };
 	const mins = Number(m.value);
 	if (!Number.isInteger(mins) || mins < 0 || mins > 525600) { m.classList.add('bad'); err.textContent = 'Ban minutes are 0 (permanent) to 525600.'; return; }
 	next.banMinutes = mins;
@@ -912,9 +919,19 @@ function showSetTab(t) {
 }
 document.getElementById('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (b) showSetTab(b.dataset.stab); });
 
+// pveModeOf is the mode the menus pick: PvE Mode is PvE Only or Hybrid, from
+// the second menu.
+function pveModeOf() {
+	const m = document.getElementById('pveMode').value;
+	return m === 'pve' ? document.getElementById('pveKind').value : m;
+}
+// openLiveSettings opens Game Modes on tab, if the mode has it: Base Raid
+// with Default and PvE Mode, Zones and Loadouts with every mode but Default.
 function openLiveSettings(tab) {
 	document.getElementById('setErr').textContent = '';
-	showRaid(); loadRaid(); showPvE(); loadPvE(); showSetTab(tab === 'pve' || (tab === 'zones' && (pve.mode === 'mixed' || pve.mode === 'deathmatch')) || (tab === 'loads' && pve.mode === 'deathmatch') ? tab : 'raid');
+	showRaid(); loadRaid(); showPvE(); loadPvE();
+	const has = { pve: true, raid: !gmOn(), zones: pve.mode !== 'off', loads: pve.mode !== 'off' };
+	showSetTab(has[tab] ? tab : 'pve');
 	if (gmOn()) loadDM();
 	document.getElementById('setModal').style.display = 'flex';
 }
