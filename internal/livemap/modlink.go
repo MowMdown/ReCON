@@ -608,6 +608,20 @@ func Watch(guid string, now time.Time) {
 	state.watch[strings.ToLower(guid)] = now.Add(watchFor)
 }
 
+// watchBriefly has the mod send guid's inventory in the next sync or so,
+// unless a longer watch (Watch) is already on.
+func watchBriefly(guid string, now time.Time) {
+	state.Lock()
+	defer state.Unlock()
+	if state.watch == nil {
+		state.watch = map[string]time.Time{}
+	}
+	g := strings.ToLower(guid)
+	if until := now.Add(2 * time.Second); state.watch[g].Before(until) {
+		state.watch[g] = until
+	}
+}
+
 // AskVehicle asks the mod, once, for what is in a vehicle now: it is sent
 // in the next sync (asked until it is, for up to watchFor). What came in
 // before is forgotten, so VehicleOf has nothing until then.

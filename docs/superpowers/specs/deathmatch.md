@@ -119,16 +119,19 @@ Kills still count on the scoreboard in both.
 - The mod lists placed objects every 30 s, so a new pole shows up within
   30 s. From then ReCON watches it, and the mod sends what is on it every
   sync (about once a second).
-- The first flag seen on a pole ends the match. The winner is the live player
-  nearest that pole, within 15 m. With nobody that close, the match ends
-  without a winner.
+- The first flag seen on a pole ends the match. The winner is whoever was
+  last seen holding that flag: ReCON reads each player's inventory every 5 s,
+  and every second within 30 m of a pole, and follows each flag by its item
+  id, so two players with the same kind of flag, or a flag handed over or
+  swapped, still count for the right player. A flag never seen in anyone's
+  inventory goes to the live player nearest the pole, within 15 m; with
+  nobody that close, the match ends without a winner.
 - The poles are removed when the match ends.
 
 ## Open items
 
 - Capture the Flag counts a flag as captured once it is on the pole, not
-  once it is raised: the mod doesn't send the flag's height (`flag_mast`) or
-  who put it there. A small recon-mod change could send both.
+  once it is raised: the mod doesn't send the flag's height (`flag_mast`).
 - `StaticFlagPole` has to be base building for the mod to list it as a
   placed object. Check that the poles show up on a test server.
 - A leaderboard across matches.

@@ -872,6 +872,8 @@ const (
 	ctfPoleMatch = 3.0              // meters: a placed pole this close to a flag point is its pole
 	ctfReach     = 15.0             // meters: the nearest player this close to a pole put its flag on
 	ctfFindWait  = 90 * time.Second // the mod lists placed objects every 30 s: a pole not seen by then is logged
+	ctfInvEvery  = 5 * time.Second  // how often a player's inventory is read for their flags
+	ctfNear      = 30.0             // meters: this close to a pole, every sync
 )
 
 // gmTitles is each game's popup title.
@@ -925,6 +927,12 @@ var gm struct {
 	poles   []*ctfPole      // capture the flag: this match's flag poles
 	stale   map[int]bool    // flag poles left from before, being removed: not this match's
 	capture string          // capture the flag: the match's result once a flag is up
+	// Capture the flag: who was last seen holding each flag item (by the
+	// item's id, which it keeps on the pole), and when each player's
+	// inventory was last asked for and read.
+	flagOwner map[int]string
+	invAsked  map[string]time.Time
+	invSeen   map[string]time.Time
 }
 
 // gmSet is the zones and groups of the game s.Mode picks (deathmatch's when
@@ -1071,6 +1079,7 @@ func gmReset() {
 	clear(gm.score)
 	gm.spUsed = nil
 	gm.tick, gm.poles, gm.capture = time.Time{}, nil, ""
+	gm.flagOwner, gm.invAsked, gm.invSeen = nil, nil, nil
 }
 
 // runGM acts on a sync's events and players (state isn't locked). The lock
@@ -1130,6 +1139,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		clear(gm.score)
 		gm.spUsed = nil // fresh counts for the new arena
 		gm.tick, gm.capture = time.Time{}, ""
+		gm.flagOwner, gm.invAsked, gm.invSeen = map[int]string{}, map[string]time.Time{}, map[string]time.Time{}
 		if s.Mode == pveCTF {
 			world = append(world, ctfRemovePoles(now)...)
 			world = append(world, ctfStalePoles(next, now)...)
@@ -1312,6 +1322,9 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			tell(guid, "Leaving the arena: back in "+strconv.Itoa(left)+" s or you're returned", 6)
 		}
 	}
+	if s.Mode == pveCTF && gm.phase == "match" {
+		ctfTrackFlags(players, now)
+	}
 	var watch []int
 	for _, p := range gm.poles {
 		if p.id != 0 {
@@ -1359,8 +1372,20 @@ func ctfCheck(players map[string]Player, now time.Time) (who, pole string, up bo
 			}
 		}
 		_, d, have, _ := PlacedOf(p.id, now)
-		if !have || d.At.Before(p.at) || !ctfHasFlag(d.Items) {
+		if !have || d.At.Before(p.at) {
 			continue
+		}
+		flags := ctfFlags(d.Items)
+		if len(flags) == 0 {
+			continue
+		}
+		// Whoever was last seen holding that flag; else the nearest player.
+		for _, f := range flags {
+			if g, ok := gm.flagOwner[f.ID]; ok && f.ID != 0 && gm.players[g] != nil {
+				if _, on := players[g]; on {
+					return g, "flag " + strconv.Itoa(i+1), true
+				}
+			}
 		}
 		best, bestD := "", ctfReach
 		for g, pl := range players {
@@ -1381,18 +1406,54 @@ func ctfTaken(id int) bool {
 	return slices.ContainsFunc(gm.poles, func(p *ctfPole) bool { return p.id == id })
 }
 
-// ctfHasFlag says whether a flag is on a pole: a Flag_ item, or anything in
-// the pole's flag slot, among what is on it.
-func ctfHasFlag(items []Item) bool {
+// ctfFlags is the flags on a pole: Flag_ items, or anything in the pole's
+// flag slot, among what is on it.
+func ctfFlags(items []Item) []Item {
+	var out []Item
 	for _, it := range items {
 		if strings.HasPrefix(strings.ToLower(it.Type), "flag_") || strings.EqualFold(it.Slot, "Material_FPole_Flag") {
-			return true
+			out = append(out, it)
 		}
-		if ctfHasFlag(it.Attachments) {
-			return true
+		out = append(out, ctfFlags(it.Attachments)...)
+	}
+	return out
+}
+
+// ctfTrackFlags notes who holds which flag item, from the players'
+// inventories: read every ctfInvEvery, and every sync for a player near a
+// pole, so a flag handed over or swapped just before it goes up counts for
+// whoever held it last (gm locked; it takes state's lock).
+func ctfTrackFlags(players map[string]Player, now time.Time) {
+	for guid, p := range gm.players {
+		pl, on := players[guid]
+		if !on || !bool(pl.Alive) || !p.inAt.IsZero() {
+			continue
+		}
+		if inv, ok := InventoryOf(guid, now); ok && inv.At.After(gm.invSeen[guid]) {
+			gm.invSeen[guid] = inv.At
+			for _, id := range ctfFlagIDs(inv.Items) {
+				gm.flagOwner[id] = guid
+			}
+		}
+		near := slices.ContainsFunc(gm.poles, func(c *ctfPole) bool { return math.Hypot(pl.X-c.x, pl.Z-c.z) <= ctfNear })
+		if near || now.Sub(gm.invAsked[guid]) >= ctfInvEvery {
+			gm.invAsked[guid] = now
+			watchBriefly(guid, now)
 		}
 	}
-	return false
+}
+
+// ctfFlagIDs is the ids of the Flag_ items among items, on and in them too.
+func ctfFlagIDs(items []Item) []int {
+	var out []int
+	for _, it := range items {
+		if it.ID != 0 && strings.HasPrefix(strings.ToLower(it.Type), "flag_") {
+			out = append(out, it.ID)
+		}
+		out = append(out, ctfFlagIDs(it.Attachments)...)
+		out = append(out, ctfFlagIDs(it.Cargo)...)
+	}
+	return out
 }
 
 // ctfRemovePoles is the removal of this match's flag poles; the ones the

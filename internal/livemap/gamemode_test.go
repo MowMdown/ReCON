@@ -850,3 +850,47 @@ func TestKingOfTheHillTies(t *testing.T) {
 		}
 	}
 }
+
+func TestCaptureTheFlagCreditsTheFlagsHolder(t *testing.T) {
+	for _, swapped := range []bool{false, true} {
+		gmSetup(t)
+		gmMode(t, pveCTF)
+		now := time.Now()
+		// A carries flag 501 at first; B stands right at the pole.
+		a := PlayerState{SteamID: steamA, Name: "A", Alive: true, X: 1000, Z: 1000, Inv: true, Inventory: []Item{{ID: 501, Type: "Flag_Chernarus", Slot: "Hands"}}}
+		b := PlayerState{SteamID: steamB, Name: "B", Alive: true, X: 1000, Z: 1000, Inv: true}
+		step := func(at time.Duration) {
+			t.Helper()
+			if _, err := Sync(syncReq(a, b), now.Add(at)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		step(0)
+		step(5 * time.Second) // put in: their inventories are read
+		placedState.Lock()
+		placedState.list = []Placed{{ID: 77, PID: "1:2:3:4", Type: "StaticFlagPole", X: 1050, Z: 1000}}
+		placedState.Unlock()
+		a.X, b.X = 1020, 1049
+		if swapped {
+			// A hands the flag to B near the pole (read at the next sync), and
+			// A is now the nearer: B still gets it.
+			a.Inventory, b.Inventory = nil, []Item{{ID: 501, Type: "Flag_Chernarus", Slot: "Hands"}}
+			a.X, b.X = 1049, 1020
+		}
+		step(6 * time.Second)
+		placedState.Lock()
+		placedState.detail = map[int]PlacedDetail{77: {ID: 77, At: now.Add(7 * time.Second), Items: []Item{{ID: 501, Type: "Flag_Chernarus", Slot: "Material_FPole_Flag"}}}}
+		placedState.Unlock()
+		step(7 * time.Second)
+		want := "Winner: A raised the flag at flag 1"
+		if swapped {
+			want = "Winner: B raised the flag at flag 1"
+		}
+		gm.Lock()
+		got := gm.winner
+		gm.Unlock()
+		if got != want {
+			t.Errorf("swapped %v: %q, want %q", swapped, got, want)
+		}
+	}
+}
