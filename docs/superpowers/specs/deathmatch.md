@@ -114,8 +114,8 @@ Kills still count on the scoreboard in both.
 - At the start of a match ReCON spawns a `StaticFlagPole` at each flag point.
   Poles already standing there (from an earlier match, or from before ReCON
   restarted) are removed and don't count.
-- Every player gets a flag item (Flag item setting, `Flag_Chernarus` by
-  default) after their loadout, on joining and on each respawn.
+- Players get their flags from their loadouts: put a `Flag_*` item in each
+  loadout used for Capture the Flag. Any `Flag_*` item on a pole counts.
 - The mod lists placed objects every 30 s, so a new pole shows up within
   30 s. From then ReCON watches it, and the mod sends what is on it every
   sync (about once a second).

@@ -184,7 +184,7 @@ async function saveRaidCool() {
 
 // PvE mode (pve.go): the settings as last saved.
 let pve = { mode: 'off', punish: [], always: '', teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0, zones: [], groups: [], zoneNotices: false,
-	dmZones: [], dmGroups: [], kothZones: [], kothGroups: [], ctfZones: [], ctfGroups: [], dmRandom: false, dmMatchMins: 15, dmBreakSecs: 30, dmJoinSecs: 5, ctfFlag: 'Flag_Chernarus' };
+	dmZones: [], dmGroups: [], kothZones: [], kothGroups: [], ctfZones: [], ctfGroups: [], dmRandom: false, dmMatchMins: 15, dmBreakSecs: 30, dmJoinSecs: 5 };
 // gmOn: whether an arena game is on (deathmatch, king of the hill or capture
 // the flag, gamemode.go). They share the arenas, loadouts and match times.
 const GM_MODES = ['deathmatch', 'koth', 'ctf'];
@@ -219,9 +219,6 @@ function showPvE() {
 	if (document.activeElement !== pr) pr.value = pve.pvpRule || 'strict';
 	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as PvE Only until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
 	const dmOn = gmOn(), ctf = pve.mode === 'ctf', zonesOn = pve.mode !== 'off'; // Zones and Loadouts: every mode but Default
-	document.getElementById('ctfFlagRow').hidden = !ctf;
-	const cf = document.getElementById('ctfFlag');
-	if (document.activeElement !== cf) cf.value = pve.ctfFlag || 'Flag_Chernarus';
 	document.getElementById('zonesTab').hidden = !zonesOn;
 	document.getElementById('raidTab').hidden = dmOn; // base raids aren't part of the arena games
 	if (dmOn && setTab === 'raid') showSetTab('pve');
@@ -685,7 +682,6 @@ async function dmEndMatch() {
 document.getElementById('setPvE').addEventListener('change', e => {
 	const t = e.target;
 	if (t.id === 'dmRandom') { savePvE({ dmRandom: t.checked }); return; }
-	if (t.id === 'ctfFlag') { savePvE({ ctfFlag: t.value.trim() }); return; }
 	if (!t.dataset.dmnum) return;
 	const v = Number(t.value), top = Number(t.max);
 	if (!Number.isInteger(v) || v < 1 || v > top) {

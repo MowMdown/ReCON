@@ -144,7 +144,6 @@ type PvESettings struct {
 	DMMatchMins int        `json:"dmMatchMins"` // a match's length (minutes)
 	DMBreakSecs int        `json:"dmBreakSecs"` // the break between matches
 	DMJoinSecs  int        `json:"dmJoinSecs"`  // from the loadout to the teleport in
-	CTFFlag     string     `json:"ctfFlag"`     // capture the flag: the flag item each player gets ("": ctfDefaultFlag)
 }
 
 // pveComp is a victim to put back where they died once they respawn.
@@ -194,9 +193,6 @@ func pveCopy(s PvESettings) PvESettings {
 	}
 	if s.DMJoinSecs == 0 {
 		s.DMJoinSecs = gmDefaultJoinSecs
-	}
-	if s.CTFFlag == "" {
-		s.CTFFlag = ctfDefaultFlag
 	}
 	if s.Mode == "" {
 		s.Mode = pveOff
@@ -287,10 +283,6 @@ func checkPvE(s *PvESettings) error {
 	}
 	if s.DMJoinSecs < 0 || s.DMJoinSecs > gmMaxJoinSecs {
 		return errors.New("the join delay is 1 to 60 seconds")
-	}
-	s.CTFFlag = strings.TrimSpace(s.CTFFlag)
-	if len(s.CTFFlag) > 64 || strings.ContainsAny(s.CTFFlag, " \t\"<>") {
-		return errors.New("the flag item is a class name, such as " + ctfDefaultFlag)
 	}
 	return nil
 }
@@ -876,11 +868,10 @@ const (
 	gmSpawnSpread      = 5.0             // meters: a player lands this far from the spawn point at most
 	gmMaxTick          = 5 * time.Second // king of the hill: a gap between syncs counts this much at most
 
-	ctfPoleClass   = "StaticFlagPole" // what ReCON spawns at a flag point
-	ctfDefaultFlag = "Flag_Chernarus" // the flag item each player gets (PvESettings.CTFFlag)
-	ctfPoleMatch   = 3.0              // meters: a placed pole this close to a flag point is its pole
-	ctfReach       = 15.0             // meters: the nearest player this close to a pole put its flag on
-	ctfFindWait    = 90 * time.Second // the mod lists placed objects every 30 s: a pole not seen by then is logged
+	ctfPoleClass = "StaticFlagPole" // what ReCON spawns at a flag point
+	ctfPoleMatch = 3.0              // meters: a placed pole this close to a flag point is its pole
+	ctfReach     = 15.0             // meters: the nearest player this close to a pole put its flag on
+	ctfFindWait  = 90 * time.Second // the mod lists placed objects every 30 s: a pole not seen by then is logged
 )
 
 // gmTitles is each game's popup title.
@@ -1122,11 +1113,6 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 	give := func(guid string, p *gmPlayer) {
 		if c := gmGive(p.slot); c != nil {
 			out = append(out, send{guid, *c})
-		}
-		if s.Mode == pveCTF {
-			// Their flag, to put on a pole (after the loadout, which
-			// replaces everything they carry).
-			out = append(out, send{guid, Command{Action: "spawn", Text: s.CTFFlag, Value: 1, Stat: "inventory"}})
 		}
 	}
 	// putIn sends a player to a spawn point in the arena now.

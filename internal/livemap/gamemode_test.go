@@ -812,10 +812,7 @@ func TestGameModeArenasAndSettings(t *testing.T) {
 	if got := gmArenas(s); len(got) != 1 || got[0].Name != "D" {
 		t.Errorf("deathmatch plays its own: %+v", got)
 	}
-	if c := pveCopy(s); c.CTFFlag != ctfDefaultFlag {
-		t.Errorf("default flag: %q", c.CTFFlag)
-	}
-	for _, bad := range []PvESettings{{Mode: "tag"}, {CTFFlag: "Flag Chernarus"}, {DMGroups: []PvPGroup{{ID: 1, Flags: []DMSpawn{{0, 5}}}}}} {
+	for _, bad := range []PvESettings{{Mode: "tag"}, {DMGroups: []PvPGroup{{ID: 1, Flags: []DMSpawn{{0, 5}}}}}} {
 		if checkPvE(&bad) == nil {
 			t.Errorf("%+v passed", bad)
 		}
