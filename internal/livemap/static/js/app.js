@@ -192,7 +192,7 @@ function gmOn() { return GM_MODES.includes(pve.mode); }
 // GM_KEYS: each game's own zones and groups (gamemode.go's gmSet), so
 // switching between games keeps every game's arenas.
 const GM_KEYS = { deathmatch: ['dmZones', 'dmGroups'], koth: ['kothZones', 'kothGroups'], ctf: ['ctfZones', 'ctfGroups'] };
-// dmStat is the deathmatch in play, as dm.go last said (GET /api/mod/dm).
+// dmStat is the deathmatch in play, as gamemode.go last said (GET /api/mod/gm).
 let dmStat = { group: 0, name: '', phase: '', left: 0, scores: [], winner: '', loadouts: [] };
 // zSet is the zones the Zones tab and the map show: deathmatch's own in
 // Deathmatch mode, else Hybrid's (zk and gk: their keys in the settings).
@@ -618,7 +618,7 @@ function zoneEditLayers(z, circle, ring, skull) {
 // order, dragged by their dotted handles.
 async function loadDM() {
 	try {
-		const st = await api('GET', '/api/mod/dm'), redraw = st.group !== dmStat.group;
+		const st = await api('GET', '/api/mod/gm'), redraw = st.group !== dmStat.group;
 		dmStat = st;
 		if (redraw) drawZones();
 		showDMStatus();
@@ -676,7 +676,7 @@ function showDMStatus() {
 	l.classList.toggle('bad', !!st.error && !/^no loadouts\.json/.test(st.error));
 }
 async function dmEndMatch() {
-	try { await api('POST', '/api/mod/dm/next'); setTimeout(loadDM, 1500); }
+	try { await api('POST', '/api/mod/gm/next'); setTimeout(loadDM, 1500); }
 	catch (e) { document.getElementById('setErr').textContent = e.message; }
 }
 document.getElementById('setPvE').addEventListener('change', e => {
