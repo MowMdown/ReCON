@@ -923,3 +923,44 @@ func TestServerMessageGoesThroughTheMod(t *testing.T) {
 		t.Fatalf("sent %q, want %q", got, want)
 	}
 }
+
+func TestSetRoleStep(t *testing.T) {
+	step := []Step{{Type: "setRole", Role: "vehicles"}}
+	if err := checkFlowSteps(triggerSchedule, step, nil); err == nil {
+		t.Error("Set Role outside a For each player was accepted in a Schedule flow")
+	}
+	if err := checkFlowSteps(triggerJoin, []Step{{Type: "setRole", Role: "king"}}, nil); err == nil {
+		t.Error("an unknown role was accepted")
+	}
+	if err := checkFlowSteps(triggerJoin, step, nil); err != nil {
+		t.Fatalf("Set Role in an On join flow: %v", err)
+	}
+
+	old := setRoleStep
+	t.Cleanup(func() { setRoleStep = old })
+	var set []string
+	setRoleStep = func(guid string, role int) (bool, error) {
+		set = append(set, fmt.Sprintf("%s %d", guid, role))
+		return guid != "unseen", nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	for _, c := range []struct{ role, want string }{{"player", "Player"}, {"vehicles", "Vehicles"}, {"mod", "Mod"}, {"admin", "Admin"}} {
+		r := &flowRun{name: "roles", ctx: ctx, cancel: cancel}
+		x := &job{run: r, ctx: ctx, p: &flowPlayer{Player: battleye.Player{GUID: "g1", Name: "Rowdy"}}}
+		x.execFlowSteps([]Step{{Type: "setRole", Role: c.role}})
+		if RoleName(x.p.role) != c.want || !strings.Contains(strings.Join(r.log, "\n"), "Rowdy is now "+c.want) {
+			t.Errorf("%s: role %s, log %q", c.role, RoleName(x.p.role), r.log)
+		}
+	}
+	if fmt.Sprint(set) != fmt.Sprint([]string{"g1 0", "g1 3", "g1 1", "g1 2"}) {
+		t.Errorf("stored %q", set)
+	}
+	// A GUID ReCON hasn't seen fails the run.
+	r := &flowRun{name: "roles", ctx: ctx, cancel: cancel}
+	x := &job{run: r, ctx: ctx, p: &flowPlayer{Player: battleye.Player{GUID: "unseen", Name: "New"}, role: RolePlayer}}
+	x.execFlowSteps([]Step{{Type: "setRole", Role: "admin"}})
+	if x.p.role != RolePlayer || !strings.Contains(strings.Join(r.log, "\n"), "failed") {
+		t.Errorf("unseen GUID: role %d, log %q", x.p.role, r.log)
+	}
+}

@@ -127,7 +127,7 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 function setTouchDrag() {
 	if (!map) return;
-	if (boxMode) map.dragging.disable(); // a drag draws a box instead
+	if (boxMode && !clickMode()) map.dragging.disable(); // a drag draws a box instead (a zone or spawn point is placed by clicks)
 	else if (!TOUCH || document.querySelector('.mapwrap').classList.contains('full')) map.dragging.enable();
 	else map.dragging.disable();
 }
@@ -138,6 +138,8 @@ function setTouchDrag() {
 let boxMode = false, boxEndedAt = 0;
 // boxFor is what the box is for: 'zoom', or 'clean' (pick an area to clean up).
 let boxFor = 'zoom';
+// clickMode: the box mode places a zone or a spawn point by clicks, not drags.
+function clickMode() { return boxFor === 'zone' || boxFor === 'spawn'; }
 const CLEAN_MAX = 1000; // meters: the largest side of a cleanup box (only this page limits it)
 
 const BoxControl = L.Control.extend({
@@ -151,6 +153,19 @@ const BoxControl = L.Control.extend({
 		c.href = '#'; c.id = 'cleanBtn'; c.setAttribute('role', 'button'); c.title = 'Search an area for loose items, bodies, zombies and animals to clean up';
 		c.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
 			'<circle cx="6.5" cy="6.5" r="4"/><path d="M9.5 9.5l4.5 4.5" stroke-linecap="round"/></svg>';
+		// The pencil unlocks every zone (and spawn point) to move and resize
+		// on the map; again locks them (app.js).
+		const z = L.DomUtil.create('a', '', bar);
+		z.href = '#'; z.id = 'zEditBtn'; z.setAttribute('role', 'button'); z.hidden = true;
+		z.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">' +
+			'<path d="M10.5 2.5l3 3L5.5 13.5H2.5v-3z"/><path d="M9 4l3 3"/></svg>';
+		L.DomEvent.on(z, 'click', e => { L.DomEvent.preventDefault(e); toggleZoneEditAll(); });
+		// The trash can, shown while editing: drop a zone or spawn point on it to remove it.
+		const t = L.DomUtil.create('a', '', bar);
+		t.href = '#'; t.id = 'spTrash'; t.setAttribute('role', 'button'); t.hidden = true; t.title = 'Drag here to delete';
+		t.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+			'<path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9M6.7 7v4.5M9.3 7v4.5"/></svg>';
+		L.DomEvent.on(t, 'click', e => L.DomEvent.preventDefault(e));
 		L.DomEvent.disableClickPropagation(bar);
 		L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!(boxMode && boxFor === 'zoom'), 'zoom'); });
 		L.DomEvent.on(c, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!(boxMode && boxFor === 'clean'), 'clean'); });
@@ -160,6 +175,7 @@ const BoxControl = L.Control.extend({
 });
 
 function setBoxMode(on, purpose) {
+	if (on) stopZoneEdit(); // one thing at a time at the top of the map
 	boxMode = on;
 	if (purpose) boxFor = purpose;
 	if (!on || boxFor !== 'clean') map.closePopup(areaPopup); // leaving Search Mode drops a box not searched
@@ -176,13 +192,45 @@ function setBoxMode(on, purpose) {
 		c.setAttribute('aria-pressed', k ? 'true' : 'false');
 		c.title = k ? 'Drag a box around the area to search (Esc to stop)' : 'Search an area for loose items, bodies, zombies and animals to clean up';
 	}
-	map.getContainer().classList.toggle('boxing', on);
+	map.getContainer().classList.toggle('boxing', on && !clickMode());
+	map.getContainer().classList.toggle('zoning', on && clickMode());
+	if (!on || boxFor !== 'zone') zoneDrawStop();
 	// The status at the top of the map, like Following; a click stops it.
 	const m = document.getElementById('modeBtn');
 	m.hidden = !on;
-	if (on) m.textContent = (boxFor === 'clean' ? 'Search Mode' : 'Zoom Mode') + ' ✕';
+	if (on) m.textContent = ({ clean: 'Search Mode', zone: 'Zone: click its center', spawn: 'Spawn point: click where' }[boxFor] || 'Zoom Mode') + ' ✕';
 	setTouchDrag();
 	edgeBar();
+}
+
+// Drawing a PvP zone: the map still pans; a click sets the center, the
+// circle then follows the pointer (pve.go allows 10 m to 20 km), and a
+// second click sets the edge. Esc or the status button stops it.
+let zoneDraw = null;
+function zoneDrawStop() { if (zoneDraw) { zoneDraw.circle.remove(); zoneDraw = null; } }
+function zoneDrawRadius(ll) {
+	const c = zoneDraw.center;
+	return Math.round(Math.max(10, Math.min(20000, Math.hypot(ll.lng - c.lng, ll.lat - c.lat))));
+}
+function initZoneDraw() {
+	map.on('click', e => {
+		if (boxMode && boxFor === 'spawn') { placeSpawn(e.latlng); return; }
+		if (!boxMode || boxFor !== 'zone') return;
+		if (!zoneDraw) {
+			zoneDraw = { center: e.latlng, circle: L.circle(e.latlng, { radius: 10, color: '#f28b82', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false })
+				.bindTooltip('10 m', { permanent: true, direction: 'center', className: 'zonetip' }).addTo(map) };
+			document.getElementById('modeBtn').textContent = 'Zone: click its edge ✕';
+			return;
+		}
+		const c = zoneDraw.center, r = zoneDrawRadius(e.latlng);
+		zoneDrawStop();
+		addPvPZone(c, r);
+	});
+	map.on('mousemove', e => {
+		if (!zoneDraw) return;
+		const r = zoneDrawRadius(e.latlng);
+		zoneDraw.circle.setRadius(r).setTooltipContent(r + ' m');
+	});
 }
 
 // initBoxZoom draws the box while boxMode is on and zooms to it on release.
@@ -192,7 +240,7 @@ function initBoxZoom() {
 	const at = e => { const r = el.getBoundingClientRect(); return L.point(e.clientX - r.left, e.clientY - r.top); };
 	const stop = () => { if (rect) { rect.remove(); rect = null; } start = null; };
 	el.addEventListener('pointerdown', e => {
-		if (!boxMode || e.button !== 0) return;
+		if (!boxMode || clickMode() || e.button !== 0) return;
 		if (start) { stop(); return; } // a second finger: a pinch, not a box
 		if (e.target.closest('.leaflet-control, .leaflet-popup')) return;
 		start = { from: at(e), to: null, id: e.pointerId };

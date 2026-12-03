@@ -14,6 +14,7 @@ import (
 const (
 	steamA = "76561198000000001"
 	steamB = "76561198000000002"
+	steamC = "76561198000000003"
 )
 
 func setup(t *testing.T) {

@@ -140,6 +140,23 @@ func TestVehicleCommandRolesAndMod(t *testing.T) {
 	eq(t, "help with mod", vt.said, "Commands: "+everyone+", !kick, !ban, !warning, !car, !truck, !boat, !vehicle, !save, !equip, !remove. Type !help !<command> for details.")
 }
 
+func TestVehicleCommandsOffInDeathmatch(t *testing.T) {
+	vt, typ := newVehicleTest(t)
+	vt.file = livemap.VehicleFile{"car": {"olga": {"default": "CivilianSedan"}}}
+	old := dmOn
+	t.Cleanup(func() { dmOn = old })
+	dmOn = func() bool { return true }
+	typ(roleMod, "!car olga")
+	eq(t, "spawned", vt.spawned)
+	eq(t, "said", vt.said)
+	typ(roleMod, "!remove")
+	eq(t, "removed", vt.spawned)
+	typ(roleMod, "!help !car")
+	eq(t, "help !car", vt.said)
+	typ(roleMod, "!help")
+	eq(t, "help", vt.said, "Commands: !help, !shout, !whisper, !players, !vote, !code, !kick, !ban, !warning, !save, !equip, !loadout. Type !help !<command> for details.")
+}
+
 func TestRemoveCommand(t *testing.T) {
 	vt, typ := newVehicleTest(t)
 	typ(RoleVehicles, "!remove")

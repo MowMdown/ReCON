@@ -30,7 +30,7 @@ import (
 const Protocol = 1
 
 // MinMod is the oldest recon-mod this ReCON takes syncs from.
-const MinMod = "1.0.7"
+const MinMod = "1.0.8"
 
 // modAtLeast says whether the mod's version v is at least want (both
 // "1.0.3"; a version with a suffix, "1.0.3-dev", counts as its numbers).
@@ -383,6 +383,8 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		}
 	}
 	recordActivity(players, req.Events, done, fresh, now)
+	runPvE(players, req.Events, now)
+	runDM(players, req.Events, now)
 	if db != nil {
 		for _, e := range req.Events {
 			if e.Type != "kill" {

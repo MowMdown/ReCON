@@ -136,6 +136,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 	#trigSeg button + button { border-left: 0; }
 	#trigSeg button:nth-child(even) { border-left: 1px solid var(--line-strong); }
 	#trigSeg button:nth-child(n+3) { border-top: 1px solid var(--line-strong); }
+	/* A step's buttons on a line of their own under it, so its fields get the width. */
+	.step { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 4px; }
+	.step > .tools { grid-column: 1 / -1; justify-content: flex-end; }
 }
 .steps { display: flex; flex-direction: column; gap: 6px; }
 .step { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--box); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
@@ -1191,6 +1194,8 @@ const STEPS = {
 		parts: [{ k: 'who', kind: 'select', opts: 'who' }, 'reason', { k: 'reason', kind: 'text', ph: 'Reason shown to them' }], def: { who: 'player', reason: '' } },
 	ban:        { label: 'Ban', cat: 'player', group: 'Players', desc: 'Bans targeted player',
 		parts: [{ k: 'who', kind: 'select', opts: 'who' }, { k: 'len', kind: 'select', opts: BAN_LEN }, 'reason', { k: 'reason', kind: 'text', ph: 'Reason' }], def: { who: 'player', len: '0', reason: '' } },
+	setRole:    { label: 'Set Role', cat: 'player', group: 'Players', desc: 'Changes targeted player\'s role',
+		parts: [{ k: 'who', kind: 'select', opts: 'who' }, 'to', { k: 'role', kind: 'select', opts: [['player', 'Player'], ['vehicles', 'Vehicles'], ['mod', 'Mod'], ['admin', 'Admin']] }], def: { who: 'player', role: 'vehicles' } },
 	kickAll:    { label: 'Kick All', cat: 'player', group: 'Players', desc: 'Kicks all players',
 		parts: ['reason', { k: 'reason', kind: 'text', ph: 'Server restart' }], def: { reason: 'Server restart' } },
 	if:         { label: 'If', cat: 'logic', group: 'Logic', desc: 'Runs step(s) "if" condition is met',
@@ -1269,6 +1274,7 @@ function stepNeeds(s) {
 	const n = [];
 	if ((s.type === 'message' || s.type === 'serverMessage' || s.type === 'playerList') && s.to === 'player') n.push(['player', 'Player']);
 	if (s.type === 'kick' || s.type === 'ban') n.push(['player', 'Kick and Ban']);
+	if (s.type === 'setRole') n.push(['player', 'Set Role']);
 	for (const k of ['text', 'reason', 'cmd']) {
 		const v = s[k] || '';
 		for (const t of TOKENS) if (v.includes(t.tok)) n.push([t.need, t.tok]);
@@ -1336,6 +1342,7 @@ function sendsText(s) {
 		case 'kick': return 'kick ' + who + ' ' + (s.reason || '');
 		case 'ban': return 'addBan {player_guid} ' + s.len + ' ' + (s.reason || '') + ', then kick ' + who;
 		case 'kickAll': return 'kickall ' + (s.reason || 'Server restarting');
+		case 'setRole': return 'ReCON role: ' + ({ player: 'Player', vehicles: 'Vehicles', mod: 'Mod', admin: 'Admin' }[s.role] || s.role);
 		case 'command': return s.cmd || '';
 	}
 	return '';
@@ -1753,7 +1760,7 @@ function setupDrag(box) {
 // The + Add step menu and the Values list
 // ---------------------------------------------------------------------------
 function whyDisabled(type) {
-	if ((type === 'kick' || type === 'ban') && !ctx(ed).player && !hasLoop(ed.steps)) return 'Requires: For Each, On Join, Player Message flow type';
+	if ((type === 'kick' || type === 'ban' || type === 'setRole') && !ctx(ed).player && !hasLoop(ed.steps)) return 'Requires: For Each, On Join, Player Message flow type';
 	return '';
 }
 // + Add step adds to Steps; drag a step into When stopped to send it on Stop.
@@ -1819,7 +1826,7 @@ function addStep(key, type) {
 	// each player, If, Kick builds "kick each player the If matches").
 	const last = ed[key][ed[key].length - 1];
 	const intoLoop = key === 'steps' && !ctx(ed).player && last && last.type === 'forEach' &&
-		['kick', 'ban', 'if', 'message', 'serverMessage'].includes(type);
+		['kick', 'ban', 'setRole', 'if', 'message', 'serverMessage'].includes(type);
 	if (type === 'if') { delete s.subject; delete s.op; delete s.value; s.branches = [newCond(intoLoop ? last.of : null)]; s.else = null; }
 	if (type === 'forEach') s.steps = [];
 	if (intoLoop && (type === 'message' || type === 'serverMessage')) s.to = 'player';

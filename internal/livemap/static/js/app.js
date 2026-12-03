@@ -154,7 +154,7 @@ function fmtDur(n) {
 	return (h ? h + 'h' : '') + (m ? m + 'm' : '') + (s || !n ? s + 's' : '');
 }
 const RAID_COOL_MAX = 86400; // a day
-function showRaidCool(secs) { const i = document.getElementById('raidCool'); i.value = fmtDur(secs); i.classList.remove('bad'); }
+function showRaidCool(secs) { const i = document.getElementById('raidCool'); i.value = secs ? fmtDur(secs) : ''; i.classList.remove('bad'); } // 0: blank, the mod's own
 async function loadRaid() {
 	try {
 		const s = await api('GET', '/api/mod/settings');
@@ -168,6 +168,11 @@ async function toggleRaid() {
 async function saveRaidCool() {
 	const i = document.getElementById('raidCool'), err = document.getElementById('setErr'), v = parseDur(i.value);
 	err.textContent = '';
+	if (i.value.trim() === '') { // blank: the mod's own setting
+		try { showRaidCool((await api('POST', '/api/mod/settings', { raidCooldown: 0 })).raidCooldown); }
+		catch (e) { i.classList.add('bad'); err.textContent = e.message; }
+		return;
+	}
 	if (v == null || v < 1 || v > RAID_COOL_MAX) {
 		i.classList.add('bad');
 		err.textContent = 'Use 1s to 1d: seconds, or h m s such as 1m30s.';
@@ -177,9 +182,706 @@ async function saveRaidCool() {
 	catch (e) { i.classList.add('bad'); err.textContent = e.message; }
 }
 
-function openLiveSettings() {
+// PvE mode (pve.go): the settings as last saved.
+let pve = { mode: 'off', punish: [], always: '', teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0, zones: [], groups: [], zoneNotices: false,
+	dmZones: [], dmGroups: [], dmRandom: false, dmMatchMins: 15, dmBreakSecs: 30, dmJoinSecs: 5 };
+// dmStat is the deathmatch in play, as dm.go last said (GET /api/mod/dm).
+let dmStat = { group: 0, name: '', phase: '', left: 0, scores: [], winner: '', loadouts: [] };
+// zSet is the zones the Zones tab and the map show: deathmatch's own in
+// Deathmatch mode, else Hybrid's (zk and gk: their keys in the settings).
+function zSet() {
+	return pve.mode === 'deathmatch' ? { zones: pve.dmZones || [], groups: pve.dmGroups || [], zk: 'dmZones', gk: 'dmGroups', dm: true }
+		: { zones: pve.zones, groups: pve.groups, zk: 'zones', gk: 'groups', dm: false };
+}
+const PVE_MODE_TEXT = { off: 'PvP is allowed everywhere; nothing here acts.', strict: 'PvE everywhere: acts when a player hurts or kills another player.', mixed: 'PvE, except inside the PvP zones (PvP Zones tab).',
+	deathmatch: 'Timed matches, one arena (zone group) at a time. Draw arenas in the Zones tab.' };
+function showPvE() {
+	document.querySelectorAll('#setModal input[data-pveflag]').forEach(c => { c.checked = !!pve[c.dataset.pveflag]; });
+	document.querySelectorAll('#setModal input[data-punish]').forEach(c => { c.checked = pve.punish.includes(c.dataset.punish); });
+	document.getElementById('pveMode').value = pve.mode;
+	const pr = document.getElementById('pvpRule');
+	pr.hidden = pve.mode !== 'mixed';
+	if (document.activeElement !== pr) pr.value = pve.pvpRule || 'strict';
+	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as PvE Only until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
+	const dmOn = pve.mode === 'deathmatch', zonesOn = pve.mode === 'mixed' || dmOn;
+	document.getElementById('zonesTab').hidden = !zonesOn;
+	document.getElementById('setPvE').classList.toggle('dm', dmOn);
+	document.getElementById('loadsTab').hidden = !dmOn;
+	if (!dmOn && setTab === 'loads') showSetTab('pve');
+	document.getElementById('setPvE').classList.toggle('off', pve.mode === 'off'); // Default: nothing acts, so only the Mode card
+	if (!zonesOn && setTab === 'zones') showSetTab('pve');
+	document.getElementById('zoneHint').textContent = dmOn ? 'Each group is an arena: its zones are the play area, and + Spawn places where players are put in.'
+		: 'PvP is allowed when both players engaging in combat are within a designated PvP zone, and the buffer radius, if enabled.';
+	document.getElementById('zoneEmptyText').textContent = dmOn ? 'No arenas yet: + Add group, then draw its zones and place its spawn points.' : 'No zones yet: Hybrid acts as PvE Only.';
+	document.getElementById('zoneNoticeOpt').hidden = dmOn;
+	showDM();
+	// On Kill: a hint with Punish but none checked, the reason with Kick or
+	// Ban, the duration with Ban.
+	const al = document.getElementById('pveAlways');
+	if (document.activeElement !== al) al.value = pve.always || '';
+	document.getElementById('pvePunishNone').hidden = pve.always !== 'punish' || pve.punish.length > 0;
+	document.querySelector('#setPvE .pv-pun').hidden = pve.always !== 'punish';
+	document.getElementById('setPvE').classList.toggle('nopun', pve.always !== 'punish');
+	document.getElementById('pveKickBan').hidden = pve.always !== 'kick' && pve.always !== 'ban';
+	document.getElementById('pveBanRow').hidden = pve.always !== 'ban';
+	const r = document.getElementById('pveReason'), m = document.getElementById('pveBan');
+	if (document.activeElement !== r) r.value = pve.reason === 'PvP is against server rules' ? '' : pve.reason;
+	if (document.activeElement !== m) m.value = pve.banMinutes;
+	m.classList.remove('bad');
+	showZones();
+	drawZones();
+}
+// showZones patches the zone list, drawn like a flow's steps: each group a
+// block (its zones inside, down to End group) that folds open and closed
+// (kept per browser), then the zones in no group. Rows and groups are added,
+// moved or removed and values changed; a field being typed in is left alone.
+// A group's color is one of the Flows step colors, picked by its ID (as
+// player arrows are by GUID), so it keeps it; a zone takes its group's (red
+// in none).
+const ZONE_COLORS = { purple: '#c58af9', blue: '#8ab4f8', yellow: '#fdd663', orange: '#fcad70', red: '#f28b82' };
+const ZONE_COLOR_NAMES = Object.keys(ZONE_COLORS);
+function groupColorName(id) { return ZONE_COLOR_NAMES[(Math.imul(id, 2654435761) >>> 16) % ZONE_COLOR_NAMES.length]; }
+function zoneColorName(z) { return z && z.group && zSet().groups.some(x => x.id === z.group) ? groupColorName(z.group) : 'red'; }
+function zoneColor(z) { return ZONE_COLORS[zoneColorName(z)]; }
+const zClosed = new Set(layerPref('zoneGroupsClosed', '').split(',').filter(Boolean));
+function zoneRow(z) {
+	let row = document.querySelector('#setZones [data-zone="' + z.id + '"]');
+	if (!row) {
+		row = document.createElement('div');
+		row.className = 'zstep'; row.dataset.zone = z.id;
+		row.innerHTML = '<span class="zgrip" draggable="true" title="Drag into a group" aria-hidden="true"></span><span class="znum"></span><div class="zsent"><span class="zpill">Zone</span>' +
+			'<input class="zname" data-zf="name" maxlength="40" placeholder="Zone name" aria-label="Zone name" title="The zone\'s name, shown on the map and in the enter and leave popups">' +
+			'<span class="w">radius</span><span class="unit"><input type="number" data-zf="radius" min="10" max="20000" step="1" aria-label="Radius in meters"><span>m</span></span>' +
+			'<span class="w">buffer</span><span class="unit"><input type="number" data-zf="buffer" min="0" max="100" step="1" aria-label="Buffer in percent" title="Added to its radius for the PvP check; 100% doubles it"><span>%</span></span></div>' +
+			'<div class="ztools"><button type="button" data-zact="edit" title="Move or resize it on a map" aria-label="Edit zone">✎</button><button type="button" data-zact="show" title="Show it on the map" aria-label="Show zone">⌖</button><button type="button" data-zact="del" title="Remove" aria-label="Remove zone">✕</button></div>';
+	}
+	const n = row.querySelector('[data-zf="name"]'), rad = row.querySelector('[data-zf="radius"]'), buf = row.querySelector('[data-zf="buffer"]');
+	if (document.activeElement !== n) n.value = z.name;
+	row.querySelector('.zpill').className = 'zpill zc-' + zoneColorName(z);
+	if (document.activeElement !== rad) rad.value = Math.round(z.radius);
+	if (document.activeElement !== buf) buf.value = z.buffer || 0;
+	return row;
+}
+function showZones() {
+	const groups = document.getElementById('pveZoneGroups'), loose = document.getElementById('pveZoneList');
+	const wantG = new Set(zSet().groups.map(g => String(g.id))), wantZ = new Set(zSet().zones.map(z => String(z.id)));
+	for (const el of [...groups.children]) if (!wantG.has(el.dataset.group)) { el.querySelectorAll('[data-zone]').forEach(r => loose.appendChild(r)); el.remove(); }
+	document.querySelectorAll('#setZones [data-zone]').forEach(r => { if (!wantZ.has(r.dataset.zone)) r.remove(); });
+	document.getElementById('pveZoneEmpty').hidden = zSet().zones.length > 0 || zSet().groups.length > 0;
+	document.getElementById('zoneDrawBtn').hidden = zSet().dm; // a deathmatch zone needs its arena: each group's + Zone
+	let num = 0;
+	for (const g of zSet().groups) {
+		let el = groups.querySelector('[data-group="' + g.id + '"]');
+		if (!el) {
+			el = document.createElement('section');
+			el.className = 'zgroup'; el.dataset.group = g.id;
+			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-gact="fold"></button><div class="zsent"><span class="zpill">Group</span>' +
+				'<input class="zname" data-gf="name" maxlength="40" placeholder="Group name" aria-label="Group name"><span class="w zcount"></span></div>' +
+				'<div class="ztools"><button type="button" class="zadd" data-gact="draw" title="Click the center on the map, then the edge">+ Zone</button><button type="button" class="zadd zaddsp" data-gact="spawn" title="Click the map where players are put in">+ Spawn</button>' +
+				'<button type="button" data-gact="del" title="Remove the group (its zones move to No group)" aria-label="Remove group">✕</button></div></div>' +
+				'<div class="zgbody"></div><div class="zgspawns"></div><div class="zgempty">No zones in this group yet: + Zone draws one.</div>' +
+				'<div class="zstep zjoint"><span class="zgrip"></span><span class="znum"></span><div class="zsent"><span class="zpill">End group</span></div></div>';
+			groups.appendChild(el);
+		}
+		const n = el.querySelector('[data-gf="name"]'), zs = zSet().zones.filter(z => z.group === g.id), open = !zClosed.has(String(g.id)), fold = el.querySelector('.zfold');
+		if (document.activeElement !== n) n.value = g.name;
+		const dm = zSet().dm;
+		el.querySelector('[data-gact="spawn"]').hidden = !dm;
+		showSpawns(el.querySelector('.zgspawns'), g, dm ? g.spawns || [] : []);
+		const col = groupColorName(g.id);
+		el.querySelectorAll('.zghead .zpill, .zjoint .zpill').forEach(p => { p.className = 'zpill zc-' + col; });
+		el.style.setProperty('--zc', ZONE_COLORS[col]);
+		el.classList.toggle('closed', !open);
+		fold.setAttribute('aria-expanded', open); fold.title = open ? 'Hide the zones inside' : 'Show the zones inside';
+		fold.textContent = open ? '▾' : '▸';
+		el.querySelector('.zcount').textContent = zs.length === 1 ? '1 zone' : zs.length + ' zones';
+		el.querySelector('.zgempty').hidden = zs.length > 0 || (dm && (g.spawns || []).length > 0);
+		const body = el.querySelector('.zgbody');
+		for (const z of zs) { const r = zoneRow(z); if (r.parentNode !== body) body.appendChild(r); r.querySelector('.znum').textContent = ++num; }
+	}
+	for (const z of zSet().zones) if (!z.group) { const r = zoneRow(z); if (r.parentNode !== loose) loose.appendChild(r); r.querySelector('.znum').textContent = ++num; }
+	loose.classList.toggle('titled', zSet().groups.length > 0 && loose.children.length > 0);
+}
+// showSpawns patches a deathmatch group's spawn points: a sub-section that
+// folds open and closed (closed by default; open ones kept per browser), its
+// rows patched by index.
+const spOpen = new Set(layerPref('spawnsOpen', '').split(',').filter(Boolean));
+function showSpawns(box, g, list) {
+	box.hidden = !list.length;
+	if (!box.firstChild) box.innerHTML = '<div class="zstep zsphead"><button type="button" class="zfold" data-gact="spfold"></button><div class="zsent"><span class="zpill zc-mint">Spawn points</span><span class="w zcount"></span></div></div><div class="zsplist"></div>';
+	const open = spOpen.has(String(g.id)), fold = box.querySelector('.zfold'), rows = box.querySelector('.zsplist');
+	box.classList.toggle('closed', !open);
+	fold.textContent = open ? '▾' : '▸'; fold.setAttribute('aria-expanded', open); fold.title = open ? 'Hide the spawn points' : 'Show the spawn points';
+	box.querySelector('.zcount').textContent = list.length === 1 ? '1 point' : list.length + ' points';
+	while (rows.children.length > list.length) rows.lastChild.remove();
+	list.forEach((p, i) => {
+		let r = rows.children[i];
+		if (!r) {
+			r = document.createElement('div');
+			r.className = 'zstep zsp'; r.dataset.spawn = i;
+			r.innerHTML = '<span class="zgrip"></span><span class="znum zspplus">+</span><div class="zsent"><span class="w zxy"></span></div>' +
+				'<div class="ztools"><button type="button" data-sact="show" title="Show it on the map" aria-label="Show spawn point">⌖</button><button type="button" data-sact="del" title="Remove" aria-label="Remove spawn point">✕</button></div>';
+			rows.appendChild(r);
+		}
+		r.querySelector('.zxy').textContent = (i + 1) + '.  ' + Math.round(p.x) + ' / ' + Math.round(p.z);
+	});
+}
+function setSpawnsOpen(g, open) {
+	open ? spOpen.add(String(g)) : spOpen.delete(String(g));
+	setLayerPref('spawnsOpen', [...spOpen].join(','));
+}
+// Spawn points: + Spawn closes Settings for a click on the map (view.js),
+// placeSpawn saves it there and opens Settings again.
+let spawnGroup = 0;
+function addSpawn(g) { spawnGroup = g; closeLiveSettings(); stopZoneEdit(); setBoxMode(true, 'spawn'); }
+async function placeSpawn(at) {
+	setBoxMode(false);
+	const g = spawnGroup, set = zSet();
+	if (!set.dm || !set.groups.some(x => x.id === g)) return;
+	if (zClosed.delete(String(g))) setLayerPref('zoneGroupsClosed', [...zClosed].join(','));
+	setSpawnsOpen(g, true);
+	await savePvE({ dmGroups: set.groups.map(x => x.id === g ? { ...x, spawns: [...(x.spawns || []), { x: at.lng, z: at.lat }] } : x) });
+	toggleZones(true);
+	openLiveSettings('zones');
+}
+function saveSpawns(g, f) { return savePvE({ dmGroups: (pve.dmGroups || []).map(x => x.id === g ? { ...x, spawns: f(x.spawns || []) } : x) }); }
+function addZoneGroup() {
+	savePvE({ [zSet().gk]: [...zSet().groups, { id: 0, name: '' }] }).then(() => {
+		const g = zSet().groups[zSet().groups.length - 1], n = g && document.querySelector('#pveZoneGroups [data-group="' + g.id + '"] [data-gf="name"]');
+		if (n) { n.focus(); n.select(); }
+	});
+}
+function showZoneArea(zs) {
+	if (!zs.length) return;
+	closeLiveSettings(); toggleZones(true);
+	map.fitBounds([[Math.min(...zs.map(z => z.z - z.radius)), Math.min(...zs.map(z => z.x - z.radius))], [Math.max(...zs.map(z => z.z + z.radius)), Math.max(...zs.map(z => z.x + z.radius))]], { padding: [40, 40] });
+}
+document.getElementById('setZones').addEventListener('change', e => {
+	const t = e.target, row = t.closest('[data-zone]'), grp = t.closest('[data-group]');
+	if (t.dataset.zf && row) {
+		const f = t.dataset.zf, id = +row.dataset.zone, v = f === 'name' ? t.value.trim() : Number(t.value);
+		savePvE({ [zSet().zk]: zSet().zones.map(z => z.id === id ? { ...z, [f]: v } : z) });
+	} else if (t.dataset.gf && grp) {
+		const id = +grp.dataset.group, f = t.dataset.gf;
+		savePvE({ [zSet().gk]: zSet().groups.map(g => g.id === id ? { ...g, [f]: t.value.trim() } : g) });
+	}
+});
+document.getElementById('setZones').addEventListener('click', e => {
+	const gb = e.target.closest('[data-gact]');
+	if (gb) {
+		const id = +gb.closest('[data-group]').dataset.group, act = gb.dataset.gact;
+		if (act === 'fold') {
+			zClosed.has(String(id)) ? zClosed.delete(String(id)) : zClosed.add(String(id));
+			setLayerPref('zoneGroupsClosed', [...zClosed].join(','));
+			showZones();
+		} else if (act === 'draw') drawPvPZone(id);
+		else if (act === 'spawn') addSpawn(id);
+		else if (act === 'spfold') { setSpawnsOpen(id, !spOpen.has(String(id))); showZones(); }
+				else if (act === 'del') savePvE({ [zSet().gk]: zSet().groups.filter(g => g.id !== id), [zSet().zk]: zSet().zones.map(z => z.group === id ? { ...z, group: 0 } : z) });
+		return;
+	}
+	const sb = e.target.closest('[data-sact]');
+	if (sb) {
+		const gid = +sb.closest('[data-group]').dataset.group, i = +sb.closest('[data-spawn]').dataset.spawn;
+		const g = zSet().groups.find(x => x.id === gid), p = g && (g.spawns || [])[i];
+		if (!p) return;
+		if (sb.dataset.sact === 'del') saveSpawns(gid, l => l.filter((_, j) => j !== i));
+		else { closeLiveSettings(); toggleZones(true); map.setView([p.z, p.x], Math.max(map.getZoom(), map.getMaxZoom() - 2)); }
+		return;
+	}
+	const b = e.target.closest('[data-zact]'), row = e.target.closest('[data-zone]');
+	if (!b || !row) return;
+	const id = +row.dataset.zone, z = zSet().zones.find(x => x.id === id);
+	if (!z) return;
+	if (b.dataset.zact === 'del') savePvE({ [zSet().zk]: zSet().zones.filter(x => x.id !== id) });
+	else if (b.dataset.zact === 'edit') openZoneEdit(id);
+	else showZoneArea([z]);
+});
+// Dragging a zone by its dotted handle onto a group (head, zones or End
+// group, open or closed) puts it in that group; onto No group takes it out.
+let zDragId = 0;
+function zDropTarget(e) {
+	const g = e.target.closest('#pveZoneGroups [data-group]');
+	if (g) return { el: g, group: +g.dataset.group };
+	const l = e.target.closest('#pveZoneList');
+	return l ? { el: l, group: 0 } : null;
+}
+function zDropClear() { document.querySelectorAll('#setZones .zdrop').forEach(x => x.classList.remove('zdrop')); }
+const zPanel = document.getElementById('setZones');
+zPanel.addEventListener('dragstart', e => {
+	const grip = e.target.closest && e.target.closest('.zgrip'), row = grip && grip.closest('[data-zone]');
+	if (!row) return;
+	zDragId = +row.dataset.zone;
+	e.dataTransfer.effectAllowed = 'move';
+	e.dataTransfer.setData('text/plain', String(zDragId));
+	e.dataTransfer.setDragImage(row, 20, 20);
+	row.classList.add('dragging'); zPanel.classList.add('zdragging');
+});
+zPanel.addEventListener('dragend', () => {
+	zDragId = 0; zDropClear(); zPanel.classList.remove('zdragging');
+	zPanel.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging'));
+});
+zPanel.addEventListener('dragover', e => {
+	if (!zDragId) return;
+	const t = zDropTarget(e);
+	if (!t) { zDropClear(); return; }
+	e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+	if (!t.el.classList.contains('zdrop')) { zDropClear(); t.el.classList.add('zdrop'); }
+});
+zPanel.addEventListener('drop', e => {
+	const t = zDragId && zDropTarget(e), id = zDragId;
+	if (!t) return;
+	e.preventDefault(); zDropClear();
+	const z = zSet().zones.find(x => x.id === id);
+	if (z && (z.group || 0) !== t.group) savePvE({ [zSet().zk]: zSet().zones.map(x => x.id === id ? { ...x, group: t.group } : x) });
+});
+// drawPvPZone closes Settings for a drag on the map (view.js), the new zone
+// going into group g (0: none); addPvPZone keeps the circle drawn and opens
+// Settings again.
+let zDrawGroup = 0;
+function drawPvPZone(g) { zDrawGroup = g || 0; closeLiveSettings(); setBoxMode(true, 'zone'); }
+async function addPvPZone(at, radius) {
+	setBoxMode(false);
+	const before = new Set(zSet().zones.map(z => z.id));
+	if (zClosed.delete(String(zDrawGroup))) setLayerPref('zoneGroupsClosed', [...zClosed].join(','));
+	await savePvE({ [zSet().zk]: [...zSet().zones, { id: 0, name: '', x: at.lng, z: at.lat, radius: radius, buffer: 10, group: zDrawGroup }] });
+	toggleZones(true);
+	openLiveSettings('zones');
+	// The new zone's name, picked out to type over.
+	const z = zSet().zones.find(x => !before.has(x.id)), n = z && document.querySelector('#setZones [data-zone="' + z.id + '"] [data-zf="name"]');
+	if (n) { n.focus(); n.select(); }
+}
+// drawZones shows the zones on the map: Hybrid's (gray outside Hybrid), or
+// in Deathmatch its arenas (gray but the one in play) with their spawn
+// points, each zone with its buffer dashed around it.
+let zoneLayer = null, zonesOn = layerPref('zones', '1') === '1';
+function toggleZones(on) { zonesOn = on == null ? !zonesOn : on; setLayerPref('zones', zonesOn ? '1' : '0'); drawZones(); }
+const SPAWN_SVG = '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#a8dab5" stroke="#0d652d"/>' +
+	'<path d="M11 5.5v11M5.5 11h11" stroke="#188038" stroke-width="3" stroke-linecap="round"/></svg>';
+function drawZones() {
+	if (!map) return;
+	if (!zoneLayer) zoneLayer = L.layerGroup().addTo(map);
+	zoneLayer.clearLayers();
+	const set = zSet(), mixed = pve.mode === 'mixed';
+	const has = set.zones.length > 0 || set.groups.some(g => (g.spawns || []).length > 0);
+	document.getElementById('zoneBtn').hidden = !has;
+	layerButton('zoneBtn', zonesOn, set.dm ? 'Arenas' : 'PvP Zones', set.dm ? 'Show the deathmatch arenas' : mixed ? 'Show the PvP zones' : 'Show the PvP zones (inactive: PvP/PvE Settings isn\'t on Hybrid)');
+	const pen = document.getElementById('zEditBtn');
+	if (pen) {
+		pen.hidden = !has;
+		pen.classList.toggle('on', zEditAll); pen.setAttribute('aria-pressed', zEditAll ? 'true' : 'false');
+		pen.title = zEditAll ? 'Lock the zones in place (Esc)' : 'Unlock the zones to move and resize them on the map';
+	}
+	const bin = document.getElementById('spTrash');
+	if (bin) { bin.hidden = !((zEditAll && (set.zones.length || set.dm && set.groups.some(g => (g.spawns || []).length))) || zEditId); bin.classList.remove('hot'); }
+	if (!zonesOn) { stopZoneEdit(); return; }
+	const live = z => set.dm ? z.group === dmStat.group : mixed;
+	const colorOf = z => live(z) ? zoneColor(z) : ZONE_OFF;
+	const editing = z => zEditAll || z.id === zEditId;
+	for (const z of set.zones) {
+		const zc = colorOf(z), ed = editing(z);
+		const ring = z.buffer > 0 ? L.circle([z.z, z.x], { radius: z.radius * (1 + z.buffer / 100), color: zc, weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer) : null;
+		const circle = L.circle([z.z, z.x], { radius: z.radius, color: zc, weight: ed ? 2.5 : 1.5, fillOpacity: ed ? 0.18 : 0.1, interactive: false }).addTo(zoneLayer);
+		const mark = L.marker([z.z, z.x], { icon: L.divIcon({ className: 'emark' + (ed ? ' zgrab' : ''), html: live(z) ? SKULL_SVG : skullSVG(ZONE_OFF), iconSize: [0, 0] }), keyboard: false, interactive: ed, draggable: ed, zIndexOffset: ed ? 1000 : 0 })
+			.bindTooltip(z.name, { permanent: true, direction: 'bottom', offset: [0, 10], className: 'zonetip' }).addTo(zoneLayer);
+		if (ed) zoneEditLayers(z, circle, ring, mark);
+	}
+	if (set.dm) for (const g of set.groups) (g.spawns || []).forEach((p, i) => {
+		const m = L.marker([p.z, p.x], { icon: L.divIcon({ className: 'spmark' + (g.id === dmStat.group ? '' : ' off') + (zEditAll ? ' zgrab' : ''), html: SPAWN_SVG, iconSize: [0, 0] }),
+			keyboard: false, interactive: zEditAll, draggable: zEditAll, zIndexOffset: zEditAll ? 900 : 0, title: g.name + ': spawn point' }).addTo(zoneLayer);
+		if (zEditAll) {
+			m.on('drag', () => document.getElementById('spTrash').classList.toggle('hot', overTrash(m)));
+			m.on('dragend', e => {
+				const ll = e.target.getLatLng(), drop = overTrash(m);
+				saveSpawns(g.id, l => drop ? l.filter((_, j) => j !== i) : l.map((q, j) => j === i ? { x: ll.lng, z: ll.lat } : q));
+			});
+		}
+	});
+}
+// overTrash: whether marker m (a spawn point or a zone's skull) is over the
+// trash can, shown while editing.
+function overTrash(m) {
+	const bin = document.getElementById('spTrash');
+	if (!bin || bin.hidden) return false;
+	const p = map.latLngToContainerPoint(m.getLatLng()), c = map.getContainer().getBoundingClientRect(), r = bin.getBoundingClientRect();
+	const x = c.left + p.x, y = c.top + p.y, pad = 6;
+	return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+}
+// ---- Edit zones, on the big map: Settings closes and its skull drags to
+// move a zone and the white dot on its edge to resize it (each drop saves).
+// One zone (✎ on its row: the map goes to it) or, with the pencil under
+// Search, every zone and spawn point. The status at the top of the map (or
+// Esc) stops editing, locking them in place.
+let zEditId = 0, zEditAll = false;
+const ZONE_MIN = 10, ZONE_MAX = 20000;
+function openZoneEdit(id) {
+	const z = zSet().zones.find(x => x.id === id);
+	if (!z) return;
+	closeLiveSettings();
+	if (boxMode) setBoxMode(false);
+	zEditId = id; zEditAll = false;
+	toggleZones(true); // draws it editable
+	const r = z.radius * (1 + (z.buffer || 0) / 100) * 1.4;
+	map.fitBounds([[z.z - r, z.x - r], [z.z + r, z.x + r]]);
+	zoneEditBar();
+}
+function toggleZoneEditAll() {
+	if (zEditAll) { stopZoneEdit(); return; }
+	closeLiveSettings();
+	if (boxMode) setBoxMode(false);
+	zEditId = 0; zEditAll = true;
+	toggleZones(true);
+	zoneEditBar();
+}
+function stopZoneEdit() {
+	if (!zEditId && !zEditAll) return;
+	zEditId = 0; zEditAll = false;
+	zoneEditBar();
+	drawZones();
+}
+function zoneEditBar() {
+	const m = document.getElementById('modeBtn'), z = zEditId && zSet().zones.find(x => x.id === zEditId);
+	if (zEditId && !z) { zEditId = 0; } // removed meanwhile
+	if (zEditAll) { m.hidden = false; m.textContent = 'Edit Zones ✕'; m.title = 'Stop editing: the zones stay where they are (Esc)'; }
+	else if (z) { m.hidden = false; m.textContent = 'Edit Zone ' + z.name + ' ✕'; m.title = 'Stop editing: the zone stays where it is (Esc)'; }
+	else if (!boxMode) m.hidden = true;
+}
+// modeStop is the status button at the top of the map: it stops whatever it names.
+function modeStop() { if (zEditId || zEditAll) stopZoneEdit(); else setBoxMode(false); }
+// zoneEditLayers adds the edited zone's drag handles to the map (drawZones).
+function zoneEditLayers(z, circle, ring, skull) {
+	const saveAt = async (change) => {
+		await savePvE({ [zSet().zk]: zSet().zones.map(x => x.id === z.id ? { ...x, ...change } : x) });
+		zoneEditBar();
+	};
+	const grow = 1 + (z.buffer || 0) / 100;
+	const handle = L.marker([z.z, z.x + z.radius], { draggable: true, keyboard: false, zIndexOffset: 1000,
+		icon: L.divIcon({ className: 'zhandle', iconSize: [14, 14] }), title: 'Drag to resize' }).addTo(zoneLayer);
+	skull.on('drag', e => {
+		const p = e.target.getLatLng();
+		circle.setLatLng(p); if (ring) ring.setLatLng(p);
+		handle.setLatLng([p.lat, p.lng + circle.getRadius()]);
+		document.getElementById('spTrash').classList.toggle('hot', overTrash(skull));
+	});
+	skull.on('dragend', async e => {
+		const p = e.target.getLatLng(), top = size || Infinity;
+		if (overTrash(skull)) { await savePvE({ [zSet().zk]: zSet().zones.filter(x => x.id !== z.id) }); zoneEditBar(); return; }
+		saveAt({ x: Math.max(1, Math.min(top, p.lng)), z: Math.max(1, Math.min(top, p.lat)) });
+	});
+	handle.on('drag', e => {
+		const c = circle.getLatLng(), p = e.target.getLatLng();
+		const r = Math.round(Math.max(ZONE_MIN, Math.min(ZONE_MAX, Math.hypot(p.lng - c.lng, p.lat - c.lat))));
+		circle.setRadius(r); if (ring) ring.setRadius(r * grow);
+		skull.setTooltipContent(z.name + ' · ' + r + ' m');
+	});
+	handle.on('dragend', () => saveAt({ radius: Math.round(circle.getRadius()) }));
+}
+
+// ---- Deathmatch (dm.go): the match in play, its times, and the arenas'
+// order, dragged by their dotted handles.
+async function loadDM() {
+	try {
+		const st = await api('GET', '/api/mod/dm'), redraw = st.group !== dmStat.group;
+		dmStat = st;
+		if (redraw) drawZones();
+		showDMStatus();
+	} catch (e) { }
+}
+function clock(secs) { return Math.floor(secs / 60) + ':' + pad(secs % 60); }
+function showDM() {
+	document.querySelectorAll('#setPvE [data-dmnum]').forEach(i => { if (document.activeElement !== i) { i.value = pve[i.dataset.dmnum]; i.classList.remove('bad'); } });
+	document.getElementById('dmRandom').checked = !!pve.dmRandom;
+	const box = document.getElementById('dmOrder'), groups = pve.dmGroups || [];
+	const want = new Set(groups.map(g => String(g.id)));
+	for (const r of [...box.children]) if (!want.has(r.dataset.arena)) r.remove();
+	groups.forEach((g, i) => {
+		let r = box.querySelector('[data-arena="' + g.id + '"]');
+		if (!r) {
+			r = document.createElement('div');
+			r.className = 'zstep dmarena'; r.dataset.arena = g.id;
+			r.innerHTML = '<span class="zgrip" draggable="true" title="Drag to reorder" aria-hidden="true"></span><span class="znum"></span>' +
+				'<div class="zsent"><span class="zpill"></span><span class="w dmready"></span></div><span class="dmlive" hidden>In play</span>';
+		}
+		if (box.children[i] !== r) box.insertBefore(r, box.children[i] || null);
+		r.querySelector('.znum').textContent = i + 1;
+		const p = r.querySelector('.zpill');
+		p.className = 'zpill zc-' + groupColorName(g.id); p.textContent = g.name;
+		const nz = (pve.dmZones || []).filter(z => z.group === g.id).length, ns = (g.spawns || []).length;
+		r.querySelector('.dmready').textContent = (nz === 1 ? '1 zone' : nz + ' zones') + ' · ' + (ns === 1 ? '1 spawn point' : ns + ' spawn points') + (nz && ns ? '' : ' · not playable');
+		r.classList.toggle('off', !(nz && ns));
+	});
+	document.getElementById('dmOrderEmpty').hidden = groups.length > 0;
+	showDMStatus();
+}
+function showDMStatus() {
+	const st = dmStat, t = clock(st.left || 0), btn = document.getElementById('dmNextBtn');
+	document.querySelectorAll('#dmOrder [data-arena]').forEach(r => { r.querySelector('.dmlive').hidden = !st.group || +r.dataset.arena !== st.group; });
+	document.getElementById('dmNow').textContent = !st.group ? 'Waiting for an arena with a zone and a spawn point.'
+		: st.phase === 'break' ? (st.winner ? st.winner + '. ' : '') + 'Next match in ' + t : st.name + ': ' + t + ' left';
+	btn.disabled = !st.group;
+	btn.textContent = st.phase === 'break' ? 'Start next match' : 'End match now';
+	const box = document.getElementById('dmScores'), sc = st.scores || [];
+	while (box.children.length > sc.length) box.lastChild.remove();
+	sc.forEach((x, i) => {
+		let r = box.children[i];
+		if (!r) { r = document.createElement('div'); r.className = 'dmscore'; r.innerHTML = '<span class="n"></span><span class="k"></span>'; box.appendChild(r); }
+		r.querySelector('.n').textContent = (i + 1) + '. ' + x.name;
+		r.querySelector('.k').textContent = x.kills + ' kills · ' + x.deaths + ' deaths';
+	});
+	document.getElementById('dmNoKills').hidden = sc.length > 0;
+	const l = document.getElementById('dmLoads');
+	l.textContent = st.error && !/^no loadouts\.json/.test(st.error) ? st.error : st.loadouts && st.loadouts.length ? st.loadouts.join(', ') : 'No loadouts yet.';
+	l.classList.toggle('bad', !!st.error && !/^no loadouts\.json/.test(st.error));
+}
+async function dmEndMatch() {
+	try { await api('POST', '/api/mod/dm/next'); setTimeout(loadDM, 1500); }
+	catch (e) { document.getElementById('setErr').textContent = e.message; }
+}
+document.getElementById('setPvE').addEventListener('change', e => {
+	const t = e.target;
+	if (t.id === 'dmRandom') { savePvE({ dmRandom: t.checked }); return; }
+	if (!t.dataset.dmnum) return;
+	const v = Number(t.value), top = Number(t.max);
+	if (!Number.isInteger(v) || v < 1 || v > top) {
+		t.classList.add('bad');
+		document.getElementById('setErr').textContent = t.closest('.pvefield').querySelector('label').textContent + ' is 1 to ' + top + '.';
+		return;
+	}
+	savePvE({ [t.dataset.dmnum]: v });
+});
+const dmOrderEl = document.getElementById('dmOrder');
+let dmDrag = null;
+dmOrderEl.addEventListener('dragstart', e => {
+	const r = e.target.closest && e.target.closest('.zgrip') && e.target.closest('[data-arena]');
+	if (!r) return;
+	dmDrag = r;
+	e.dataTransfer.effectAllowed = 'move';
+	e.dataTransfer.setData('text/plain', r.dataset.arena);
+	e.dataTransfer.setDragImage(r, 20, 20);
+	r.classList.add('dragging');
+});
+dmOrderEl.addEventListener('dragover', e => {
+	if (!dmDrag) return;
+	e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+	const r = e.target.closest('[data-arena]');
+	if (!r || r === dmDrag) return;
+	const b = r.getBoundingClientRect();
+	dmOrderEl.insertBefore(dmDrag, e.clientY > b.top + b.height / 2 ? r.nextSibling : r);
+});
+dmOrderEl.addEventListener('drop', e => { if (dmDrag) e.preventDefault(); });
+dmOrderEl.addEventListener('dragend', () => {
+	if (!dmDrag) return;
+	dmDrag.classList.remove('dragging'); dmDrag = null;
+	const gs = pve.dmGroups || [], next = [...dmOrderEl.children].map(r => gs.find(g => g.id === +r.dataset.arena)).filter(Boolean);
+	if (next.length === gs.length && next.some((g, i) => g !== gs[i])) savePvE({ dmGroups: next });
+	else showDM(); // dropped nowhere: back as it was
+});
+
+// ---- Loadouts (loadouts.go): deathmatch's loadouts.json. A loadout is
+// copied from what an online player wears and carries; here it can be
+// renamed, renumbered or deleted (each saves at once). Its items are listed
+// by body slot as a player's inventory is; an item opens in their place,
+// with what is on and in it, and Back goes up a level.
+let lds = [], ldErr = '', ldSel = null, ldShown = null;
+let ldAddr = ''; // the item open: "" the slots, "2" item 2, "2/a0/c1" item 2's first attachment's second item in cargo
+async function loadLoadouts() {
+	try { const d = await api('GET', '/api/mod/loadouts'); lds = d.loadouts || []; ldErr = d.error || ''; }
+	catch (e) { ldErr = e.message; }
+	fetchCatalog().then(() => { if (setTab === 'loads') showLoads(); });
+	showLoads();
+}
+function ldCur() { return lds.find(l => l.slot === ldSel) || null; }
+function ldName(t) { return catalogBy && catalogBy[t] ? catName(catalogBy[t]) : item(t); }
+function ldFree() { for (let n = 1; n <= 99; n++) if (!lds.some(l => l.slot === String(n))) return String(n); return ''; }
+// patchRows makes box's children the rows ({k: key, h: inner HTML, c:
+// class}) in order: a row is kept by its key and its HTML set only when it
+// changed and nothing in it has focus, so typing and scroll survive.
+function patchRows(box, rows) {
+	const have = new Map([...box.children].map(el => [el.dataset.k, el]));
+	rows.forEach((r, i) => {
+		let el = have.get(r.k);
+		if (!el) { el = document.createElement('div'); el.dataset.k = r.k; }
+		have.delete(r.k);
+		el.className = r.c;
+		if (el._h !== r.h && !el.contains(document.activeElement)) { el.innerHTML = r.h; el._h = r.h; }
+		if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+	});
+	for (const el of have.values()) el.remove();
+}
+function showLoads() {
+	if (ldSel && !ldCur()) ldSel = null;
+	if (!ldSel && lds.length) ldSel = lds[0].slot;
+	patchRows(document.getElementById('ldList'), lds.map(l => ({ k: l.slot, c: 'ldrow' + (l.slot === ldSel ? ' sel' : ''),
+		h: '<span class="znum">' + esc(l.slot) + '</span><span class="nm">' + (l.name ? esc(l.name) : '<i class="muted">No name</i>') + '</span><span class="muted">' + l.count + ' items</span>' })));
+	document.getElementById('ldEmpty').hidden = lds.length > 0;
+	const f = document.getElementById('ldFile');
+	f.textContent = ldErr && !/^no loadouts\.json/.test(ldErr) ? ldErr : 'Saved in loadouts.json in the data folder.';
+	f.classList.toggle('bad', !!ldErr && !/^no loadouts\.json/.test(ldErr));
+	// Online players to copy from (patched by GUID).
+	const sel = document.getElementById('ldPlayer'), want = [['', players.length ? 'Pick a player' : 'No one online']].concat(players.filter(p => p.alive).map(p => [p.guid, p.name]));
+	if (sel._k !== JSON.stringify(want)) { const v = sel.value; sel.innerHTML = want.map(([g, n]) => '<option value="' + esc(g) + '">' + esc(n) + '</option>').join(''); sel.value = want.some(w => w[0] === v) ? v : ''; sel._k = JSON.stringify(want); }
+	const l = ldCur();
+	document.getElementById('ldCopyBtn').disabled = !sel.value || !l;
+	document.getElementById('ldNone').hidden = !!l;
+	document.getElementById('ldEdit').hidden = !l;
+	ldDelShow(l && setTab === 'loads' ? l.slot : '');
+	if (!l) return;
+	if (ldShown !== l.slot) { ldShown = l.slot; ldAddr = ''; }
+	const num = document.getElementById('ldSlot'), nm = document.getElementById('ldName');
+	if (document.activeElement !== num) num.value = l.slot;
+	if (document.activeElement !== nm) nm.value = l.name;
+	document.getElementById('ldCount').textContent = l.count === 1 ? '1 item' : l.count + ' items';
+	setHTML(document.getElementById('ldTree'), ldView(l.items));
+}
+// ldPath is the items from the top down to the one at addr, or null.
+function ldPath(items, addr) {
+	const parts = addr.split('/'), path = [];
+	let list = items;
+	for (const p of parts) {
+		const it = /^\d+$/.test(p) ? list[+p] : p[0] === 'a' ? list[+p.slice(1)] : p[0] === 'c' ? list[+p.slice(1)] : null;
+		if (!it) return null;
+		path.push(it);
+		list = null;
+		const nx = parts[path.length];
+		if (nx) list = nx[0] === 'a' ? it.attachments || [] : it.cargo || [];
+	}
+	return path;
+}
+function ldMag(it) { return it.slot === 'magazine' || /^mag_/i.test(it.type) || (catalogBy && catalogBy[it.type] && catalogBy[it.type].kind === 'magazine'); }
+// ldExtra is a row's right side: how many items are on and in it, else its
+// amount (a magazine is given full).
+function ldExtra(it) {
+	const n = countIn(it);
+	if (n) return itemsText(n);
+	if (ldMag(it)) return it.quantityMax ? it.quantityMax + ' / ' + it.quantityMax : 'Full';
+	return it.quantityMax > 0 ? (it.quantity || 0) + ' / ' + it.quantityMax : '';
+}
+// Every item is given pristine, so every row has the Pristine dot.
+function ldRow(it, addr, label) { return irow('data-la="' + addr + '"', label, ldName(it.type), ldExtra(it), CONDITION[0], false); }
+function ldView(items) {
+	const path = ldAddr ? ldPath(items, ldAddr) : null;
+	if (!path) ldAddr = '';
+	if (!ldAddr) {
+		const used = new Set();
+		return SLOTS.map(([slot, label]) => {
+			const i = items.findIndex((it, j) => !used.has(j) && it.slot === slot);
+			if (i < 0) return '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">Empty</span><span class="ex"></span></div>';
+			used.add(i);
+			return ldRow(items[i], String(i), label);
+		}).join('') + items.map((it, i) => used.has(i) ? '' : ldRow(it, String(i), it.slot ? slotLabel(it.slot) : 'Inventory')).join('');
+	}
+	const it = path[path.length - 1], parts = ldAddr.split('/');
+	const crumbs = ['<a data-la="">Loadout</a>'].concat(path.slice(0, -1).map((x, i) => '<a data-la="' + parts.slice(0, i + 1).join('/') + '">' + esc(ldName(x.type)) + '</a>'));
+	const where = path.length === 1 ? (SLOT_LABEL[it.slot] || (it.slot ? slotLabel(it.slot) : 'Inventory')) : parts[parts.length - 1][0] === 'a' ? 'On ' + ldName(path[path.length - 2].type) : 'In ' + ldName(path[path.length - 2].type);
+	const facts = [['Where', esc(where)], ['Condition', '<span style="color:' + CONDITION[0][1] + '">Pristine</span>']];
+	const amt = ldMag(it) ? (it.quantityMax ? it.quantityMax + ' / ' + it.quantityMax + ' (full)' : 'Full') : it.quantityMax > 0 ? (it.quantity || 0) + ' / ' + it.quantityMax : '';
+	if (amt) facts.push([ldMag(it) ? 'Rounds' : 'Quantity', esc(amt)]);
+	const att = it.attachments || [], cargo = it.cargo || [];
+	let h = '<div class="ldnav"><button type="button" class="ldback" data-ldback title="Up one level">‹ Back</button><div class="crumbs">' + crumbs.join(' › ') + '</div></div>' +
+		'<div class="idet"><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div>' + props(facts);
+	if (att.length) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + att.map((c, j) => ldRow(c, ldAddr + '/a' + j, c.slot ? slotLabel(c.slot) : 'Attached')).join('') + '</div>';
+	if (cargo.length) h += '<h5>Contents · ' + cargo.length + '</h5><div class="sub-items">' + cargo.map((c, j) => ldRow(c, ldAddr + '/c' + j, 'Cargo')).join('') + '</div>';
+	return h + '</div>';
+}
+async function ldSave(l, from) {
+	const err = document.getElementById('setErr');
+	err.textContent = '';
+	try {
+		const r = await api('PUT', '/api/mod/loadouts/' + encodeURIComponent(l.slot), { name: l.name, items: l.items, from: from || '' });
+		lds = lds.filter(x => x.slot !== r.slot && x.slot !== from).concat([r]).sort((a, b) => a.slot - b.slot);
+		ldSel = r.slot;
+	} catch (e) { err.textContent = e.message; }
+	showLoads();
+}
+// ldNew makes a blank loadout at the first free number, to copy a player into.
+function ldNew() {
+	const slot = ldFree();
+	if (!slot) { document.getElementById('setErr').textContent = '99 loadouts at most.'; return; }
+	ldSave({ slot, name: '', items: [] }).then(() => document.getElementById('ldName').focus());
+}
+// ldCopy puts what the player picked has now into the loadout picked (named
+// after them if it has no name), replacing what it had.
+async function ldCopy() {
+	const g = document.getElementById('ldPlayer').value, p = byGuid[g], l = ldCur(), b = document.getElementById('ldCopyBtn'), err = document.getElementById('setErr');
+	if (!g || !l) return;
+	b.disabled = true; b.textContent = 'Copying…'; err.textContent = '';
+	try {
+		const r = await api('POST', '/api/mod/loadouts/' + encodeURIComponent(l.slot) + '/copy', { guid: g, name: l.name || (p ? p.name : '') });
+		lds = lds.filter(x => x.slot !== r.slot).concat([r]).sort((a, c) => a.slot - c.slot); ldSel = r.slot; ldAddr = '';
+	} catch (e) { err.textContent = e.message; }
+	b.textContent = 'Copy';
+	showLoads();
+}
+// ldDelShow shows Delete for loadout slot ("" hides it). A Cancel / Confirm
+// still asking about another loadout (or with the tab left) is cancelled.
+function ldDelShow(slot) {
+	const b = document.getElementById('ldDelBtn');
+	if (b.dataset.asking && b.dataset.slot !== slot) { const no = b.nextElementSibling && b.nextElementSibling.querySelector('button'); if (no) no.click(); }
+	b.hidden = !slot || !!b.dataset.asking;
+}
+// ldDelete asks again in place (Cancel / Confirm), then deletes the loadout picked.
+function ldDelete(btn) {
+	const l = ldCur();
+	if (!l) return;
+	btn.dataset.slot = l.slot;
+	inlineConfirm(btn, 'Confirm', async () => {
+		try { await api('DELETE', '/api/mod/loadouts/' + encodeURIComponent(l.slot)); lds = lds.filter(x => x.slot !== l.slot); if (ldSel === l.slot) ldSel = null; }
+		catch (e) { document.getElementById('setErr').textContent = e.message; }
+		showLoads();
+	});
+}
+document.getElementById('ldList').addEventListener('click', e => { const r = e.target.closest('[data-k]'); if (r) { ldSel = r.dataset.k; showLoads(); } });
+document.getElementById('ldPlayer').addEventListener('change', () => { document.getElementById('ldCopyBtn').disabled = !document.getElementById('ldPlayer').value || !ldCur(); });
+document.getElementById('ldSlot').addEventListener('change', e => { const l = ldCur(), v = e.target.value.trim(); if (l && v !== l.slot) ldSave({ ...l, slot: v }, l.slot); });
+document.getElementById('ldName').addEventListener('change', e => { const l = ldCur(); if (l) ldSave({ ...l, name: e.target.value.trim() }); });
+document.getElementById('ldTree').addEventListener('click', e => {
+	if (e.target.closest('[data-ldback]')) ldAddr = ldAddr.includes('/') ? ldAddr.slice(0, ldAddr.lastIndexOf('/')) : '';
+	else { const r = e.target.closest('[data-la]'); if (!r) return; ldAddr = r.dataset.la; }
+	showLoads();
+	document.getElementById('ldTree').scrollTop = 0;
+});
+
+async function loadPvE() {
+	try { pve = await api('GET', '/api/mod/pve'); pveLoaded = true; showPvE(); } catch (e) { }
+}
+// pveLoaded: nothing is saved before the settings have loaded, so a change
+// made too soon can't save the page's empty defaults over the zones.
+let pveLoaded = false;
+async function savePvE(change) {
+	const err = document.getElementById('setErr'), m = document.getElementById('pveBan');
+	const next = { ...pve, punish: [...pve.punish], zones: [...pve.zones], mode: document.getElementById('pveMode').value, pvpRule: document.getElementById('pvpRule').value, always: document.getElementById('pveAlways').value, ...change, reason: document.getElementById('pveReason').value.trim() };
+	const mins = Number(m.value);
+	if (!Number.isInteger(mins) || mins < 0 || mins > 525600) { m.classList.add('bad'); err.textContent = 'Ban minutes are 0 (permanent) to 525600.'; return; }
+	next.banMinutes = mins;
+	if (!pveLoaded) { err.textContent = 'Still loading the settings; try again in a moment.'; showPvE(); return; }
+	err.textContent = '';
+	try { pve = await api('POST', '/api/mod/pve', next); }
+	catch (e) { err.textContent = e.message; }
+	showPvE(); // a failed save puts the fields back
+}
+document.getElementById('setModal').addEventListener('change', e => {
+	const c = e.target;
+	if (c.dataset.pveflag) savePvE({ [c.dataset.pveflag]: c.checked });
+	if (c.dataset.punish) { const k = c.dataset.punish; savePvE({ punish: c.checked ? [...pve.punish.filter(x => x !== k), k] : pve.punish.filter(x => x !== k) }); }
+});
+let setTab = 'raid';
+function showSetTab(t) {
+	setTab = t;
+	document.querySelectorAll('#setTabs [data-stab]').forEach(b => { const on = b.dataset.stab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+	document.getElementById('setRaid').hidden = t !== 'raid';
+	document.getElementById('setPvE').hidden = t !== 'pve';
+	document.getElementById('setZones').hidden = t !== 'zones';
+	document.getElementById('setLoads').hidden = t !== 'loads';
+	ldDelShow(t === 'loads' && ldCur() ? ldCur().slot : '');
+	if (t === 'loads') loadLoadouts();
+	document.getElementById('zoneFoot').hidden = t !== 'zones';
+}
+document.getElementById('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (b) showSetTab(b.dataset.stab); });
+
+function openLiveSettings(tab) {
 	document.getElementById('setErr').textContent = '';
-	showRaid(); loadRaid();
+	showRaid(); loadRaid(); showPvE(); loadPvE(); showSetTab(tab === 'pve' || (tab === 'zones' && (pve.mode === 'mixed' || pve.mode === 'deathmatch')) || (tab === 'loads' && pve.mode === 'deathmatch') ? tab : 'raid');
+	if (pve.mode === 'deathmatch') loadDM();
 	document.getElementById('setModal').style.display = 'flex';
 }
 function closeLiveSettings() { document.getElementById('setModal').style.display = 'none'; }
@@ -220,6 +922,7 @@ document.addEventListener('keydown', e => {
 	if (pickSend) { endPick(); return; }
 	const open = DIALOGS.find(([id]) => isOpen(id));
 	if (open) open[1]();
+	else if (zEditId || zEditAll) stopZoneEdit();
 	else if (boxMode) setBoxMode(false);
 	else if (document.querySelector('.mapwrap.full')) toggleFull(false);
 });
@@ -227,6 +930,7 @@ document.addEventListener('keydown', e => {
 for (const [id, close] of DIALOGS) document.getElementById(id).addEventListener('mousedown', e => { if (e.target.id === id) close(); });
 
 initMap();
+loadPvE(); // the PvP zones on the map
 
 map.on('popupclose', e => {
 	confirming = null;
@@ -280,5 +984,7 @@ poll();
 let lastVeh = Date.now();
 setInterval(() => {
 	poll(); loadCrewVehicles(); loadPredators(); loadPlaced(); loadEvents(); loadDeaths();
+	if (pve.mode === 'deathmatch') loadDM();
+	if (setTab === 'loads' && isOpen('setModal')) showLoads(); // the players to copy from
 	if (Date.now() - lastVeh >= 9950) { lastVeh = Date.now(); loadVehicles(); }
 }, 1000);

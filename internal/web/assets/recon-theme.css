@@ -99,8 +99,7 @@ body { margin: 24px !important; }
 #onlineTable tr > .act:last-child { background: var(--color-bg) !important; }
 /* Actions columns: the pages size them for the plain buttons (the Default
    theme); the themed buttons, with an icon each, need more room. */
-#onlineTable col.act { width: 270px !important; }
-#offlineTable col.act, #bansTable col.act { width: 120px !important; }
+#onlineTable col.act, #offlineTable col.act, #bansTable col.act { width: 120px !important; }
 #flowsTable col.act { width: 330px !important; }
 td.act, td.act-left { white-space: nowrap; }
 td.act button { margin-right: 4px !important; }
@@ -150,12 +149,12 @@ td.act button { margin-right: 4px !important; }
 /* Players' Details dialog: the Overview and Steam tiles, the Permissions role
    cards, their code chips and the good/bad/warning notes, in the theme's
    colors instead of the page's own fixed grays. */
-.tile, .role { background: var(--color-bg) !important; border-color: var(--color-divider) !important; }
+.tile, label.role { background: var(--color-bg) !important; border-color: var(--color-divider) !important; }
 .tile .k { color: var(--color-neutral-500) !important; }
-.role:hover { border-color: var(--color-neutral-600) !important; }
-.role.sel { border-color: var(--color-accent) !important; background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg)) !important; }
+label.role:hover { border-color: var(--color-neutral-600) !important; }
+label.role.sel { border-color: var(--color-accent) !important; background: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg)) !important; }
 #delName::placeholder { color: var(--color-neutral-600) !important; }
-.role .can code { background: color-mix(in srgb, var(--color-text) 8%, transparent) !important; color: var(--color-neutral-200); }
+label.role .can code { background: color-mix(in srgb, var(--color-text) 8%, transparent) !important; color: var(--color-neutral-200); }
 .callout.good { background: color-mix(in srgb, var(--rc-ok) 10%, transparent) !important; border-color: color-mix(in srgb, var(--rc-ok) 40%, transparent) !important; }
 .callout.bad { background: color-mix(in srgb, var(--rc-err) 10%, transparent) !important; border-color: color-mix(in srgb, var(--rc-err) 40%, transparent) !important; }
 .callout.warn { background: color-mix(in srgb, var(--rc-warn) 10%, transparent) !important; border-color: color-mix(in srgb, var(--rc-warn) 40%, transparent) !important; }
