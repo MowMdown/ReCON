@@ -660,15 +660,20 @@ func TestDeathmatchSpawnWeighted(t *testing.T) {
 	}
 }
 
-// gmMode switches the arenas gmSetup made to another game; ctf gives each
-// arena a flag point.
+// gmMode switches to another game, with a copy of the arenas gmSetup made
+// as that game's own; ctf gives each arena a flag point.
 func gmMode(t *testing.T, mode string) {
 	t.Helper()
 	s := PvE()
 	s.Mode = mode
-	if mode == pveCTF {
-		s.DMGroups[0].Flags = []DMSpawn{{1050, 1000}}
-		s.DMGroups[1].Flags = []DMSpawn{{3050, 3000}}
+	zones, groups := append([]PvPZone{}, s.DMZones...), copyGroups(s.DMGroups)
+	switch mode {
+	case pveKOTH:
+		s.KOTHZones, s.KOTHGroups = zones, groups
+	case pveCTF:
+		groups[0].Flags = []DMSpawn{{1050, 1000}}
+		groups[1].Flags = []DMSpawn{{3050, 3000}}
+		s.CTFZones, s.CTFGroups = zones, groups
 	}
 	if err := setPvE(s); err != nil {
 		t.Fatal(err)
@@ -777,22 +782,34 @@ func TestCaptureTheFlag(t *testing.T) {
 }
 
 func TestGameModeArenasAndSettings(t *testing.T) {
-	s := PvESettings{Mode: pveCTF,
-		DMGroups: []PvPGroup{{ID: 1, Name: "A", Spawns: []DMSpawn{{10, 10}}}, {ID: 2, Name: "B", Spawns: []DMSpawn{{20, 20}}, Flags: []DMSpawn{{25, 25}}}},
-		DMZones:  []PvPZone{{ID: 1, X: 10, Z: 10, Radius: 50, Group: 1}, {ID: 2, X: 20, Z: 20, Radius: 50, Group: 2}},
-		Groups:   []PvPGroup{{ID: 1, Name: "H", Flags: []DMSpawn{{5, 5}}}}}
+	two := func(flag bool) ([]PvPZone, []PvPGroup) {
+		gs := []PvPGroup{{ID: 1, Name: "A", Spawns: []DMSpawn{{10, 10}}}, {ID: 2, Name: "B", Spawns: []DMSpawn{{20, 20}}}}
+		if flag {
+			gs[1].Flags = []DMSpawn{{25, 25}}
+		}
+		return []PvPZone{{ID: 1, X: 10, Z: 10, Radius: 50, Group: 1}, {ID: 2, X: 20, Z: 20, Radius: 50, Group: 2}}, gs
+	}
+	s := PvESettings{Mode: pveCTF, Groups: []PvPGroup{{ID: 1, Name: "H", Flags: []DMSpawn{{5, 5}}}}}
+	s.CTFZones, s.CTFGroups = two(true)
+	s.KOTHZones, s.KOTHGroups = two(true)
+	s.DMZones, s.DMGroups = []PvPZone{{ID: 1, X: 10, Z: 10, Radius: 50, Group: 1}}, []PvPGroup{{ID: 1, Name: "D", Spawns: []DMSpawn{{10, 10}}}}
 	if err := checkPvE(&s); err != nil {
 		t.Fatal(err)
 	}
-	if len(s.Groups[0].Flags) != 0 {
-		t.Errorf("a Hybrid group kept flag points: %+v", s.Groups[0])
+	if len(s.Groups[0].Flags) != 0 || len(s.KOTHGroups[1].Flags) != 0 {
+		t.Errorf("flag points kept outside capture the flag: %+v %+v", s.Groups[0], s.KOTHGroups[1])
 	}
 	if got := gmArenas(s); len(got) != 1 || got[0].ID != 2 {
 		t.Errorf("capture the flag plays only arenas with a flag point: %+v", got)
 	}
+	// Each game plays its own arenas: switching keeps the others'.
 	s.Mode = pveKOTH
 	if got := gmArenas(s); len(got) != 2 {
-		t.Errorf("king of the hill plays both: %+v", got)
+		t.Errorf("king of the hill plays both of its own: %+v", got)
+	}
+	s.Mode = pveDM
+	if got := gmArenas(s); len(got) != 1 || got[0].Name != "D" {
+		t.Errorf("deathmatch plays its own: %+v", got)
 	}
 	if c := pveCopy(s); c.CTFFlag != ctfDefaultFlag {
 		t.Errorf("default flag: %q", c.CTFFlag)

@@ -11,7 +11,10 @@ time is up the most kills wins; after a break everyone moves to the next arena.
 
 ## Arenas
 
-- DM has its own zones and groups (`dmZones`, `dmGroups`), apart from Hybrid's.
+- Each game has its own zones and groups, apart from Hybrid's and from each
+  other's: `dmZones`/`dmGroups`, `kothZones`/`kothGroups` and
+  `ctfZones`/`ctfGroups`. Switching games keeps every game's arenas, and the
+  Zones tab and the map show the current game's.
   The Zones tab shows whichever set the mode uses.
 - Each group is an arena; all its zones are one play area.
 - Spawn points are map pins in a group (`+ Spawn`, then click the map). They

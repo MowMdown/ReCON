@@ -129,10 +129,16 @@ type PvESettings struct {
 	HitWarnings bool       `json:"hitWarnings"` // warn an attacker when they hit a player
 	Reason      string     `json:"reason"`      // the kick and ban reason
 	BanMinutes  int        `json:"banMinutes"`  // 0: permanent
-	// Deathmatch (runGM): its own zones and groups (each group an arena,
-	// played in list order or at random), and its times (0: the default).
+	// The arena games (runGM): each has its own zones and groups (each
+	// group an arena, played in list order or at random), so switching
+	// between them keeps every game's arenas (gmSet). They share the times
+	// (0: the default).
 	DMZones     []PvPZone  `json:"dmZones"`
 	DMGroups    []PvPGroup `json:"dmGroups"`
+	KOTHZones   []PvPZone  `json:"kothZones"`
+	KOTHGroups  []PvPGroup `json:"kothGroups"`
+	CTFZones    []PvPZone  `json:"ctfZones"`
+	CTFGroups   []PvPGroup `json:"ctfGroups"`
 	DMRandom    bool       `json:"dmRandom"`
 	DMMatchMins int        `json:"dmMatchMins"` // a match's length (minutes)
 	DMBreakSecs int        `json:"dmBreakSecs"` // the break between matches
@@ -175,6 +181,10 @@ func pveCopy(s PvESettings) PvESettings {
 	s.Groups = copyGroups(s.Groups)
 	s.DMZones = append([]PvPZone{}, s.DMZones...)
 	s.DMGroups = copyGroups(s.DMGroups)
+	s.KOTHZones = append([]PvPZone{}, s.KOTHZones...)
+	s.KOTHGroups = copyGroups(s.KOTHGroups)
+	s.CTFZones = append([]PvPZone{}, s.CTFZones...)
+	s.CTFGroups = copyGroups(s.CTFGroups)
 	if s.DMMatchMins == 0 {
 		s.DMMatchMins = gmDefaultMatchMins
 	}
@@ -254,8 +264,19 @@ func checkPvE(s *PvESettings) error {
 	if err := checkZones(s.Zones, s.Groups, false); err != nil {
 		return err
 	}
-	if err := checkZones(s.DMZones, s.DMGroups, true); err != nil {
-		return err
+	for _, set := range []struct {
+		zones  []PvPZone
+		groups []PvPGroup
+	}{{s.DMZones, s.DMGroups}, {s.KOTHZones, s.KOTHGroups}, {s.CTFZones, s.CTFGroups}} {
+		if err := checkZones(set.zones, set.groups, true); err != nil {
+			return err
+		}
+	}
+	// Flag points are capture the flag's alone.
+	for _, gs := range [][]PvPGroup{s.DMGroups, s.KOTHGroups} {
+		for i := range gs {
+			gs[i].Flags = nil
+		}
 	}
 	if s.DMMatchMins < 0 || s.DMMatchMins > gmMaxMatchMins {
 		return errors.New("a match is 1 to 180 minutes")
@@ -914,12 +935,25 @@ var gm struct {
 	capture string          // capture the flag: the match's result once a flag is up
 }
 
-// gmArenas is every group that can be played: it has a zone and a spawn
-// point (and in capture the flag a flag point), in list order.
+// gmSet is the zones and groups of the game s.Mode picks (deathmatch's when
+// it isn't one).
+func gmSet(s PvESettings) ([]PvPZone, []PvPGroup) {
+	switch s.Mode {
+	case pveKOTH:
+		return s.KOTHZones, s.KOTHGroups
+	case pveCTF:
+		return s.CTFZones, s.CTFGroups
+	}
+	return s.DMZones, s.DMGroups
+}
+
+// gmArenas is every group of the game's that can be played: it has a zone
+// and a spawn point (and in capture the flag a flag point), in list order.
 func gmArenas(s PvESettings) []PvPGroup {
 	var out []PvPGroup
-	for _, g := range s.DMGroups {
-		if len(g.Spawns) > 0 && (s.Mode != pveCTF || len(g.Flags) > 0) && slices.ContainsFunc(s.DMZones, func(z PvPZone) bool { return z.Group == g.ID }) {
+	zones, groups := gmSet(s)
+	for _, g := range groups {
+		if len(g.Spawns) > 0 && (s.Mode != pveCTF || len(g.Flags) > 0) && slices.ContainsFunc(zones, func(z PvPZone) bool { return z.Group == g.ID }) {
 			out = append(out, g)
 		}
 	}
@@ -942,7 +976,8 @@ func gmNext(s PvESettings, arenas []PvPGroup, cur int) PvPGroup {
 
 func gmZonesOf(s PvESettings, group int) []PvPZone {
 	var out []PvPZone
-	for _, z := range s.DMZones {
+	zones, _ := gmSet(s)
+	for _, z := range zones {
 		if z.Group == group {
 			out = append(out, z)
 		}
@@ -951,11 +986,12 @@ func gmZonesOf(s PvESettings, group int) []PvPZone {
 }
 
 func gmGroupOf(s PvESettings, id int) (PvPGroup, bool) {
-	i := slices.IndexFunc(s.DMGroups, func(g PvPGroup) bool { return g.ID == id })
+	_, groups := gmSet(s)
+	i := slices.IndexFunc(groups, func(g PvPGroup) bool { return g.ID == id })
 	if i < 0 {
 		return PvPGroup{}, false
 	}
-	return s.DMGroups[i], true
+	return groups[i], true
 }
 
 // gmRandomSlot is a random slot that gives something ("": none).

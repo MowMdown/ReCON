@@ -184,17 +184,21 @@ async function saveRaidCool() {
 
 // PvE mode (pve.go): the settings as last saved.
 let pve = { mode: 'off', punish: [], always: '', teleport: false, bleed: false, hitWarnings: false, reason: '', banMinutes: 0, zones: [], groups: [], zoneNotices: false,
-	dmZones: [], dmGroups: [], dmRandom: false, dmMatchMins: 15, dmBreakSecs: 30, dmJoinSecs: 5, ctfFlag: 'Flag_Chernarus' };
+	dmZones: [], dmGroups: [], kothZones: [], kothGroups: [], ctfZones: [], ctfGroups: [], dmRandom: false, dmMatchMins: 15, dmBreakSecs: 30, dmJoinSecs: 5, ctfFlag: 'Flag_Chernarus' };
 // gmOn: whether an arena game is on (deathmatch, king of the hill or capture
 // the flag, gamemode.go). They share the arenas, loadouts and match times.
 const GM_MODES = ['deathmatch', 'koth', 'ctf'];
 function gmOn() { return GM_MODES.includes(pve.mode); }
+// GM_KEYS: each game's own zones and groups (gamemode.go's gmSet), so
+// switching between games keeps every game's arenas.
+const GM_KEYS = { deathmatch: ['dmZones', 'dmGroups'], koth: ['kothZones', 'kothGroups'], ctf: ['ctfZones', 'ctfGroups'] };
 // dmStat is the deathmatch in play, as dm.go last said (GET /api/mod/dm).
 let dmStat = { group: 0, name: '', phase: '', left: 0, scores: [], winner: '', loadouts: [] };
 // zSet is the zones the Zones tab and the map show: deathmatch's own in
 // Deathmatch mode, else Hybrid's (zk and gk: their keys in the settings).
 function zSet() {
-	return gmOn() ? { zones: pve.dmZones || [], groups: pve.dmGroups || [], zk: 'dmZones', gk: 'dmGroups', dm: true }
+	const k = GM_KEYS[pve.mode];
+	return k ? { zones: pve[k[0]] || [], groups: pve[k[1]] || [], zk: k[0], gk: k[1], dm: true }
 		: { zones: pve.zones, groups: pve.groups, zk: 'zones', gk: 'groups', dm: false };
 }
 const PVE_MODE_TEXT = { off: 'PvP is allowed everywhere; nothing here acts.', strict: 'PvE everywhere: acts when a player hurts or kills another player.', mixed: 'PvE, except inside the PvP zones (PvP Zones tab).',
@@ -370,7 +374,8 @@ async function placeSpawn(at) {
 }
 function saveSpawns(g, f, kind) {
 	const k = kind || 'spawns';
-	return savePvE({ dmGroups: (pve.dmGroups || []).map(x => x.id === g ? { ...x, [k]: f(x[k] || []) } : x) });
+	const set = zSet();
+	return savePvE({ [set.gk]: set.groups.map(x => x.id === g ? { ...x, [k]: f(x[k] || []) } : x) });
 }
 function addZoneGroup() {
 	savePvE({ [zSet().gk]: [...zSet().groups, { id: 0, name: '' }] }).then(() => {
@@ -626,7 +631,7 @@ function clock(secs) { return Math.floor(secs / 60) + ':' + pad(secs % 60); }
 function showDM() {
 	document.querySelectorAll('#setPvE [data-dmnum]').forEach(i => { if (document.activeElement !== i) { i.value = pve[i.dataset.dmnum]; i.classList.remove('bad'); } });
 	document.getElementById('dmRandom').checked = !!pve.dmRandom;
-	const box = document.getElementById('dmOrder'), groups = pve.dmGroups || [];
+	const box = document.getElementById('dmOrder'), groups = zSet().groups;
 	const want = new Set(groups.map(g => String(g.id)));
 	for (const r of [...box.children]) if (!want.has(r.dataset.arena)) r.remove();
 	groups.forEach((g, i) => {
@@ -641,7 +646,7 @@ function showDM() {
 		r.querySelector('.znum').textContent = i + 1;
 		const p = r.querySelector('.zpill');
 		p.className = 'zpill zc-' + groupColorName(g.id); p.textContent = g.name;
-		const nz = (pve.dmZones || []).filter(z => z.group === g.id).length, ns = (g.spawns || []).length, ctf = pve.mode === 'ctf', nf = (g.flags || []).length;
+		const nz = zSet().zones.filter(z => z.group === g.id).length, ns = (g.spawns || []).length, ctf = pve.mode === 'ctf', nf = (g.flags || []).length;
 		const ok = nz && ns && (!ctf || nf);
 		r.querySelector('.dmready').textContent = (nz === 1 ? '1 zone' : nz + ' zones') + ' · ' + (ns === 1 ? '1 spawn point' : ns + ' spawn points') +
 			(ctf ? ' · ' + (nf === 1 ? '1 flag point' : nf + ' flag points') : '') + (ok ? '' : ' · not playable');
@@ -713,8 +718,8 @@ dmOrderEl.addEventListener('drop', e => { if (dmDrag) e.preventDefault(); });
 dmOrderEl.addEventListener('dragend', () => {
 	if (!dmDrag) return;
 	dmDrag.classList.remove('dragging'); dmDrag = null;
-	const gs = pve.dmGroups || [], next = [...dmOrderEl.children].map(r => gs.find(g => g.id === +r.dataset.arena)).filter(Boolean);
-	if (next.length === gs.length && next.some((g, i) => g !== gs[i])) savePvE({ dmGroups: next });
+	const set = zSet(), gs = set.groups, next = [...dmOrderEl.children].map(r => gs.find(g => g.id === +r.dataset.arena)).filter(Boolean);
+	if (next.length === gs.length && next.some((g, i) => g !== gs[i])) savePvE({ [set.gk]: next });
 	else showDM(); // dropped nowhere: back as it was
 });
 
