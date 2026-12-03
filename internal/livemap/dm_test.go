@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -178,5 +179,152 @@ func TestDeathmatchSpawnWeighted(t *testing.T) {
 	}
 	if got == 0 || got > 400 {
 		t.Fatalf("a once-used point came up %d of 2000 times (want about 118)", got)
+	}
+}
+
+// dmMode switches the arenas dmSetup made to another game; ctf gives each
+// arena a flag point.
+func dmMode(t *testing.T, mode string) {
+	t.Helper()
+	s := PvE()
+	s.Mode = mode
+	if mode == pveCTF {
+		s.DMGroups[0].Flags = []DMSpawn{{1050, 1000}}
+		s.DMGroups[1].Flags = []DMSpawn{{3050, 3000}}
+	}
+	if err := setPvE(s); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestKingOfTheHill(t *testing.T) {
+	dmSetup(t)
+	dmMode(t, pveKOTH)
+	now := time.Now()
+	a := PlayerState{SteamID: steamA, Name: "A", Alive: true, X: 1000, Z: 1000}
+	b := PlayerState{SteamID: steamB, Name: "B", Alive: true, X: 1000, Z: 1000}
+	seenA, seenB := map[int]bool{}, map[int]bool{}
+	var gotA, gotB []string
+	step := func(at time.Duration) {
+		t.Helper()
+		if _, err := Sync(syncReq(a, b), now.Add(at)); err != nil {
+			t.Fatal(err)
+		}
+		gotA = append(gotA, pveDid(steamA, seenA)...)
+		gotB = append(gotB, pveDid(steamB, seenB)...)
+	}
+	step(0)               // join: the loadout
+	step(5 * time.Second) // the teleport in
+	// A stays on the hill; B walks far off, which only stops their clock:
+	// nobody is returned to the arena in king of the hill.
+	b.X, b.Z = 5000, 5000
+	for s := 10; s <= 80; s++ {
+		step(time.Duration(s) * time.Second)
+	}
+	if !slices.Contains(gotA, "message On the hill: 1:00") {
+		t.Errorf("A's minute on the hill wasn't told: %v", gotA)
+	}
+	for _, m := range gotB {
+		if strings.Contains(m, "arena") || strings.HasPrefix(m, "teleport") && len(gotB) > 2 {
+			t.Errorf("B was sent back to the hill: %v", gotB)
+			break
+		}
+	}
+	dm.Lock()
+	secsA, scB := dm.score[guid(steamA)].Secs, dm.score[guid(steamB)]
+	dm.endNow = true
+	dm.Unlock()
+	if secsA < 65 || secsA > 75 || scB != nil && scB.Secs > 0 {
+		t.Fatalf("hill time: A %v, B %+v", secsA, scB)
+	}
+	gotA = nil
+	step(81 * time.Second)
+	if len(gotA) != 1 || !strings.HasPrefix(gotA[0], "message Winner: A with 1:") || !strings.HasSuffix(gotA[0], " on the hill") {
+		t.Fatalf("result: %v", gotA)
+	}
+}
+
+func TestCaptureTheFlag(t *testing.T) {
+	dmSetup(t)
+	dmMode(t, pveCTF)
+	now := time.Now()
+	a := PlayerState{SteamID: steamA, Name: "A", Alive: true, X: 1000, Z: 1000}
+	seen := map[int]bool{}
+	step := func(at time.Duration) []string {
+		t.Helper()
+		if _, err := Sync(syncReq(a), now.Add(at)); err != nil {
+			t.Fatal(err)
+		}
+		return pveDid(steamA, seen)
+	}
+	step(0)
+	step(5 * time.Second)
+	dm.Lock()
+	poles := len(dm.poles)
+	dm.Unlock()
+	if poles != 1 {
+		t.Fatalf("the arena has 1 flag point: %d poles", poles)
+	}
+	// The mod lists the pole, with a pole left from before at the other
+	// arena's point; ReCON watches this match's pole every sync.
+	placedState.Lock()
+	placedState.list = []Placed{{ID: 77, PID: "1:2:3:4", Type: "StaticFlagPole", X: 1051, Z: 1000},
+		{ID: 78, PID: "5:6:7:8", Type: "StaticFlagPole", X: 3050, Z: 3000}}
+	placedState.Unlock()
+	step(10 * time.Second)
+	placedState.Lock()
+	keep := slices.Clone(placedState.keep)
+	placedState.Unlock()
+	if !slices.Equal(keep, []int{77}) {
+		t.Fatalf("watched every sync: %v", keep)
+	}
+	if reply, _ := Sync(syncReq(a), now.Add(11*time.Second)); !slices.Contains(reply.WatchPlaced, 77) {
+		t.Fatalf("the reply doesn't ask for the pole: %v", reply.WatchPlaced)
+	}
+	// A flag goes up with A at the pole: A wins, and the match ends now.
+	placedState.Lock()
+	placedState.detail = map[int]PlacedDetail{77: {ID: 77, At: now.Add(12 * time.Second),
+		Items: []Item{{Type: "Flag_Chernarus", Slot: "Material_FPole_Flag"}}}}
+	placedState.Unlock()
+	a.X, a.Z = 1053, 1001
+	if got := step(12 * time.Second); !slices.Contains(got, "message Winner: A raised the flag at flag 1") {
+		t.Fatalf("capture: %v", got)
+	}
+	dm.Lock()
+	phase, left := dm.phase, len(dm.poles)
+	dm.Unlock()
+	if phase != "break" || left != 0 {
+		t.Fatalf("after the capture: phase %q, %d poles", phase, left)
+	}
+}
+
+func TestGameModeArenasAndSettings(t *testing.T) {
+	s := PvESettings{Mode: pveCTF,
+		DMGroups: []PvPGroup{{ID: 1, Name: "A", Spawns: []DMSpawn{{10, 10}}}, {ID: 2, Name: "B", Spawns: []DMSpawn{{20, 20}}, Flags: []DMSpawn{{25, 25}}}},
+		DMZones:  []PvPZone{{ID: 1, X: 10, Z: 10, Radius: 50, Group: 1}, {ID: 2, X: 20, Z: 20, Radius: 50, Group: 2}},
+		Groups:   []PvPGroup{{ID: 1, Name: "H", Flags: []DMSpawn{{5, 5}}}}}
+	if err := checkPvE(&s); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Groups[0].Flags) != 0 {
+		t.Errorf("a Hybrid group kept flag points: %+v", s.Groups[0])
+	}
+	if got := dmArenas(s); len(got) != 1 || got[0].ID != 2 {
+		t.Errorf("capture the flag plays only arenas with a flag point: %+v", got)
+	}
+	s.Mode = pveKOTH
+	if got := dmArenas(s); len(got) != 2 {
+		t.Errorf("king of the hill plays both: %+v", got)
+	}
+	if c := pveCopy(s); c.CTFFlag != ctfDefaultFlag {
+		t.Errorf("default flag: %q", c.CTFFlag)
+	}
+	for _, bad := range []PvESettings{{Mode: "tag"}, {CTFFlag: "Flag Chernarus"}, {DMGroups: []PvPGroup{{ID: 1, Flags: []DMSpawn{{0, 5}}}}}} {
+		if checkPvE(&bad) == nil {
+			t.Errorf("%+v passed", bad)
+		}
+	}
+	if !gameMode(pveDM) || !gameMode(pveKOTH) || !gameMode(pveCTF) || gameMode(pveMixed) {
+		t.Error("gameMode")
 	}
 }

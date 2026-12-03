@@ -53,11 +53,18 @@ const (
 	pveOff    = "off"
 	pveStrict = "strict"     // PvE everywhere
 	pveMixed  = "mixed"      // PvE outside the PvP zones
-	pveDM     = "deathmatch" // timed matches in arenas (dm.go)
+	pveDM     = "deathmatch" // timed matches in arenas (dm.go): the most kills wins
+	pveKOTH   = "koth"       // king of the hill (dm.go): the longest in the arena's zones wins
+	pveCTF    = "ctf"        // capture the flag (dm.go): the first to put a flag on a pole wins
 
 	pvpStrict  = "strict"  // mixed: both players in a PvP zone
 	pvpRelaxed = "relaxed" // mixed: the victim in a PvP zone
 )
+
+// gameMode says whether m is one of the arena modes dm.go runs: deathmatch,
+// king of the hill or capture the flag. They share the arenas, loadouts,
+// spawn points and match times.
+func gameMode(m string) bool { return m == pveDM || m == pveKOTH || m == pveCTF }
 
 // PvPZone is a circle where PvP is allowed in mixed mode (x and z in
 // meters, as the map's).
@@ -78,6 +85,7 @@ type PvPGroup struct {
 	ID     int       `json:"id"`
 	Name   string    `json:"name"`
 	Spawns []DMSpawn `json:"spawns,omitempty"` // deathmatch: where players are put in
+	Flags  []DMSpawn `json:"flags,omitempty"`  // capture the flag: where its flag poles go
 }
 
 // DMSpawn is a deathmatch spawn point (x and z in meters; the mod puts the
@@ -109,6 +117,7 @@ type PvESettings struct {
 	DMMatchMins int        `json:"dmMatchMins"` // a match's length (minutes)
 	DMBreakSecs int        `json:"dmBreakSecs"` // the break between matches
 	DMJoinSecs  int        `json:"dmJoinSecs"`  // from the loadout to the teleport in
+	CTFFlag     string     `json:"ctfFlag"`     // capture the flag: the flag item each player gets ("": ctfDefaultFlag)
 }
 
 // pveComp is a victim to put back where they died once they respawn.
@@ -155,6 +164,9 @@ func pveCopy(s PvESettings) PvESettings {
 	if s.DMJoinSecs == 0 {
 		s.DMJoinSecs = dmDefaultJoinSecs
 	}
+	if s.CTFFlag == "" {
+		s.CTFFlag = ctfDefaultFlag
+	}
 	if s.Mode == "" {
 		s.Mode = pveOff
 	}
@@ -168,6 +180,7 @@ func copyGroups(gs []PvPGroup) []PvPGroup {
 	out := append([]PvPGroup{}, gs...)
 	for i := range out {
 		out[i].Spawns = append([]DMSpawn(nil), out[i].Spawns...)
+		out[i].Flags = append([]DMSpawn(nil), out[i].Flags...)
 	}
 	return out
 }
@@ -209,9 +222,9 @@ func checkPvE(s *PvESettings) error {
 	switch s.Mode {
 	case "":
 		s.Mode = pveOff
-	case pveOff, pveStrict, pveMixed, pveDM:
+	case pveOff, pveStrict, pveMixed, pveDM, pveKOTH, pveCTF:
 	default:
-		return errors.New("the mode is off, strict, mixed or deathmatch")
+		return errors.New("the mode is off, strict, mixed, deathmatch, koth or ctf")
 	}
 	switch s.PvPRule {
 	case "", pvpStrict, pvpRelaxed:
@@ -232,6 +245,10 @@ func checkPvE(s *PvESettings) error {
 	}
 	if s.DMJoinSecs < 0 || s.DMJoinSecs > dmMaxJoinSecs {
 		return errors.New("the join delay is 1 to 60 seconds")
+	}
+	s.CTFFlag = strings.TrimSpace(s.CTFFlag)
+	if len(s.CTFFlag) > 64 || strings.ContainsAny(s.CTFFlag, " \t\"<>") {
+		return errors.New("the flag item is a class name, such as " + ctfDefaultFlag)
 	}
 	return nil
 }
@@ -263,7 +280,7 @@ func checkZones(zones []PvPZone, groupList []PvPGroup, dm bool) error {
 			return errors.New("a group name is 40 characters at most")
 		}
 		if !dm {
-			g.Spawns = nil
+			g.Spawns, g.Flags = nil, nil
 		}
 		if len(g.Spawns) > dmMaxSpawns {
 			return errors.New(g.Name + ": 50 spawn points at most")
@@ -271,6 +288,14 @@ func checkZones(zones []PvPZone, groupList []PvPGroup, dm bool) error {
 		for _, p := range g.Spawns {
 			if p.X <= 0 || p.Z <= 0 {
 				return errors.New(g.Name + ": a spawn point isn't on the map")
+			}
+		}
+		if len(g.Flags) > dmMaxSpawns {
+			return errors.New(g.Name + ": 50 flag points at most")
+		}
+		for _, p := range g.Flags {
+			if p.X <= 0 || p.Z <= 0 {
+				return errors.New(g.Name + ": a flag point isn't on the map")
 			}
 		}
 	}
