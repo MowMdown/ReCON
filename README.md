@@ -252,6 +252,10 @@ A page for troubleshooting. No menu item links to it: type `/developer` after th
 
 ### Live Map: `/live`
 
+![Live Map](docs/screenshots/live-map.png)
+
+<sub>Map picture: NASA GSFC, MODIS Land Rapid Response Team (Jeff Schmaltz), 1 May 2018. Public domain; it stands in for the game's map.</sub>
+
 It shows what [recon-mod](#with-recon-mod) sends; without the mod running on the game server it says "No Connection to DayZ Server" (the map and its picture still show).
 
 **Above the map:** the weather and the in-game time. Click either to open **Time & Weather**: set the in-game date and time or freeze the clock (with Dawn, Day, Dusk and Night presets at the map's own sunrise and sunset), and set overcast, rain, fog, snow, wind and lightning, with presets (Clear, Cloudy, Rain, Thunderstorm, Fog, Snow), how many seconds the change takes and how long it holds; whether the weather follows the map's rules, only what was set here, or is frozen; and the overcast range rain falls in. While the mod is connected, ReCON's Server Info page takes the in-game date from it (for sunrise and sunset) rather than from `SERVER_TIME`.
