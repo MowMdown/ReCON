@@ -1252,6 +1252,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			if alive {
 				give(guid, p)
 				p.inAt = now.Add(time.Duration(s.DMJoinSecs) * time.Second)
+				tell(guid, "Teleporting you to game area", float64(s.DMJoinSecs))
 			}
 			continue
 		}
@@ -1266,6 +1267,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			}
 			give(guid, p)
 			p.inAt = now.Add(time.Duration(s.DMJoinSecs) * time.Second)
+			tell(guid, "Teleporting you to game area", float64(s.DMJoinSecs))
 			continue
 		}
 		if !p.inAt.IsZero() {

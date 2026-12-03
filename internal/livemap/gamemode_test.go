@@ -538,8 +538,8 @@ func TestDeathmatchMatch(t *testing.T) {
 		}
 		return pveDid(steamA, seen)
 	}
-	// Joining: the loadout, then the teleport in after the join delay.
-	if got := step(0); !slices.Equal(got, []string{"restore "}) {
+	// Joining: the loadout and a message, then the teleport in after the join delay.
+	if got := step(0); !slices.Equal(got, []string{"restore ", "message Teleporting you to game area"}) {
 		t.Fatalf("join: %v", got)
 	}
 	if got := step(4 * time.Second); len(got) != 0 {
@@ -602,7 +602,7 @@ func TestDeathmatchRespawnKeepsLoadout(t *testing.T) {
 	a.Alive = false
 	step(20 * time.Second)
 	a.Alive = true
-	if got := step(30 * time.Second); !slices.Equal(got, []string{"restore "}) {
+	if got := step(30 * time.Second); !slices.Equal(got, []string{"restore ", "message Teleporting you to game area"}) {
 		t.Fatalf("respawn: %v", got)
 	}
 	if got := step(35 * time.Second); !slices.Equal(got, []string{"teleport "}) {
@@ -709,7 +709,7 @@ func TestKingOfTheHill(t *testing.T) {
 		t.Errorf("A's minute on the hill wasn't told: %v", gotA)
 	}
 	for _, m := range gotB {
-		if strings.Contains(m, "arena") || strings.HasPrefix(m, "teleport") && len(gotB) > 2 {
+		if strings.Contains(m, "arena") || strings.HasPrefix(m, "teleport") && len(gotB) > 3 {
 			t.Errorf("B was sent back to the hill: %v", gotB)
 			break
 		}
