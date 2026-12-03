@@ -90,7 +90,7 @@ var ChatCommandDefs = []chatCommandDef{
 			{"none", "No loadout (to the player)", "No loadout saved, use !save first", []string{}},
 		}},
 	{Cmd: "loadout", Cool: "0", NeedsMod: true, GameMode: "deathmatch",
-		Help: "Deathmatch: !loadout list shows the loadouts. !loadout <number> swaps your gear for that one, kept for your respawns.",
+		Help: "Deathmatch, King of the Hill and Capture the Flag: !loadout list shows the loadouts. !loadout <number> swaps your gear for that one, kept for your respawns.",
 		Fields: []chatField{
 			{"list", "The list (to the player)", "Loadouts: {loadouts}. Type !loadout <number>", []string{"loadouts"}},
 			{"equipped", "Equipped (to the player)", "Loadout {loadout} equipped", []string{"loadout"}},
