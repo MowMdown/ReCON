@@ -177,7 +177,7 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 		<col style="width: 300px">
 		<col style="width: 160px">
 		<col>
-		<col class="act" style="width: 221px">
+		<col class="act" style="width: 84px">
 	</colgroup>
 	<thead>
 		<tr><th>ID</th><th>Player</th><th>IP</th><th>GUID</th><th>Ping</th><th>Last Message</th><th class="act">Actions</th></tr>
@@ -440,8 +440,6 @@ async function refresh() {
 				'<td>' + p.ping + '</td>' +
 				lastMessageCell(p) +
 				'<td class="act">' +
-					'<button data-id="' + p.id + '" data-guid="' + g + '" data-action="message" data-name="' + n + '" onclick="handleActionClick(this)">Message</button>' +
-					'<button data-id="' + p.id + '" data-action="kick" data-name="' + n + '" onclick="handleActionClick(this)">Kick</button>' +
 					'<button data-guid="' + g + '" onclick="openDetails(this.getAttribute(\'data-guid\'))">Details</button>' +
 				'</td>' +
 			'</tr>';
@@ -533,17 +531,6 @@ function fmtLastSeen(unix) {
 	let pad = function(n) { return String(n).padStart(2, '0'); };
 	return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' + d.getFullYear() +
 		' - ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-}
-
-function handleActionClick(btn) {
-	let id = parseInt(btn.getAttribute('data-id'), 10);
-	let a = btn.getAttribute('data-action');
-	let name = btn.getAttribute('data-name');
-	if (a === 'message') {
-		openChat(id, btn.getAttribute('data-guid'), name);
-		return;
-	}
-	openModal(id, a, name);
 }
 
 // banText is a ban's status: "-", "Banned (Perm)", or "Banned (2d 4h left)"
@@ -780,7 +767,7 @@ function noteChanged() {
 	return !!det && document.getElementById('noteInput').value !== noteSaved;
 }
 
-async function openDetails(guid) {
+async function openDetails(guid, stepping) {
 	// Opening another player (an IP link) saves this player's note first.
 	if (noteChanged() && !(await saveNote())) return;
 	det = null;
@@ -801,7 +788,8 @@ async function openDetails(guid) {
 	noteSaved = '';
 	updateNoteBar('');
 	document.getElementById('detailsModal').style.display = 'flex';
-	showDetTab(detTab === 'chat' || detTab === 'notes' ? 'overview' : detTab);
+	// A fresh open starts Chat and Notes on Overview; Prev and Next keep every tab.
+	showDetTab(!stepping && (detTab === 'chat' || detTab === 'notes') ? 'overview' : detTab);
 	loadDetails(guid);
 }
 
@@ -818,7 +806,7 @@ function stepDetails(dir) {
 	if (!list.length) return;
 	let i = list.indexOf(String(detOpenGuid || '').toLowerCase());
 	let next = i < 0 ? 0 : (i + dir + list.length) % list.length;
-	openDetails(list[next]);
+	openDetails(list[next], true);
 }
 
 // closeDetails saves a changed note, then closes. If the save fails the
