@@ -12,7 +12,7 @@ func pveSetup(t *testing.T, s PvESettings) {
 	setup(t)
 	reset := func() {
 		pve.Lock()
-		pve.s, pve.warned, pve.cut, pve.comp, pve.ruin, pve.inZone, pve.noticeAt, pve.kick, pve.ban = PvESettings{}, nil, nil, nil, nil, nil, nil, nil, nil
+		pve.s, pve.warned, pve.cut, pve.comp, pve.ruin, pve.inZone, pve.noticeAt, pve.hitBy, pve.kick, pve.ban = PvESettings{}, nil, nil, nil, nil, nil, nil, nil, nil, nil
 		pve.Unlock()
 	}
 	reset()
@@ -434,5 +434,52 @@ func TestPvPRule(t *testing.T) {
 	s := PvESettings{Zones: zones, PvPRule: pvpRelaxed}
 	if !pvpAllowed(s, out, inside) || !pvpAllowed(s, in, inside) || pvpAllowed(s, in, outside) {
 		t.Error("relaxed: want PvP when the victim is in a zone")
+	}
+}
+
+func TestPvPRelaxedFightBack(t *testing.T) {
+	pveSetup(t, PvESettings{Mode: pveMixed, PvPRule: pvpRelaxed, HitWarnings: true, Bleed: true,
+		Zones: []PvPZone{{ID: 1, X: 1000, Z: 1000, Radius: 100}}})
+	now := time.Now()
+	in := PlayerState{SteamID: steamA, Name: "In", Alive: true, X: 1000, Z: 1000}
+	out := PlayerState{SteamID: steamB, Name: "Out", Alive: true, X: 1500, Z: 1500}
+	third := PlayerState{SteamID: steamC, Name: "Third", Alive: true, X: 1600, Z: 1600}
+	seen := map[int]bool{}
+	step := func(at time.Duration, e Event) []string {
+		t.Helper()
+		req := syncReq(in, out, third)
+		req.Events = []Event{e}
+		if _, err := Sync(req, now.Add(at)); err != nil {
+			t.Fatal(err)
+		}
+		return pveDid(steamA, seen)
+	}
+	hitAt := func(by, on string, x, z float64) Event {
+		e := hit(by, on, 80)
+		e.X, e.Z = x, z
+		return e
+	}
+	// Before anyone hits them, In hitting Out (outside the zone) is PvE.
+	if got := step(0, hitAt(steamA, steamB, 1500, 1500)); len(got) == 0 {
+		t.Fatal("a first hit on a player outside wasn't warned")
+	}
+	// Out hits In (inside: allowed), then In fights back at Out: unpunished.
+	step(10*time.Second, hitAt(steamB, steamA, 1000, 1000))
+	if got := step(11*time.Second, hitAt(steamA, steamB, 1500, 1500)); len(got) != 0 {
+		t.Fatalf("fighting back: %v", got)
+	}
+	// Only at that player: hitting a third player outside is still PvE.
+	if got := step(20*time.Second, hitAt(steamA, steamC, 1600, 1600)); len(got) == 0 {
+		t.Fatal("hitting someone who didn't attack wasn't warned")
+	}
+	// Only from inside a zone.
+	in.X, in.Z = 1400, 1400
+	if got := step(30*time.Second, hitAt(steamA, steamB, 1500, 1500)); len(got) == 0 {
+		t.Fatal("fighting back from outside the zone wasn't warned")
+	}
+	// And only for a while after their hit.
+	in.X, in.Z = 1000, 1000
+	if got := step(10*time.Second+pveFightBackFor+time.Second, hitAt(steamA, steamB, 1500, 1500)); len(got) == 0 {
+		t.Fatal("fighting back long after wasn't warned")
 	}
 }

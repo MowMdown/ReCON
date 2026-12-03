@@ -21,13 +21,15 @@ import (
 // default wording and the placeholders it may use).
 type chatCommandDef struct {
 	Cmd      string      `json:"cmd"`
-	Role     int         `json:"role"`     // the lowest role that may use it: RolePlayer (everyone), RoleVehicles, roleMod or RoleAdmin (compared by RoleRank)
-	Cool     string      `json:"cool"`     // default cooldown
-	Announce bool        `json:"announce"` // has the Announce setting
-	Length   bool        `json:"length"`   // has the vote length setting
-	Warn     bool        `json:"warn"`     // has the warning threshold and the Kick/Ban setting
-	NeedsMod bool        `json:"needsMod"` // works only with recon-mod on the server (hidden from !help without it)
-	Help     string      `json:"help"`     // what !help !<cmd> sends
+	Role     int         `json:"role"`               // the lowest role that may use it: RolePlayer (everyone), RoleVehicles, roleMod or RoleAdmin (compared by RoleRank)
+	Cool     string      `json:"cool"`               // default cooldown
+	Announce bool        `json:"announce"`           // has the Announce setting
+	Length   bool        `json:"length"`             // has the vote length setting
+	Warn     bool        `json:"warn"`               // has the warning threshold and the Kick/Ban setting
+	NeedsMod bool        `json:"needsMod"`           // works only with recon-mod on the server (hidden from !help without it)
+	GameMode string      `json:"gameMode,omitempty"` // works only in this Live Map game mode ("deathmatch"); otherwise ignored and hidden from !help
+	OffIn    string      `json:"offIn,omitempty"`    // ignored and hidden from !help in this Live Map game mode ("deathmatch")
+	Help     string      `json:"help"`               // what !help !<cmd> sends
 	Fields   []chatField `json:"fields"`
 }
 
@@ -87,7 +89,14 @@ var ChatCommandDefs = []chatCommandDef{
 			{"canceled", "Not confirmed (to the player: another message, or 30 s passed)", "Loadout not equipped", []string{}},
 			{"none", "No loadout (to the player)", "No loadout saved, use !save first", []string{}},
 		}},
-	{Cmd: "remove", Role: RoleVehicles, Cool: "0", NeedsMod: true,
+	{Cmd: "loadout", Cool: "0", NeedsMod: true, GameMode: "deathmatch",
+		Help: "Deathmatch: !loadout list shows the loadouts. !loadout <number> swaps your gear for that one, kept for your respawns.",
+		Fields: []chatField{
+			{"list", "The list (to the player)", "Loadouts: {loadouts}. Type !loadout <number>", []string{"loadouts"}},
+			{"equipped", "Equipped (to the player)", "Loadout {loadout} equipped", []string{"loadout"}},
+			{"none", "No such loadout (to the player)", "No loadout {loadout}. Type !loadout list", []string{"loadout"}},
+		}},
+	{Cmd: "remove", Role: RoleVehicles, Cool: "0", NeedsMod: true, OffIn: "deathmatch",
 		Help:   "!remove removes the vehicle your last !car, !truck, !boat or !vehicle spawned (anyone in it gets out first).",
 		Fields: []chatField{{"removing", "Removing (to the player)", "Removing your {vehicle}", []string{"vehicle"}}}},
 }
@@ -95,7 +104,7 @@ var ChatCommandDefs = []chatCommandDef{
 // vehicleDef is !car, !truck, !boat or !vehicle: spawn one from the map's
 // vehicles.json (see vehicles.go).
 func vehicleDef(cmd, what string) chatCommandDef {
-	return chatCommandDef{Cmd: cmd, Role: RoleVehicles, Cool: "0", NeedsMod: true,
+	return chatCommandDef{Cmd: cmd, Role: RoleVehicles, Cool: "0", NeedsMod: true, OffIn: "deathmatch",
 		Help: "!" + cmd + " <name> [color] spawns " + what + " in front of you. !" + cmd + " alone lists the names.",
 		Fields: []chatField{
 			{"spawned", "Spawned (to the player)", "Spawning {vehicle} ({color})", []string{"vehicle", "color"}},
@@ -113,6 +122,16 @@ const (
 // allowedFor reports whether a player with role may use the command, and so
 // whether !help lists it for them.
 func (d *chatCommandDef) allowedFor(role int) bool { return RoleRank(role) >= RoleRank(d.Role) }
+
+// inGameMode says whether the Live Map's game mode lets the command work:
+// GameMode, if set, is the mode it needs, and OffIn the mode it's off in.
+func (d *chatCommandDef) inGameMode() bool {
+	mode := ""
+	if dmOn() {
+		mode = "deathmatch"
+	}
+	return (d.GameMode == "" || d.GameMode == mode) && (d.OffIn == "" || d.OffIn != mode)
+}
 
 func chatDef(cmd string) *chatCommandDef {
 	for i := range ChatCommandDefs {
@@ -401,7 +420,7 @@ func handleChatCommand(p battleye.Player, role int, text string) {
 	}
 	all := CurrentChatSettings()
 	set := all[cmd]
-	if !set.On || !def.allowedFor(role) {
+	if !set.On || !def.allowedFor(role) || !def.inGameMode() {
 		return
 	}
 	// Only staff can use these, so say why instead of a silent nothing.
@@ -420,7 +439,7 @@ func handleChatCommand(p battleye.Player, role int, text string) {
 		if len(args) == 0 {
 			var names []string
 			for _, d := range ChatCommandDefs {
-				if all[d.Cmd].On && d.allowedFor(role) && (!d.NeedsMod || modConnected()) { // only what their role may use
+				if all[d.Cmd].On && d.allowedFor(role) && (!d.NeedsMod || modConnected()) && d.inGameMode() { // only what their role may use, in this game mode
 					names = append(names, "!"+d.Cmd)
 				}
 			}
@@ -430,7 +449,7 @@ func handleChatCommand(p battleye.Player, role int, text string) {
 			return
 		}
 		d := chatDef(strings.ToLower(strings.TrimPrefix(args[0], "!")))
-		if d == nil || !all[d.Cmd].On || !d.allowedFor(role) || (d.NeedsMod && !modConnected()) {
+		if d == nil || !all[d.Cmd].On || !d.allowedFor(role) || (d.NeedsMod && !modConnected()) || !d.inGameMode() {
 			return
 		}
 		if chatSay(p, false, d.Help) {
@@ -520,6 +539,9 @@ func handleChatCommand(p battleye.Player, role int, text string) {
 
 	case "equip":
 		runEquipCommand(p, set)
+
+	case "loadout":
+		runLoadoutCommand(p, set, args)
 
 	case "remove":
 		name, err := removeChatVehicle(p.GUID)

@@ -188,19 +188,9 @@ func SaveLoadout(guid string) (int, error) {
 		return 0, errors.New("no database")
 	}
 	guid = strings.ToLower(guid)
-	start := time.Now()
-	Watch(guid, start)
-	var inv Inventory
-	for {
-		now := time.Now()
-		if i, ok := InventoryOf(guid, now); ok && !i.At.Before(start) {
-			inv = i
-			break
-		}
-		if now.Sub(start) > loadoutWait {
-			return 0, errors.New("recon-mod didn't send your inventory")
-		}
-		time.Sleep(200 * time.Millisecond)
+	inv, err := freshInventory(guid)
+	if err != nil {
+		return 0, err
 	}
 	blob, err := gzipJSON(inv.Items)
 	if err != nil {
@@ -211,6 +201,24 @@ func SaveLoadout(guid string) (int, error) {
 		ON CONFLICT (guid) DO UPDATE SET at = excluded.at, items = excluded.items, count = excluded.count`,
 		guid, inv.At.Unix(), blob, n)
 	return n, err
+}
+
+// freshInventory asks the mod for the player's inventory now and waits for
+// it (loadoutWait at most).
+func freshInventory(guid string) (Inventory, error) {
+	guid = strings.ToLower(guid)
+	start := time.Now()
+	Watch(guid, start)
+	for {
+		now := time.Now()
+		if i, ok := InventoryOf(guid, now); ok && !i.At.Before(start) {
+			return i, nil
+		}
+		if now.Sub(start) > loadoutWait {
+			return Inventory{}, errors.New("recon-mod didn't send the inventory")
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 }
 
 // Loadout is a player's saved loadout (ErrNoLoadout: none).

@@ -118,3 +118,40 @@ func answerEquip(p battleye.Player, message string) bool {
 	chatSay(p, false, fillTemplate(ask.set.Msgs["equipped"], map[string]string{"count": strconv.Itoa(n)}))
 	return true
 }
+
+// Deathmatch's loadouts (livemap's dm.go), as package vars so tests can
+// stand in for them.
+var (
+	dmOn       = livemap.DMOn
+	dmSlots    = livemap.DMLoadoutSlots
+	dmEquipNow = func(guid, slot string) (int, error) { return livemap.DMEquip(guid, slot, time.Now()) }
+)
+
+// runLoadoutCommand is !loadout list and !loadout <number>: no confirm, the
+// gear is swapped at once (deathmatch only: inGameMode).
+func runLoadoutCommand(p battleye.Player, set chatSetting, args []string) {
+	if len(args) == 0 || strings.EqualFold(args[0], "list") {
+		slots := dmSlots()
+		list := strings.Join(slots, ", ")
+		if len(slots) == 0 {
+			list = "none yet"
+		}
+		if chatSay(p, false, fillTemplate(set.Msgs["list"], map[string]string{"loadouts": list})) {
+			markUsed("loadout")
+		}
+		return
+	}
+	slot := strings.TrimPrefix(args[0], "#")
+	vals := map[string]string{"loadout": slot}
+	if _, err := dmEquipNow(p.GUID, slot); err != nil {
+		if errors.Is(err, livemap.ErrNoDMSlot) {
+			chatSay(p, false, fillTemplate(set.Msgs["none"], vals))
+		} else {
+			chatSay(p, false, "Loadout not equipped: "+err.Error())
+		}
+		return
+	}
+	if chatSay(p, false, fillTemplate(set.Msgs["equipped"], vals)) {
+		markUsed("loadout")
+	}
+}

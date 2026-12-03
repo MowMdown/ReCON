@@ -160,6 +160,12 @@ func Start(h Host) error {
 	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
 	h.AddRoute("GET /api/mod/pve", handlePvE)                             // PvE mode's settings
 	h.AddRoute("POST /api/mod/pve", handlePvESet)                         // replace them
+	h.AddRoute("GET /api/mod/dm", handleDM)                               // the deathmatch in play
+	h.AddRoute("POST /api/mod/dm/next", handleDMNext)                     // end the match (or the break) now
+	h.AddRoute("GET /api/mod/loadouts", handleLoadouts)                   // deathmatch's loadouts (loadouts.json)
+	h.AddRoute("PUT /api/mod/loadouts/{slot}", handleLoadoutSave)         // save one ({name, items, from})
+	h.AddRoute("DELETE /api/mod/loadouts/{slot}", handleLoadoutDelete)    // remove one
+	h.AddRoute("POST /api/mod/loadouts/{slot}/copy", handleLoadoutCopy)   // an online player's inventory as that slot ({guid, name})
 	if h.AddNavLink != nil {
 		h.AddNavLink("live", "Live Map", "/live")
 	}

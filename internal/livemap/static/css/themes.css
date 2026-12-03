@@ -67,6 +67,7 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .pvecard h3 { margin: 0; font-size: 14px; color: var(--lm-text); }
 .pvecard h3 .sub { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 400; color: var(--lm-muted); }
 .pvemodetext { display: block; font-size: 12.5px; }
+.pvemodetext[hidden] { display: none; }
 .pvelist { display: grid; gap: 7px; }
 .pvechk { display: grid; grid-template-columns: 16px 104px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 13px; line-height: 18px; cursor: pointer; }
 .pvechk input { width: 16px; height: 16px; margin: 1px 0 0; }
@@ -104,6 +105,41 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .zpill.zc-blue { color: #8ab4f8; border-color: #36507a; background: #1a2333; }
 .zpill.zc-yellow { color: #fdd663; border-color: #5c5126; background: #2a2614; }
 .zpill.zc-orange { color: #fcad70; border-color: #6b4a2c; background: #2d2117; }
+.zpill.zc-mint { color: #a8dab5; border-color: #2f5a3c; background: #18271d; }
+/* Deathmatch spawn points: in the zone list, and on the map (a green plus on
+   a mint bubble; gray-tinted outside the arena in play). */
+.zgspawns { margin-left: 26px; display: grid; gap: 6px; }
+.zgspawns[hidden], .zgroup.closed .zgspawns, .zgspawns.closed .zsplist { display: none; }
+.zgspawns .zstep { border-left: 3px solid #a8dab5; }
+.zsplist { display: grid; gap: 6px; margin-left: 26px; }
+.zsphead .zfold { grid-column: span 2; justify-self: start; }
+.zsp .zxy { font-variant-numeric: tabular-nums; }
+.zspplus { color: #a8dab5; font-weight: 700; }
+.spmark svg { position: absolute; overflow: visible; left: -11px; top: -11px; filter: drop-shadow(0 0 1px #000); }
+.spmark.off svg { opacity: .55; filter: grayscale(.7) drop-shadow(0 0 1px #000); }
+.spmark.zgrab, .spmark.zgrab * { cursor: grab; }
+/* Deathmatch mode: the PvP/PvE tab swaps the PvE cards for deathmatch's. */
+.pvegrid .pv-dmm { grid-area: dmm; } .pvegrid .pv-dmt { grid-area: dmt; } .pvegrid .pv-dmr { grid-area: dmr; } .pvegrid .pv-dml { grid-area: dml; }
+.pvegrid:not(.dm) .pv-dmm, .pvegrid:not(.dm) .pv-dmt, .pvegrid:not(.dm) .pv-dmr, .pvegrid:not(.dm) .pv-dml,
+.pvegrid.dm .pv-alw, .pvegrid.dm .pv-pun, .pvegrid.dm .pv-vic, .pvegrid.dm .pv-att,
+.pvegrid.off .pv-alw, .pvegrid.off .pv-pun, .pvegrid.off .pv-vic, .pvegrid.off .pv-att { display: none; }
+.pvegrid.off:not([hidden]) { grid-template-areas: "mode ."; grid-auto-rows: auto; }
+/* On PvE Kill isn't Punish: no Punishment card, the rest full width, in the same order. */
+.pvegrid.nopun:not(.off):not(.dm):not([hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mode" "vic" "att" "alw"; }
+@media (max-width: 760px) { .pvegrid.off:not([hidden]) { grid-template-areas: "mode"; } }
+.pvegrid.dm:not([hidden]) { grid-template-areas: "mode dmm" "dmt dmm" "dmr dmr" "dml dml"; grid-auto-rows: auto; }
+@media (max-width: 760px) { .pvegrid.dm:not([hidden]) { grid-template-areas: "mode" "dmm" "dmt" "dmr" "dml"; } }
+.dmorder { display: grid; gap: 6px; }
+.dmorder:empty { display: none; }
+.dmarena { grid-template-columns: 15px 22px minmax(0, 1fr) auto; }
+.dmarena.off .zsent { opacity: .6; }
+.dmlive { font-size: 12px; font-weight: 600; color: #a8dab5; }
+.dmlive[hidden] { display: none; }
+.dmscores { display: grid; gap: 4px; font-size: 13px; }
+.dmscores:empty { display: none; }
+.dmscore { display: flex; justify-content: space-between; gap: 10px; }
+.dmscore .k { color: var(--lm-muted); font-variant-numeric: tabular-nums; }
+#dmLoads.bad { color: #f28b82; }
 /* The drag handle: 3 x 3 dots, as on a flow's steps. */
 .zgrip { display: inline-flex; width: 15px; height: 15px; color: var(--lm-muted); user-select: none; }
 .zgrip[draggable] { cursor: grab; }
@@ -120,7 +156,8 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 #setModal .ztools button { padding: 3px 7px; font-size: 16px; line-height: 1; background: transparent; border: 1px solid transparent; color: var(--lm-muted); cursor: pointer; }
 #setModal .ztools button:hover { background: #333; color: var(--lm-text); }
 #setModal .ztools button.zadd { font-size: 12px; color: #c58af9; }
-#setModal .ztools .zspawn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; font-size: 12px; color: var(--lm-muted); cursor: pointer; white-space: nowrap; }
+#setModal .ztools button.zaddsp { color: #a8dab5; }
+#setModal .ztools button[hidden] { display: none; }
 .zghead .zfold { grid-column: span 2; justify-self: start; }
 .zfold { width: 26px; height: 24px; padding: 0; background: none; border: 0; color: var(--lm-muted); font-size: 15px; line-height: 1; cursor: pointer; }
 .zfold:hover { color: var(--lm-text); }
@@ -163,3 +200,33 @@ html[data-theme]:not([data-theme="default"]) .worldbar .badge { border-color: va
 html[data-theme]:not([data-theme="default"]) .mapbar button.on, html[data-theme]:not([data-theme="default"]) .minihud button.on,
 html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-theme]:not([data-theme="default"]) button.on:not(.ptabs button):not(.setcond button) {
 	color: var(--color-accent) !important; border-color: var(--color-accent) !important; background: color-mix(in srgb, var(--color-accent) 12%, transparent) !important; }
+
+/* Loadouts tab (deathmatch): the list on the left, the editor on the right. */
+.ldpanel:not([hidden]) { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; min-height: 360px; }
+@media (max-width: 760px) { .ldpanel:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
+.ldside { display: flex; flex-direction: column; gap: 8px; }
+.ldlist { display: grid; gap: 4px; }
+.ldlist:empty { display: none; }
+.ldrow { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 7px 8px; border: 1px solid var(--lm-line); border-radius: 6px; background: var(--lm-surface); cursor: pointer; font-size: 13px; }
+.ldrow:hover { border-color: var(--lm-line2); }
+.ldrow.sel { border-color: var(--lm-accent); background: var(--lm-sel); }
+.ldrow .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ldcopy { display: grid; gap: 6px; font-size: 12.5px; border-top: 1px solid var(--lm-line); padding-top: 8px; }
+.ldfile { font-size: 12px; margin-top: auto; }
+.ldfile.bad { color: #f28b82; }
+.ldmain { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.ldnone { padding: 24px; text-align: center; border: 1px dashed var(--lm-line2); border-radius: 6px; }
+.ldnone[hidden], #ldEdit[hidden] { display: none; }
+.ldhead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.ldnum { display: inline-flex; align-items: center; gap: 4px; color: var(--lm-muted); }
+.ldnum input { width: 56px; }
+.ldtree { display: grid; gap: 3px; max-height: 52vh; overflow: auto; }
+.ldi { display: grid; grid-template-columns: auto 82px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid var(--lm-line); border-radius: 6px; background: var(--lm-surface); font-size: 13px; }
+.ldi.sub { border-style: dashed; }
+.ldi.none .nm { font-style: italic; }
+.ldi .ldind { width: calc(var(--d) * 18px); }
+.ldi .ldq { font-size: 12px; white-space: nowrap; }
+.ldi .zfold { width: 18px; }
+.ldi .sl { color: var(--lm-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ldi .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ldi .nm small { color: var(--lm-muted); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; margin-left: 6px; }

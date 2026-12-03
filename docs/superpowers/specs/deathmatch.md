@@ -1,118 +1,88 @@
 # Deathmatch mode
 
-Status: design agreed, not built. Open items are at the end.
+Status: built (`internal/livemap/dm.go`), in testing.
 
 ## Summary
 
-Deathmatch (DM) is a PvP mini-game on the Live Map. Players join a deathmatch
-arena, get a random loadout, fight, respawn with the loadout they hold, and are
-sent to a random spawn point. Players can switch loadouts at any time with
-`!loadout`.
+Deathmatch (DM) is a fourth mode next to Default, PvE Only and Hybrid. It runs
+timed matches, one arena at a time. Players get a random loadout, fight,
+respawn with the loadout they hold, and are sent to a spawn point. When the
+time is up the most kills wins; after a break everyone moves to the next arena.
 
-## Building blocks
+## Arenas
 
-- **PvP zones** are circles with a buffer percentage. Touching or overlapping
-  zones form one area (`zoneGroups`), and the "Entering PvP Zone" and "Leaving
-  PvP Zone" notices use areas.
-- **PvP groups** (`PvPGroup`) only keep the zone list tidy. Behavior does not
-  depend on them, except for the spawn flag below.
-- **Loadouts** reuse the existing snapshot and restore code: the `loadouts`
-  table stores an admin's snapshot, and the restore command with
-  `Condition: "pristine"` and `Clear: true` applies it.
+- DM has its own zones and groups (`dmZones`, `dmGroups`), apart from Hybrid's.
+  The Zones tab shows whichever set the mode uses.
+- Each group is an arena; all its zones are one play area.
+- Spawn points are map pins in a group (`+ Spawn`, then click the map). They
+  are drawn as a green plus on a mint bubble.
+- An arena is playable once it has a zone and a spawn point.
+
+## Matches
+
+- Match length: 15 minutes by default (1 to 180). Break: 30 s (1 to 600).
+- The Deathmatch tab lists the arenas. Drag them to set the order; Randomize
+  picks a random other arena each match.
+- Winner: the most kills. A tie goes to whoever reached that count first.
+  Everyone online gets a popup with the result.
+- After the break, everyone alive gets a new random loadout and is teleported
+  into the next arena. Dead players go in when they respawn.
+- "End match now" (or "Start next match" during the break) skips ahead.
+
+## Joining and respawns
+
+- Logging in gets a random loadout; after the join delay (5 s, 1 to 60) the
+  player is teleported to a spawn point.
+- A respawn gets the same loadout again, then the same teleport.
+- Spawn points are picked at random, weighted toward the least used this
+  match (weight 1/(1+k)³ for a point used k more times than the least used).
+  Any point can come up on any spawn; the counts stay close. They reset each
+  match.
+- A player lands at a random spot within 5 m of the spawn point, so players
+  sharing a point don't stack.
+- Teleports use Y 0, which the mod puts on the ground. They go through the
+  normal teleport command, so they don't set off "Possible Teleport".
+
+## Leaving the arena
+
+- Outside every zone of the arena (with its buffer) starts a 10 s countdown,
+  with a warning popup. Walking back in cancels it.
+- Otherwise the player is put on the edge of the zone they left through, on
+  the line from its center through where they left.
+- Logging off counts as leaving. The next login is a fresh join.
 
 ## Loadouts
 
-- An admin sets up their character and runs `!save`. This is the existing
-  command, restricted to mods and admins. The `loadouts` table keeps one row per
-  GUID, and each `!save` replaces it. The server runs on a clean database, so
-  this is fine.
-- A small script, `get_loadout.sh N`, reads the admin's saved row, gunzips and
-  unpacks the nested item list, and writes it into slot `N` of
-  `deathmatch.json`. Other slots are left alone. Rerunning the same slot
-  overwrites it. The script runs outside ReCON; a Go version under `cmd/` is
-  planned.
-- `deathmatch.json` lives in ReCON's data folder (`DataDir`). ReCON only reads
-  it, at startup and on reload. Slot numbers are keys, so an empty slot is simply
-  missing and `!loadout list` shows only the filled ones.
-- Each item uses the mod's item shape, with nested `attachments` and `cargo`.
+- `loadouts.json` in ReCON's data folder: numbered slots (1 to 99), each with
+  a name and its items in the mod's item shape (`type`, `slot`,
+  `attachments`, `cargo`, `quantity`). See `examples/loadouts.json`.
+- The Loadouts tab (Deathmatch only): copy an online player's inventory into
+  the next free number (named after them), then rename, renumber or delete it.
+  Each saves at once. Its items are listed by body slot (each slot folds),
+  with what is on and in each; they aren't edited there.
+- The file can also be edited by hand; ReCON reads it again when it changes.
+  An unreadable file isn't written over from the Live Map.
+- Loadouts replace the player's gear, every item pristine. Magazines are
+  filled to full (their capacity comes with the copy).
 
 ## Chat commands
 
 | Command | Effect |
 |---|---|
-| `!loadout list` | Shows the numbered loadouts that are filled. |
-| `!loadout #` | Replaces the player's gear with slot `#` immediately. No confirm step. |
+| `!loadout list` | Shows the loadouts, e.g. "1 Sniper, 2 Rusher". |
+| `!loadout #` | Swaps the player's gear for slot `#` now, kept for respawns. |
 
-`!loadout #` uses the restore code that `!equip` uses, without the confirm step.
-`!save` and `!equip` are not used as player commands in this mode.
+`!loadout` only works, and only shows in `!help`, while DM is on. The vehicle
+commands (`!car`, `!truck`, `!boat`, `!vehicle`, `!remove`) are the opposite:
+off and hidden while DM is on.
 
-## Joining and loadouts
+## Map
 
-- A player who enters the match from outside gets a random loadout. That covers
-  logging into the server and walking back in after leaving. Respawns do not
-  reroll.
-- Respawns keep the player's current loadout, including one picked with
-  `!loadout #`.
-- After the loadout is given, the player is teleported after a join delay. The
-  delay is an admin setting, 5 seconds by default, allowed from 1 to 60 seconds.
-
-## Spawns
-
-- Arena spawns come from groups flagged as spawns (`PvPGroup.spawn`), set with
-  a Spawns checkbox in the group header.
-- Zones in a spawn group are markers only. They are ignored by the PvP rules, so
-  they are not arena and do not merge into an arena through touching.
-- Each spawn picks a random spawn zone, then a random point inside it. A point
-  must be at least a minimum distance from every live player, an admin setting in
-  meters. If no point fits, the spawn farthest from the nearest player is used.
-- Spawns are used for the first join, every respawn, and every return after
-  leaving.
-
-- On the Live Map, spawn zones are drawn with a green heal icon (a plus) and a mint
-  green bubble, to match the color palette.
-
-## Leaving the arena
-
-- Leaving is defined by the existing "Leaving PvP Zone" trigger: a player passes
-  the outer buffer of every zone in the area.
-- The notice starts a 10-second countdown, and warnings share the existing
-  10-second cooldown (`pveNoticeEvery`). The current code applies that cooldown
-  only to unbuffered zones, so deathmatch needs its own check for buffered arenas.
-- If the player walks back inside before the countdown ends, nothing happens.
-- Otherwise they are teleported to the circumference of the zone they left
-  through, on the ray from that zone's center through their exit point. From
-  there they can walk back in.
-- Without a buffer, leaving means crossing the circle itself.
-- Logging off counts as leaving. The next join gets a new random loadout.
-
-## Rules inside the arena
-
-- Arenas are PvP zones, so mixed mode must be on. Strict mode punishes every
-  kill.
-- Kills inside an arena skip PvE punishments and the death teleport-back.
-- Deathmatch teleports must not trigger the "Possible Teleport" flag in
-  `activity.go`.
-- The `Always` punishment does not apply to kills inside an arena.
-
-## Defaults not yet confirmed
-
-- Gear is snapshotted on entry and restored on exit, including on disconnect.
-  This prevents losing real gear to the arena.
-- Scoring is kill counts shown in the arena. No leaderboard yet.
-
-## Settings and UI
-
-- The Settings button is to be renamed "Game Modes", and the dialog heading
-  with it. A "Deathmatch" tab is added next to the PvP/PvE tab.
-- The PvP Zones tab is called "Zones".
-- The group header's show button is replaced by a Spawns checkbox. The zones'
-  own show buttons stay.
+- The Settings button is now "Game Modes". The PvP/PvE tab's Mode menu has
+  Deathmatch, which hides the PvE cards and shows the Deathmatch tab.
+- The pencil under Search unlocks every zone and spawn point to drag on the
+  map. Esc or the bar at the top locks them again.
 
 ## Open items
 
-- **Teleport height.** The mod's handling of Y in a teleport command is not
-  confirmed. If it does not snap to the ground, a height rule is needed.
-- **Where the join delay setting lives.** It is part of the Game Modes dialog,
-  alongside the Deathmatch tab.
-- **Scoring.** Kill counts only, or a leaderboard as well.
-- **Minimum spawn distance.** The default value is not chosen yet.
+- A leaderboard across matches.

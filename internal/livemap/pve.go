@@ -34,6 +34,7 @@ const (
 	pveNoticeEvery   = 10 * time.Second // zone notices with no buffer: one per player per 10 s
 	pveCompKeep      = 30 * time.Minute // a death's teleport waits this long for a respawn
 	pveRuinWait      = 30 * time.Second // ruin waits this long for the killer's inventory
+	pveFightBackFor  = 5 * time.Minute  // relaxed: how long after a hit its victim may hit back
 	pveDefaultReason = "PvP is against server rules"
 	pveMaxReason     = 200
 	pveMaxBanMinutes = 525600 // a year
@@ -50,8 +51,9 @@ const (
 // PvE modes.
 const (
 	pveOff    = "off"
-	pveStrict = "strict" // PvE everywhere
-	pveMixed  = "mixed"  // PvE outside the PvP zones
+	pveStrict = "strict"     // PvE everywhere
+	pveMixed  = "mixed"      // PvE outside the PvP zones
+	pveDM     = "deathmatch" // timed matches in arenas (dm.go)
 
 	pvpStrict  = "strict"  // mixed: both players in a PvP zone
 	pvpRelaxed = "relaxed" // mixed: the victim in a PvP zone
@@ -69,17 +71,25 @@ type PvPZone struct {
 	Group  int     `json:"group,omitempty"` // its PvPGroup's ID (0: none)
 }
 
-// PvPGroup is a named set of PvP zones, only to keep the list tidy (the
-// Live Map colors it, and its zones, from its ID).
+// PvPGroup is a named set of zones (the Live Map colors it, and its zones,
+// from its ID). In Hybrid it only keeps the list tidy; in deathmatch each
+// group is an arena, its zones one play area, with its spawn points.
 type PvPGroup struct {
-	ID    int    `json:"id"`
-	Name  string `json:"name"`
-	Spawn bool   `json:"spawn"` // its zones are spawn points, not PvP (they're ignored by the PvP rules)
+	ID     int       `json:"id"`
+	Name   string    `json:"name"`
+	Spawns []DMSpawn `json:"spawns,omitempty"` // deathmatch: where players are put in
+}
+
+// DMSpawn is a deathmatch spawn point (x and z in meters; the mod puts the
+// player on the ground).
+type DMSpawn struct {
+	X float64 `json:"x"`
+	Z float64 `json:"z"`
 }
 
 // PvESettings is PvE mode as set on the Live Map (kept in live_map_state).
 type PvESettings struct {
-	Mode        string     `json:"mode"`        // off, strict or mixed
+	Mode        string     `json:"mode"`        // off, strict, mixed or deathmatch
 	PvPRule     string     `json:"pvpRule"`     // mixed: "strict" (both in a zone; "" too) or "relaxed" (only the victim in a zone)
 	Zones       []PvPZone  `json:"zones"`       // mixed: where PvP is allowed
 	Groups      []PvPGroup `json:"groups"`      // the zones' groups
@@ -91,6 +101,14 @@ type PvESettings struct {
 	HitWarnings bool       `json:"hitWarnings"` // warn an attacker when they hit a player
 	Reason      string     `json:"reason"`      // the kick and ban reason
 	BanMinutes  int        `json:"banMinutes"`  // 0: permanent
+	// Deathmatch (dm.go): its own zones and groups (each group an arena,
+	// played in list order or at random), and its times (0: the default).
+	DMZones     []PvPZone  `json:"dmZones"`
+	DMGroups    []PvPGroup `json:"dmGroups"`
+	DMRandom    bool       `json:"dmRandom"`
+	DMMatchMins int        `json:"dmMatchMins"` // a match's length (minutes)
+	DMBreakSecs int        `json:"dmBreakSecs"` // the break between matches
+	DMJoinSecs  int        `json:"dmJoinSecs"`  // from the loadout to the teleport in
 }
 
 // pveComp is a victim to put back where they died once they respawn.
@@ -104,12 +122,13 @@ type pveComp struct {
 var pve struct {
 	sync.Mutex
 	s        PvESettings
-	warned   map[string]time.Time // attacker GUID: last hit warning
-	cut      map[string]time.Time // attacker GUID: last bleed cut
-	comp     map[string]*pveComp  // victim GUID
-	ruin     map[string]time.Time // killer GUID: asked for their inventory then
-	inZone   map[string]int       // player GUID: the area (zoneGroups) they were last told they are in
-	noticeAt map[string]time.Time // player GUID: their last zone notice
+	warned   map[string]time.Time    // attacker GUID: last hit warning
+	cut      map[string]time.Time    // attacker GUID: last bleed cut
+	comp     map[string]*pveComp     // victim GUID
+	ruin     map[string]time.Time    // killer GUID: asked for their inventory then
+	inZone   map[string]int          // player GUID: the area (zoneGroups) they were last told they are in
+	noticeAt map[string]time.Time    // player GUID: their last zone notice
+	hitBy    map[[2]string]time.Time // relaxed: {attacker, victim} GUIDs: the attacker's last hit on the victim
 	kick     func(guid, reason string) error
 	ban      func(guid, name string, minutes int, reason string) error
 }
@@ -124,7 +143,18 @@ func PvE() PvESettings {
 func pveCopy(s PvESettings) PvESettings {
 	s.Punish = append([]string{}, s.Punish...)
 	s.Zones = append([]PvPZone{}, s.Zones...)
-	s.Groups = append([]PvPGroup{}, s.Groups...)
+	s.Groups = copyGroups(s.Groups)
+	s.DMZones = append([]PvPZone{}, s.DMZones...)
+	s.DMGroups = copyGroups(s.DMGroups)
+	if s.DMMatchMins == 0 {
+		s.DMMatchMins = dmDefaultMatchMins
+	}
+	if s.DMBreakSecs == 0 {
+		s.DMBreakSecs = dmDefaultBreakSecs
+	}
+	if s.DMJoinSecs == 0 {
+		s.DMJoinSecs = dmDefaultJoinSecs
+	}
 	if s.Mode == "" {
 		s.Mode = pveOff
 	}
@@ -132,6 +162,14 @@ func pveCopy(s PvESettings) PvESettings {
 		s.Reason = pveDefaultReason
 	}
 	return s
+}
+
+func copyGroups(gs []PvPGroup) []PvPGroup {
+	out := append([]PvPGroup{}, gs...)
+	for i := range out {
+		out[i].Spawns = append([]DMSpawn(nil), out[i].Spawns...)
+	}
+	return out
 }
 
 // checkPvE cleans s and says what is wrong with it.
@@ -171,27 +209,48 @@ func checkPvE(s *PvESettings) error {
 	switch s.Mode {
 	case "":
 		s.Mode = pveOff
-	case pveOff, pveStrict, pveMixed:
+	case pveOff, pveStrict, pveMixed, pveDM:
 	default:
-		return errors.New("the mode is off, strict or mixed")
+		return errors.New("the mode is off, strict, mixed or deathmatch")
 	}
 	switch s.PvPRule {
 	case "", pvpStrict, pvpRelaxed:
 	default:
 		return errors.New("the PvP rule is strict or relaxed")
 	}
-	if len(s.Zones) > pveMaxZones {
+	if err := checkZones(s.Zones, s.Groups, false); err != nil {
+		return err
+	}
+	if err := checkZones(s.DMZones, s.DMGroups, true); err != nil {
+		return err
+	}
+	if s.DMMatchMins < 0 || s.DMMatchMins > dmMaxMatchMins {
+		return errors.New("a match is 1 to 180 minutes")
+	}
+	if s.DMBreakSecs < 0 || s.DMBreakSecs > dmMaxBreakSecs {
+		return errors.New("the break is 1 to 600 seconds")
+	}
+	if s.DMJoinSecs < 0 || s.DMJoinSecs > dmMaxJoinSecs {
+		return errors.New("the join delay is 1 to 60 seconds")
+	}
+	return nil
+}
+
+// checkZones cleans one set of zones and their groups (dm: deathmatch's,
+// which keep their spawn points; Hybrid groups have none).
+func checkZones(zones []PvPZone, groupList []PvPGroup, dm bool) error {
+	if len(zones) > pveMaxZones {
 		return errors.New("50 PvP zones at most")
 	}
-	if len(s.Groups) > pveMaxZones {
+	if len(groupList) > pveMaxZones {
 		return errors.New("50 zone groups at most")
 	}
 	nextGroup, groups := 1, map[int]bool{}
-	for _, g := range s.Groups {
+	for _, g := range groupList {
 		nextGroup = max(nextGroup, g.ID+1)
 	}
-	for i := range s.Groups {
-		g := &s.Groups[i]
+	for i := range groupList {
+		g := &groupList[i]
 		g.Name = strings.TrimSpace(g.Name)
 		if g.ID <= 0 || groups[g.ID] {
 			g.ID, nextGroup = nextGroup, nextGroup+1
@@ -203,13 +262,24 @@ func checkPvE(s *PvESettings) error {
 		if len(g.Name) > pveMaxZoneName {
 			return errors.New("a group name is 40 characters at most")
 		}
+		if !dm {
+			g.Spawns = nil
+		}
+		if len(g.Spawns) > dmMaxSpawns {
+			return errors.New(g.Name + ": 50 spawn points at most")
+		}
+		for _, p := range g.Spawns {
+			if p.X <= 0 || p.Z <= 0 {
+				return errors.New(g.Name + ": a spawn point isn't on the map")
+			}
+		}
 	}
 	next := 1
-	for _, z := range s.Zones {
+	for _, z := range zones {
 		next = max(next, z.ID+1)
 	}
-	for i := range s.Zones {
-		z := &s.Zones[i]
+	for i := range zones {
+		z := &zones[i]
 		z.Name = strings.TrimSpace(z.Name)
 		if !groups[z.Group] {
 			z.Group = 0 // its group was removed
@@ -287,7 +357,7 @@ func handlePvE(w http.ResponseWriter, r *http.Request) {
 // handlePvESet serves POST /api/mod/pve: all the settings, replaced.
 func handlePvESet(w http.ResponseWriter, r *http.Request) {
 	var s PvESettings
-	if err := decodeBody(w, r, &s, 1<<12); err != nil {
+	if err := decodeBody(w, r, &s, 1<<17); err != nil {
 		fail(w, http.StatusBadRequest, "bad JSON")
 		return
 	}
@@ -333,6 +403,14 @@ func runPvE(players map[string]Player, events []Event, now time.Time) {
 		pve.warned, pve.cut, pve.comp, pve.ruin = map[string]time.Time{}, map[string]time.Time{}, map[string]*pveComp{}, map[string]time.Time{}
 		pve.inZone, pve.noticeAt = map[string]int{}, map[string]time.Time{}
 	}
+	if pve.hitBy == nil {
+		pve.hitBy = map[[2]string]time.Time{}
+	}
+	for k, at := range pve.hitBy {
+		if now.Sub(at) > pveFightBackFor {
+			delete(pve.hitBy, k)
+		}
+	}
 	pve.Unlock()
 	if s.Mode != pveStrict && s.Mode != pveMixed {
 		pve.Lock()
@@ -365,6 +443,15 @@ func runPvE(players map[string]Player, events []Event, now time.Time) {
 		attacker, victim := guidOf(e.Killer), guidOf(e.Victim)
 		if attacker == "" || victim == "" {
 			continue
+		}
+		if s.Mode == pveMixed && s.PvPRule == pvpRelaxed {
+			back := pveFightsBack(s, attacker, victim, players[attacker], now)
+			pve.Lock()
+			pve.hitBy[[2]string{attacker, victim}] = now
+			pve.Unlock()
+			if back {
+				continue
+			}
 		}
 		if s.Mode == pveMixed && pvpAllowed(s, players[attacker], e) {
 			continue
@@ -403,6 +490,19 @@ func pvpAllowed(s PvESettings, attacker Player, e Event) bool {
 		return false
 	}
 	return zoneAt(s.Zones, attacker.X, attacker.Z, true) != nil && zoneAt(s.Zones, e.X, e.Z, true) != nil
+}
+
+// pveFightsBack says whether, in relaxed mode, attacker is fighting back:
+// they are in a PvP zone and victim hit them within pveFightBackFor, so they
+// may hit or kill that one player wherever they are, unpunished.
+func pveFightsBack(s PvESettings, attacker, victim string, at Player, now time.Time) bool {
+	if at.X <= 0 || at.Z <= 0 || zoneAt(s.Zones, at.X, at.Z, true) == nil {
+		return false
+	}
+	pve.Lock()
+	hit, ok := pve.hitBy[[2]string{victim, attacker}]
+	pve.Unlock()
+	return ok && now.Sub(hit) <= pveFightBackFor
 }
 
 // zoneAt is the first zone x, z is in, with each zone's buffer or without

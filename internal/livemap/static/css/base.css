@@ -34,7 +34,7 @@ html[data-theme]:not([data-theme="default"]) {
 }
 .side { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .top .icon-btn { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0; }
-.top .hdrbtn { width: 104px; justify-content: center; box-sizing: border-box; }
+.top .hdrbtn { width: 124px; justify-content: center; box-sizing: border-box; white-space: nowrap; }
 .side input { margin: 0; }
 .plist { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
 .prow { display: grid; grid-template-columns: 10px minmax(0, 1fr) 64px; gap: 9px; align-items: center; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 6px; padding: 7px 10px; cursor: pointer; text-align: left; color: inherit; font: inherit; font-size: 13px; margin: 0; width: 100%; }
