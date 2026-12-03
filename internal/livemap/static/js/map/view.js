@@ -138,8 +138,8 @@ function setTouchDrag() {
 let boxMode = false, boxEndedAt = 0;
 // boxFor is what the box is for: 'zoom', or 'clean' (pick an area to clean up).
 let boxFor = 'zoom';
-// clickMode: the box mode places a zone or a spawn point by clicks, not drags.
-function clickMode() { return boxFor === 'zone' || boxFor === 'spawn'; }
+// clickMode: the box mode places a zone, a spawn point or a flag point by clicks, not drags.
+function clickMode() { return boxFor === 'zone' || boxFor === 'spawn' || boxFor === 'flag'; }
 const CLEAN_MAX = 1000; // meters: the largest side of a cleanup box (only this page limits it)
 
 const BoxControl = L.Control.extend({
@@ -198,7 +198,7 @@ function setBoxMode(on, purpose) {
 	// The status at the top of the map, like Following; a click stops it.
 	const m = document.getElementById('modeBtn');
 	m.hidden = !on;
-	if (on) m.textContent = ({ clean: 'Search Mode', zone: 'Zone: click its center', spawn: 'Spawn point: click where' }[boxFor] || 'Zoom Mode') + ' ✕';
+	if (on) m.textContent = ({ clean: 'Search Mode', zone: 'Zone: click its center', spawn: 'Spawn point: click where', flag: 'Flag point: click where' }[boxFor] || 'Zoom Mode') + ' ✕';
 	setTouchDrag();
 	edgeBar();
 }
@@ -214,7 +214,7 @@ function zoneDrawRadius(ll) {
 }
 function initZoneDraw() {
 	map.on('click', e => {
-		if (boxMode && boxFor === 'spawn') { placeSpawn(e.latlng); return; }
+		if (boxMode && (boxFor === 'spawn' || boxFor === 'flag')) { placeSpawn(e.latlng); return; }
 		if (!boxMode || boxFor !== 'zone') return;
 		if (!zoneDraw) {
 			zoneDraw = { center: e.latlng, circle: L.circle(e.latlng, { radius: 10, color: '#f28b82', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false })

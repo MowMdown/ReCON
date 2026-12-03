@@ -272,7 +272,7 @@
 		</div>
 		<div id="setPvE" class="pvegrid" hidden>
 		<section class="pvecard pv-mode"><h3>Mode</h3>
-			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="strict">PvE Only</option><option value="mixed">Hybrid</option><option value="deathmatch">Deathmatch</option></select><select id="pvpRule" aria-label="PvP rule" onchange="savePvE()" hidden><option value="strict">Strict</option><option value="relaxed">Relaxed</option></select></div>
+			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="strict">PvE Only</option><option value="mixed">Hybrid</option><option value="deathmatch">Deathmatch</option><option value="koth">King of the Hill</option><option value="ctf">Capture the Flag</option></select><select id="pvpRule" aria-label="PvP rule" onchange="savePvE()" hidden><option value="strict">Strict</option><option value="relaxed">Relaxed</option></select></div>
 			<span class="muted pvemodetext" id="pveModeText"></span>
 		</section>
 		
@@ -315,6 +315,7 @@
 			<div class="pvefield"><label for="dmMatch">Match</label><span class="unit"><input id="dmMatch" type="number" min="1" max="180" step="1" data-dmnum="dmMatchMins"><span>min</span></span></div>
 			<div class="pvefield"><label for="dmBreak">Break</label><span class="unit"><input id="dmBreak" type="number" min="1" max="600" step="1" data-dmnum="dmBreakSecs"><span>s</span></span><span class="muted">Between matches.</span></div>
 			<div class="pvefield"><label for="dmJoin">Join delay</label><span class="unit"><input id="dmJoin" type="number" min="1" max="60" step="1" data-dmnum="dmJoinSecs"><span>s</span></span><span class="muted">From the loadout to the teleport in.</span></div>
+			<div class="pvefield" id="ctfFlagRow" hidden><label for="ctfFlag">Flag item</label><input id="ctfFlag" maxlength="64" placeholder="Flag_Chernarus" autocomplete="off" spellcheck="false"><span class="muted">Each player gets one to raise on a pole.</span></div>
 		</section>
 		<section class="pvecard pv-dmr"><h3>Rotation <span class="sub">Drag to set the order. An arena needs a zone and a spawn point.</span></h3>
 			<label class="pvechk"><input type="checkbox" id="dmRandom"><span>Randomize</span><span class="muted">A random arena each match.</span></label>

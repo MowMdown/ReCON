@@ -1,4 +1,4 @@
-# Deathmatch mode
+# Deathmatch, King of the Hill and Capture the Flag
 
 Status: built (`internal/livemap/gamemode.go`), in testing.
 
@@ -88,6 +88,42 @@ off and hidden while DM is on.
 - While editing, a trash can shows under the pencil: dropping a zone's skull
   or a spawn point on it deletes it at once.
 
+## King of the Hill and Capture the Flag
+
+Two more modes in the same Mode menu. They use deathmatch's arenas,
+loadouts, spawn points, rotation and match times; only the win differs.
+Kills still count on the scoreboard in both.
+
+### King of the Hill
+
+- The arena's zones (with their buffers) are the hill. Each second a player
+  is alive on it counts for them; the longest when the time is up wins.
+- Leaving the hill only stops the clock: nobody is returned to it, so spawn
+  points can sit off the hill.
+- A popup tells a player each full minute they reach ("On the hill: 2:00").
+
+### Capture the Flag
+
+- Each arena also needs flag points: + Flag in the Zones tab, drawn as a flag
+  on a mint bubble. An arena without one isn't played in this mode.
+- At the start of a match ReCON spawns a `StaticFlagPole` at each flag point.
+  Poles already standing there (from an earlier match, or from before ReCON
+  restarted) are removed and don't count.
+- Every player gets a flag item (Flag item setting, `Flag_Chernarus` by
+  default) after their loadout, on joining and on each respawn.
+- The mod lists placed objects every 30 s, so a new pole shows up within
+  30 s. From then ReCON watches it, and the mod sends what is on it every
+  sync (about once a second).
+- The first flag seen on a pole ends the match. The winner is the live player
+  nearest that pole, within 15 m. With nobody that close, the match ends
+  without a winner.
+- The poles are removed when the match ends.
+
 ## Open items
 
+- Capture the Flag counts a flag as captured once it is on the pole, not
+  once it is raised: the mod doesn't send the flag's height (`flag_mast`) or
+  who put it there. A small recon-mod change could send both.
+- `StaticFlagPole` has to be base building for the mod to list it as a
+  placed object. Check that the poles show up on a test server.
 - A leaderboard across matches.

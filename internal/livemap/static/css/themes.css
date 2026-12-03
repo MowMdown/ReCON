@@ -72,6 +72,7 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .pvechk { display: grid; grid-template-columns: 16px 104px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 13px; line-height: 18px; cursor: pointer; }
 .pvechk input { width: 16px; height: 16px; margin: 1px 0 0; }
 .pvechk .muted { font-size: 12.5px; }
+.pvechk[hidden] { display: none; }
 .pvechk.stack { grid-template-columns: 16px minmax(0, 1fr); }
 .pvechk.stack input { grid-row: span 2; }
 .pvechk.stack .muted { grid-column: 2; }
@@ -108,9 +109,10 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .zpill.zc-mint { color: #a8dab5; border-color: #2f5a3c; background: #18271d; }
 /* Deathmatch spawn points: in the zone list, and on the map (a green plus on
    a mint bubble; gray-tinted outside the arena in play). */
-.zgspawns { margin-left: 26px; display: grid; gap: 6px; }
-.zgspawns[hidden], .zgroup.closed .zgspawns, .zgspawns.closed .zsplist { display: none; }
-.zgspawns .zstep { border-left: 3px solid #a8dab5; }
+.zgspawns, .zgflags { margin-left: 26px; display: grid; gap: 6px; }
+.zgspawns[hidden], .zgroup.closed .zgspawns, .zgspawns.closed .zsplist,
+.zgflags[hidden], .zgroup.closed .zgflags, .zgflags.closed .zsplist { display: none; }
+.zgspawns .zstep, .zgflags .zstep { border-left: 3px solid #a8dab5; }
 .zsplist { display: grid; gap: 6px; margin-left: 26px; }
 .zsphead .zfold { grid-column: span 2; justify-self: start; }
 .zsp .zxy { font-variant-numeric: tabular-nums; }
@@ -156,7 +158,7 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 #setModal .ztools button { padding: 3px 7px; font-size: 16px; line-height: 1; background: transparent; border: 1px solid transparent; color: var(--lm-muted); cursor: pointer; }
 #setModal .ztools button:hover { background: #333; color: var(--lm-text); }
 #setModal .ztools button.zadd { font-size: 12px; color: #c58af9; }
-#setModal .ztools button.zaddsp { color: #a8dab5; }
+#setModal .ztools button.zaddsp, #setModal .ztools button.zaddfl { color: #a8dab5; }
 #setModal .ztools button[hidden] { display: none; }
 .zghead .zfold { grid-column: span 2; justify-self: start; }
 .zfold { width: 26px; height: 24px; padding: 0; background: none; border: 0; color: var(--lm-muted); font-size: 15px; line-height: 1; cursor: pointer; }
