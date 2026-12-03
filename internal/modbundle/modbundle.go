@@ -1,8 +1,9 @@
 // Package modbundle puts the recon-mod this ReCON needs into its data
 // folder (<data>/@ReCON), ready to copy to the game server. The image
-// carries it at /opt/recon/@ReCON (the release named in recon-mod.version,
-// with that tag in a hidden .version file); it is written again whenever
-// the data folder's copy is another version.
+// carries it at /opt/recon/@ReCON and a release download next to the
+// program (the release named in recon-mod.version, with that tag in a hidden
+// .version file); it is written again whenever the data folder's copy is
+// another version.
 package modbundle
 
 import (
@@ -17,10 +18,17 @@ import (
 // DefaultBundle is where the image keeps the mod; RECON_MOD_BUNDLE moves it.
 const DefaultBundle = "/opt/recon/@ReCON"
 
-// BundleDir is the bundle's folder for this run.
+// BundleDir is the bundle's folder for this run: RECON_MOD_BUNDLE, else the
+// image's, else @ReCON next to the program (a release download).
 func BundleDir() string {
 	if d := os.Getenv("RECON_MOD_BUNDLE"); d != "" {
 		return d
+	}
+	if _, err := os.Stat(DefaultBundle); err == nil {
+		return DefaultBundle
+	}
+	if exe, err := os.Executable(); err == nil {
+		return filepath.Join(filepath.Dir(exe), "@ReCON")
 	}
 	return DefaultBundle
 }

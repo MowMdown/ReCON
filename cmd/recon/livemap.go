@@ -34,7 +34,7 @@ func init() {
 			AddQuiet:    web.AddQuiet,
 			Page:        web.AddonPage,
 			SetGameDate: web.SetGameDate,
-			DataDir:     filepath.Dir(environmentOrDefault("DB_PATH", "/data/players.db")),
+			DataDir:     filepath.Dir(environmentOrDefault("DB_PATH", defaultDBPath())),
 			Kick: func(guid, reason string) error {
 				p, ok := game.PlayerByGUID(guid)
 				if !ok {
