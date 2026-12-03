@@ -160,6 +160,12 @@ const BoxControl = L.Control.extend({
 		z.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">' +
 			'<path d="M10.5 2.5l3 3L5.5 13.5H2.5v-3z"/><path d="M9 4l3 3"/></svg>';
 		L.DomEvent.on(z, 'click', e => { L.DomEvent.preventDefault(e); toggleZoneEditAll(); });
+		// The trash can, shown while editing: drop a zone or spawn point on it to remove it.
+		const t = L.DomUtil.create('a', '', bar);
+		t.href = '#'; t.id = 'spTrash'; t.setAttribute('role', 'button'); t.hidden = true; t.title = 'Drag here to delete';
+		t.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+			'<path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9M6.7 7v4.5M9.3 7v4.5"/></svg>';
+		L.DomEvent.on(t, 'click', e => L.DomEvent.preventDefault(e));
 		L.DomEvent.disableClickPropagation(bar);
 		L.DomEvent.on(a, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!(boxMode && boxFor === 'zoom'), 'zoom'); });
 		L.DomEvent.on(c, 'click', e => { L.DomEvent.preventDefault(e); setBoxMode(!(boxMode && boxFor === 'clean'), 'clean'); });

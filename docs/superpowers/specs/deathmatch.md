@@ -85,6 +85,8 @@ off and hidden while DM is on.
   Loadouts tab.
 - The pencil under Search unlocks every zone and spawn point to drag on the
   map. Esc or the bar at the top locks them again.
+- While editing, a trash can shows under the pencil: dropping a zone's skull
+  or a spawn point on it deletes it at once.
 
 ## Open items
 

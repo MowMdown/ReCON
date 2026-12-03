@@ -268,6 +268,7 @@ function showZones() {
 	for (const el of [...groups.children]) if (!wantG.has(el.dataset.group)) { el.querySelectorAll('[data-zone]').forEach(r => loose.appendChild(r)); el.remove(); }
 	document.querySelectorAll('#setZones [data-zone]').forEach(r => { if (!wantZ.has(r.dataset.zone)) r.remove(); });
 	document.getElementById('pveZoneEmpty').hidden = zSet().zones.length > 0 || zSet().groups.length > 0;
+	document.getElementById('zoneDrawBtn').hidden = zSet().dm; // a deathmatch zone needs its arena: each group's + Zone
 	let num = 0;
 	for (const g of zSet().groups) {
 		let el = groups.querySelector('[data-group="' + g.id + '"]');
@@ -471,6 +472,8 @@ function drawZones() {
 		pen.classList.toggle('on', zEditAll); pen.setAttribute('aria-pressed', zEditAll ? 'true' : 'false');
 		pen.title = zEditAll ? 'Lock the zones in place (Esc)' : 'Unlock the zones to move and resize them on the map';
 	}
+	const bin = document.getElementById('spTrash');
+	if (bin) { bin.hidden = !((zEditAll && (set.zones.length || set.dm && set.groups.some(g => (g.spawns || []).length))) || zEditId); bin.classList.remove('hot'); }
 	if (!zonesOn) { stopZoneEdit(); return; }
 	const live = z => set.dm ? z.group === dmStat.group : mixed;
 	const colorOf = z => live(z) ? zoneColor(z) : ZONE_OFF;
@@ -486,8 +489,23 @@ function drawZones() {
 	if (set.dm) for (const g of set.groups) (g.spawns || []).forEach((p, i) => {
 		const m = L.marker([p.z, p.x], { icon: L.divIcon({ className: 'spmark' + (g.id === dmStat.group ? '' : ' off') + (zEditAll ? ' zgrab' : ''), html: SPAWN_SVG, iconSize: [0, 0] }),
 			keyboard: false, interactive: zEditAll, draggable: zEditAll, zIndexOffset: zEditAll ? 900 : 0, title: g.name + ': spawn point' }).addTo(zoneLayer);
-		if (zEditAll) m.on('dragend', e => { const ll = e.target.getLatLng(); saveSpawns(g.id, l => l.map((q, j) => j === i ? { x: ll.lng, z: ll.lat } : q)); });
+		if (zEditAll) {
+			m.on('drag', () => document.getElementById('spTrash').classList.toggle('hot', overTrash(m)));
+			m.on('dragend', e => {
+				const ll = e.target.getLatLng(), drop = overTrash(m);
+				saveSpawns(g.id, l => drop ? l.filter((_, j) => j !== i) : l.map((q, j) => j === i ? { x: ll.lng, z: ll.lat } : q));
+			});
+		}
 	});
+}
+// overTrash: whether marker m (a spawn point or a zone's skull) is over the
+// trash can, shown while editing.
+function overTrash(m) {
+	const bin = document.getElementById('spTrash');
+	if (!bin || bin.hidden) return false;
+	const p = map.latLngToContainerPoint(m.getLatLng()), c = map.getContainer().getBoundingClientRect(), r = bin.getBoundingClientRect();
+	const x = c.left + p.x, y = c.top + p.y, pad = 6;
+	return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
 }
 // ---- Edit zones, on the big map: Settings closes and its skull drags to
 // move a zone and the white dot on its edge to resize it (each drop saves).
@@ -543,9 +561,11 @@ function zoneEditLayers(z, circle, ring, skull) {
 		const p = e.target.getLatLng();
 		circle.setLatLng(p); if (ring) ring.setLatLng(p);
 		handle.setLatLng([p.lat, p.lng + circle.getRadius()]);
+		document.getElementById('spTrash').classList.toggle('hot', overTrash(skull));
 	});
-	skull.on('dragend', e => {
+	skull.on('dragend', async e => {
 		const p = e.target.getLatLng(), top = size || Infinity;
+		if (overTrash(skull)) { await savePvE({ [zSet().zk]: zSet().zones.filter(x => x.id !== z.id) }); zoneEditBar(); return; }
 		saveAt({ x: Math.max(1, Math.min(top, p.lng)), z: Math.max(1, Math.min(top, p.lat)) });
 	});
 	handle.on('drag', e => {

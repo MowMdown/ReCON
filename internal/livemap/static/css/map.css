@@ -51,6 +51,8 @@ html[data-theme="default"] .ctx button.bad { color: var(--lm-text); } /* the def
 #map .zoombox a { display: flex; align-items: center; justify-content: center; color: #333; }
 #map .zoombox a[hidden] { display: none; }
 #map .zoombox a.on { background: var(--lm-sel); color: var(--lm-text-hi); }
+#map .zoombox a#spTrash { cursor: default; }
+#map .zoombox a#spTrash.hot { background: #d93025 !important; color: #fff !important; }
 .zoomrect { position: absolute; z-index: 800; box-sizing: border-box; border: 1.5px dashed var(--lm-accent); background: color-mix(in srgb, var(--lm-accent) 15%, transparent); pointer-events: none; }
 /* A cleanup box's size, just below its bottom-right corner */
 .zoomrect .zsize { position: absolute; top: 100%; right: -1.5px; margin-top: 4px; padding: 1px 6px; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 4px; color: var(--lm-text-hi); font-size: 12px; white-space: nowrap; }
