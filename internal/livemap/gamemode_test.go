@@ -545,7 +545,7 @@ func TestDeathmatchMatch(t *testing.T) {
 	if got := step(4 * time.Second); len(got) != 0 {
 		t.Fatalf("before the join delay: %v", got)
 	}
-	if got := step(5 * time.Second); !slices.Equal(got, []string{"teleport "}) || math.Hypot(last[0].X-1000, last[0].Z-1000) > gmSpawnSpread {
+	if got := step(5 * time.Second); !slices.Equal(got, []string{"teleport face"}) || math.Hypot(last[0].X-1000, last[0].Z-1000) > gmSpawnSpread {
 		t.Fatalf("teleport in: %v %+v", got, last)
 	}
 	// Still outside (the teleport hasn't landed): after the landing wait,
@@ -556,11 +556,14 @@ func TestDeathmatchMatch(t *testing.T) {
 	if got := step(11 * time.Second); !slices.Equal(got, []string{"message Leaving the arena: back in 10 s or you're returned"}) {
 		t.Fatalf("leaving: %v", got)
 	}
-	if got := step(21 * time.Second); len(got) != 2 || got[0] != "teleport " {
+	if got := step(21 * time.Second); len(got) != 2 || got[0] != "teleport face" {
 		t.Fatalf("returned: %v", got)
 	}
 	if x, z := last[0].X, last[0].Z; math.Abs(math.Hypot(x-1000, z-1000)-98) > 0.01 || x <= 1000 || z <= 1000 {
 		t.Fatalf("returned to %v, %v: want the zone's edge toward 5000, 5000", x, z)
+	}
+	if h := last[0].Value; math.Abs(h-225) > 1 {
+		t.Fatalf("returned facing %v: want 225 (the zone's center, southwest)", h)
 	}
 	// Inside: nothing. A kill scores.
 	a.X, a.Z = 1050, 1000
@@ -575,8 +578,13 @@ func TestDeathmatchMatch(t *testing.T) {
 	if got := step(31 * time.Second); !slices.Equal(got, []string{"message Winner: A with 1 kill"}) {
 		t.Fatalf("match end: %v", got)
 	}
-	if got := step(31*time.Second + gmDefaultBreakSecs*time.Second); !slices.Equal(got, []string{"message Match on: Town", "restore ", "teleport "}) || math.Hypot(last[2].X-3000, last[2].Z-3000) > gmSpawnSpread {
-		t.Fatalf("next match: %v %+v", got, last)
+	// The next match: the loadout and the join delay, then the teleport in.
+	next := 31*time.Second + gmDefaultBreakSecs*time.Second
+	if got := step(next); !slices.Equal(got, []string{"message Match on: Town", "restore ", "message Teleporting you to game area"}) {
+		t.Fatalf("next match: %v", got)
+	}
+	if got := step(next + gmDefaultJoinSecs*time.Second); !slices.Equal(got, []string{"teleport face"}) || math.Hypot(last[0].X-3000, last[0].Z-3000) > gmSpawnSpread {
+		t.Fatalf("next match teleport: %v %+v", got, last)
 	}
 }
 
@@ -605,7 +613,7 @@ func TestDeathmatchRespawnKeepsLoadout(t *testing.T) {
 	if got := step(30 * time.Second); !slices.Equal(got, []string{"restore ", "message Teleporting you to game area"}) {
 		t.Fatalf("respawn: %v", got)
 	}
-	if got := step(35 * time.Second); !slices.Equal(got, []string{"teleport "}) {
+	if got := step(35 * time.Second); !slices.Equal(got, []string{"teleport face"}) {
 		t.Fatalf("respawn teleport: %v", got)
 	}
 	if got := DMLoadoutSlots(); !slices.Equal(got, []string{"1 Rifle"}) {

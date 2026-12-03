@@ -1059,6 +1059,19 @@ func gmEdge(z PvPZone, x, z2 float64) (float64, float64) {
 	return z.X + dx/d*r, z.Z + dz/d*r
 }
 
+// gmTeleport is the teleport to x, z, facing the center of the arena zone
+// nearest there (Text "face", Value its compass heading in degrees; an
+// older mod ignores both, keeping the player's heading).
+func gmTeleport(zones []PvPZone, x, z float64) Command {
+	c := Command{Action: "teleport", X: x, Z: z}
+	if len(zones) == 0 {
+		return c
+	}
+	zn := gmNearest(zones, x, z)
+	c.Text, c.Value = "face", math.Mod(math.Atan2(zn.X-x, zn.Z-z)*180/math.Pi+360, 360) // on the center: north
+	return c
+}
+
 // gmNearest is the zone x, z is nearest to (by its buffered edge).
 func gmNearest(zones []PvPZone, x, z float64) PvPZone {
 	best, bestD := zones[0], math.Inf(1)
@@ -1125,6 +1138,13 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			out = append(out, send{guid, *c})
 		}
 	}
+	// wait gives a player their loadout and puts them in after the join
+	// delay.
+	wait := func(guid string, p *gmPlayer) {
+		give(guid, p)
+		p.inAt, p.leftAt = now.Add(time.Duration(s.DMJoinSecs)*time.Second), time.Time{}
+		tell(guid, "Teleporting you to game area", float64(s.DMJoinSecs))
+	}
 	// putIn sends a player to a spawn point in the arena now.
 	putIn := func(guid string, p *gmPlayer) {
 		sp := gmSpawnAt(g)
@@ -1132,7 +1152,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		// players put in together don't land on one spot.
 		r, a := gmSpawnSpread*math.Sqrt(rand.Float64()), 2*math.Pi*rand.Float64()
 		x, z := max(sp.X+r*math.Cos(a), 1), max(sp.Z+r*math.Sin(a), 1)
-		out = append(out, send{guid, Command{Action: "teleport", X: x, Z: z}})
+		out = append(out, send{guid, gmTeleport(gmZonesOf(s, g.ID), x, z)})
 		p.inAt, p.leftAt, p.landAt, p.onHill = time.Time{}, time.Time{}, now.Add(gmLandWait), false
 	}
 	startMatch := func(next PvPGroup) {
@@ -1160,8 +1180,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 				continue // put in when they respawn
 			}
 			p.slot = gmRandomSlot()
-			give(guid, p)
-			putIn(guid, p)
+			wait(guid, p)
 		}
 	}
 	// Capture the flag: a flag on a pole ends the match.
@@ -1250,9 +1269,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			p = &gmPlayer{slot: gmRandomSlot(), dead: !alive}
 			gm.players[guid] = p
 			if alive {
-				give(guid, p)
-				p.inAt = now.Add(time.Duration(s.DMJoinSecs) * time.Second)
-				tell(guid, "Teleporting you to game area", float64(s.DMJoinSecs))
+				wait(guid, p)
 			}
 			continue
 		}
@@ -1265,9 +1282,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			if loadoutItems(p.slot) == nil {
 				p.slot = gmRandomSlot() // its slot was emptied
 			}
-			give(guid, p)
-			p.inAt = now.Add(time.Duration(s.DMJoinSecs) * time.Second)
-			tell(guid, "Teleporting you to game area", float64(s.DMJoinSecs))
+			wait(guid, p)
 			continue
 		}
 		if !p.inAt.IsZero() {
@@ -1318,7 +1333,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 				i = 0
 			}
 			x, z := gmEdge(zones[i], p.exitX, p.exitZ)
-			out = append(out, send{guid, Command{Action: "teleport", X: x, Z: z}})
+			out = append(out, send{guid, gmTeleport(zones, x, z)})
 			p.leftAt, p.landAt = time.Time{}, now.Add(gmLandWait)
 			tell(guid, "Returned to the arena", 4)
 			continue
