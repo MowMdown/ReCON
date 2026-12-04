@@ -94,6 +94,9 @@ html[data-theme="default"] button.danger, html[data-theme="default"] button.dang
 	.modal > .box, dialog[open] { width: 100vw !important; max-width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; min-height: 0 !important; margin: 0; border: 0; border-radius: 0 !important; box-sizing: border-box; overflow-y: auto; }
 	dialog[open] { inset: 0; }
 	.modal { padding: 0 !important; } /* some pages pad the backdrop */
+	/* Its buttons sit at the bottom of the screen, not straight under short content. */
+	.modal > .box:has(> .dfoot) { display: flex; flex-direction: column; }
+	.modal > .box > .dfoot { margin-top: auto; padding-top: 14px; }
 }
 </style>{{end}}
 

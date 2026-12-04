@@ -1125,6 +1125,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 	}
 	gm.mode = s.Mode
 	if !gameMode(s.Mode) || len(arenas) == 0 {
+		gmArenaNow.Store(int64(gm.group))
 		gm.Unlock()
 		keepPlacedWatched(nil)
 		gmQueueWorld(world, now)
@@ -1354,6 +1355,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			watch = append(watch, p.id)
 		}
 	}
+	gmArenaNow.Store(int64(gm.group))
 	gm.Unlock()
 	keepPlacedWatched(watch)
 	gmQueueWorld(world, now)

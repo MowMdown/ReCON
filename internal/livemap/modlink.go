@@ -30,7 +30,7 @@ import (
 const Protocol = 1
 
 // MinMod is the oldest recon-mod this ReCON takes syncs from.
-const MinMod = "1.0.8"
+const MinMod = "1.0.9"
 
 // modAtLeast says whether the mod's version v is at least want (both
 // "1.0.3"; a version with a suffix, "1.0.3-dev", counts as its numbers).
@@ -196,6 +196,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		if state.worldEvents == nil {
 			state.worldEvents = []WorldEvent{}
 		}
+		gasReapply(state.worldEvents, now)
 	}
 	if req.CrewSent {
 		state.crewSent = true
@@ -314,7 +315,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		}
 	}
 	// What to send: everything queued, unless it waited too long.
-	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}, RaidAlerts: RaidAlerts(), RaidCooldown: RaidCooldown()}
+	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}, RaidAlerts: RaidAlerts(), RaidCooldown: RaidCooldown(), GasStockOff: GasStockOff()}
 	if len(state.catalog) < state.catalogTotal {
 		reply.CatalogNext = len(state.catalog) + 1
 	}

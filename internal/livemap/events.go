@@ -60,6 +60,7 @@ type EventSpot struct {
 	Radius   float64 `json:"radius,omitempty"` // a gas zone's, while up
 	Static   bool    `json:"static,omitempty"` // a gas zone that is always there (ContaminatedArea_Static)
 	Hot      bool    `json:"hot,omitempty"`    // a hot (not toxic) zone: Sakhal's geysers
+	Tag      string  `json:"tag,omitempty"`    // a gas zone placed from the Live Map: its tag (gaszones.go)
 }
 
 // missionFiles are the files asked for, in order (cfglimitsdefinition.xml
@@ -217,7 +218,7 @@ func EventSpots(now time.Time) (list []EventSpot, sent bool) {
 				name = "Hot zone"
 			}
 			static := strings.Contains(strings.ToLower(e.Type), "static")
-			list = append(list, EventSpot{ID: next, Event: e.Type, Name: name, Category: "gas", X: e.X, Z: e.Z, On: true, Checked: true, Radius: e.Radius, Static: static, Hot: hot})
+			list = append(list, EventSpot{ID: next, Event: e.Type, Name: name, Category: "gas", X: e.X, Z: e.Z, On: true, Checked: true, Radius: e.Radius, Static: static, Hot: hot, Tag: e.Tag})
 		}
 	}
 	return list, true

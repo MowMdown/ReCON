@@ -76,6 +76,8 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .pvechk.stack { grid-template-columns: 16px minmax(0, 1fr); }
 .pvechk.stack input { grid-row: span 2; }
 .pvechk.stack .muted { grid-column: 2; }
+.pvechk.wide { grid-template-columns: 16px auto minmax(0, 1fr); } /* a longer title, on one line */
+.pvechk.wide > span:first-of-type { white-space: nowrap; }
 .pvefield { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
 .pvefield > label { min-width: 56px; }
 .pvefield > input:not([type=number]) { flex: 1; min-width: 160px; max-width: 320px; }
@@ -99,13 +101,14 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .zsent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
 .zsent .w { color: var(--lm-muted); }
 .zsent .zname { flex: 1 1 180px; min-width: 120px; }
-#setZones input[type=number] { text-align: left; }
+#setZones input[type=number], #setGas input[type=number] { text-align: left; }
 .zpill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; border: 1px solid; }
 .zpill.zc-red { color: #f28b82; border-color: #6b3632; background: #2d1a19; }
 .zpill.zc-purple { color: #c58af9; border-color: #523a6e; background: #241b30; }
 .zpill.zc-blue { color: #8ab4f8; border-color: #36507a; background: #1a2333; }
 .zpill.zc-yellow { color: #fdd663; border-color: #5c5126; background: #2a2614; }
 .zpill.zc-orange { color: #fcad70; border-color: #6b4a2c; background: #2d2117; }
+.zpill.zc-gas { color: #ff9f43; border-color: #6e4419; background: #2e1f10; } /* GAS_PLACED */
 .zpill.zc-mint { color: #a8dab5; border-color: #2f5a3c; background: #18271d; }
 /* Deathmatch spawn points: in the zone list, and on the map (a green plus on
    a mint bubble; gray-tinted outside the arena in play). */
@@ -161,6 +164,7 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 #setModal .ztools button:hover { background: #333; color: var(--lm-text); }
 #setModal .ztools button.zadd { font-size: 12px; color: #c58af9; }
 #setModal .ztools button.zaddsp, #setModal .ztools button.zaddfl { color: #a8dab5; }
+#setModal .ztools button.zaddgas { color: #ff9f43; }
 #setModal .ztools button[hidden] { display: none; }
 #setModal .ztools button:disabled { opacity: .35; cursor: default; background: transparent; }
 #setModal .zlocked input:disabled { opacity: .7; }

@@ -66,6 +66,7 @@ type WorldEvent struct {
 	X      float64 `json:"x"`
 	Z      float64 `json:"z"`
 	Radius float64 `json:"radius"` // an area's, in meters
+	Tag    string  `json:"tag"`    // a gas zone ReCON placed: its tag (gaszones.go)
 }
 
 // Predator is a bear, wolf or guard dog (ReCON_Predator).
@@ -379,6 +380,8 @@ type SyncReply struct {
 	RaidAlerts bool `json:"raidAlerts"`
 	// RaidCooldown is the seconds a flag waits between raid alerts (0: the mod's own setting).
 	RaidCooldown int `json:"raidCooldown"`
+	// GasStockOff has the mod remove DayZ's static gas zones (gaszones.go).
+	GasStockOff bool `json:"gasStockOff"`
 	// CatalogNext is 1 + the first catalog entry wanted next (0: none).
 	CatalogNext int `json:"catalogNext"`
 	// Mission files to send, and the event spots to check (SpotsSet:

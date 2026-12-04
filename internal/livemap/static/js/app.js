@@ -271,7 +271,7 @@ function zoneRow(z) {
 		row.className = 'zstep'; row.dataset.zone = z.id;
 		row.innerHTML = '<span class="zgrip" draggable="true" title="Drag into a group" aria-hidden="true"></span><span class="znum"></span><div class="zsent"><span class="zpill">Zone</span>' +
 			'<input class="zname" data-zf="name" maxlength="40" placeholder="Zone name" aria-label="Zone name" title="The zone\'s name, shown on the map and in the enter and leave popups">' +
-			'<span class="w">radius</span><span class="unit"><input type="number" data-zf="radius" min="10" max="20000" step="1" aria-label="Radius in meters"><span>m</span></span>' +
+			'<span class="w">radius</span><span class="unit"><input type="number" data-zf="radius" min="10" max="20000" step="5" aria-label="Radius in meters"><span>m</span></span>' +
 			'<span class="w">buffer</span><span class="unit"><input type="number" data-zf="buffer" min="0" max="100" step="1" aria-label="Buffer in percent" title="Added to its radius for the PvP check; 100% doubles it"><span>%</span></span></div>' +
 			'<div class="ztools"><button type="button" data-zact="edit" title="Move or resize it on a map" aria-label="Edit zone">✎</button><button type="button" data-zact="show" title="Show it on the map" aria-label="Show zone">⌖</button><button type="button" data-zact="del" title="Remove" aria-label="Remove zone">✕</button></div>';
 	}
@@ -406,7 +406,7 @@ function showZoneArea(zs) {
 document.getElementById('setZones').addEventListener('change', e => {
 	const t = e.target, row = t.closest('[data-zone]'), grp = t.closest('[data-group]');
 	if (t.dataset.zf && row) {
-		const f = t.dataset.zf, id = +row.dataset.zone, v = f === 'name' ? t.value.trim() : Number(t.value);
+		const f = t.dataset.zf, id = +row.dataset.zone, v = f === 'name' ? t.value.trim() : f === 'radius' ? snap5(Number(t.value)) : Number(t.value);
 		savePvE({ [zSet().zk]: zSet().zones.map(z => z.id === id ? { ...z, [f]: v } : z) });
 	} else if (t.dataset.gf && grp) {
 		const id = +grp.dataset.group, f = t.dataset.gf;
@@ -532,16 +532,16 @@ function drawZones() {
 	zoneLayer.clearLayers();
 	const set = zSet(), mixed = pve.mode === 'mixed';
 	const has = set.zones.length > 0 || set.groups.some(g => pointsOf(g).some(([, l]) => l.length > 0));
-	document.getElementById('zoneBtn').hidden = !has;
+	document.getElementById('zoneBtn').hidden = !has && !gasList.length;
 	layerButton('zoneBtn', zonesOn, set.dm ? 'Arenas' : 'PvP Zones', set.dm ? 'Show the deathmatch arenas' : mixed ? 'Show the PvP zones' : 'Show the PvP zones (inactive: PvP/PvE Settings isn\'t on Hybrid)');
 	const pen = document.getElementById('zEditBtn');
 	if (pen) {
-		pen.hidden = !has;
+		pen.hidden = !has && !gasList.length; // gas zones move and go in the trash here too
 		pen.classList.toggle('on', zEditAll); pen.setAttribute('aria-pressed', zEditAll ? 'true' : 'false');
 		pen.title = zEditAll ? 'Lock the zones in place (Esc)' : 'Unlock the zones to move and resize them on the map';
 	}
 	const bin = document.getElementById('spTrash');
-	if (bin) { bin.hidden = !((zEditAll && (set.zones.length || set.dm && set.groups.some(g => pointsOf(g).some(([, l]) => l.length)))) || zEditId); bin.classList.remove('hot'); }
+	if (bin) { bin.hidden = !((zEditAll && (set.zones.length || gasList.length || set.dm && set.groups.some(g => pointsOf(g).some(([, l]) => l.length)))) || zEditId); bin.classList.remove('hot'); }
 	if (!zonesOn) { stopZoneEdit(); return; }
 	const live = z => set.dm ? z.group === dmStat.group : mixed, zEditAllNow = zEditAll;
 	const colorOf = z => live(z) ? zoneColor(z) : ZONE_OFF;
@@ -576,6 +576,30 @@ function drawZones() {
 			});
 		}
 	});
+	// Editing: ReCON's gas zones drag to move (placed again there) or onto
+	// the trash can to remove.
+	if (zEditAll) for (const gz of gasList) {
+		const c = L.circle([gz.z, gz.x], { radius: gz.radius, color: gasUp(gz.tag) ? GAS_PLACED : GAS_OFF, weight: 2, dashArray: '5 4', fillOpacity: 0.12, interactive: false }).addTo(zoneLayer);
+		const m = L.marker([gz.z, gz.x], { icon: L.divIcon({ className: 'emark zgrab', html: bioSVG(gasUp(gz.tag) ? GAS_PLACED : GAS_OFF), iconSize: [0, 0] }), keyboard: false, draggable: true, zIndexOffset: 950, title: (gz.name || 'Gas zone') + ': drag to move, or onto the trash to remove' }).addTo(zoneLayer);
+		// The white dot on its edge resizes it, as a zone's does.
+		const h = L.marker([gz.z, gz.x + gz.radius], { draggable: true, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: 'zhandle', iconSize: [14, 14] }), title: 'Drag to resize' }).addTo(zoneLayer);
+		const tip = r => (gz.name || 'Gas zone') + ' · ' + r + ' m';
+		m.bindTooltip(tip(gz.radius), { permanent: true, direction: 'bottom', offset: [0, 10], className: 'zonetip' });
+		h.on('drag', () => {
+			const cc = c.getLatLng(), p = h.getLatLng(), r = snap5(Math.max(10, Math.min(2000, Math.hypot(p.lng - cc.lng, p.lat - cc.lat))));
+			c.setRadius(r); m.setTooltipContent(tip(r));
+		});
+		h.on('dragend', async () => { try { await api('PATCH', '/api/mod/gas/' + gz.tag, { radius: Math.round(c.getRadius()) }); } catch (err) { } loadGas(); });
+		m.on('drag', () => { const p = m.getLatLng(); c.setLatLng(p); h.setLatLng([p.lat, p.lng + c.getRadius()]); document.getElementById('spTrash').classList.toggle('hot', overTrash(m)); });
+		m.on('dragend', async () => {
+			const ll = m.getLatLng();
+			try {
+				if (overTrash(m)) await api('DELETE', '/api/mod/gas/' + gz.tag);
+				else await api('PATCH', '/api/mod/gas/' + gz.tag, { x: ll.lng, z: ll.lat });
+			} catch (err) { }
+			loadGas();
+		});
+	}
 }
 // overTrash: whether marker m (a spawn point or a zone's skull) is over the
 // trash can, shown while editing.
@@ -611,12 +635,15 @@ function toggleZoneEditAll() {
 	zEditId = 0; zEditAll = true;
 	toggleZones(true);
 	zoneEditBar();
+	loadGas();
+	drawEvents();
 }
 function stopZoneEdit() {
 	if (!zEditId && !zEditAll) return;
 	zEditId = 0; zEditAll = false;
 	zoneEditBar();
 	drawZones();
+	drawEvents();
 }
 function zoneEditBar() {
 	const m = document.getElementById('modeBtn'), z = zEditId && zSet().zones.find(x => x.id === zEditId);
@@ -649,7 +676,7 @@ function zoneEditLayers(z, circle, ring, skull) {
 	});
 	handle.on('drag', e => {
 		const c = circle.getLatLng(), p = e.target.getLatLng();
-		const r = Math.round(Math.max(ZONE_MIN, Math.min(ZONE_MAX, Math.hypot(p.lng - c.lng, p.lat - c.lat))));
+		const r = snap5(Math.max(ZONE_MIN, Math.min(ZONE_MAX, Math.hypot(p.lng - c.lng, p.lat - c.lat))));
 		circle.setRadius(r); if (ring) ring.setRadius(r * grow);
 		skull.setTooltipContent(z.name + ' · ' + r + ' m');
 	});
@@ -959,6 +986,9 @@ function showSetTab(t) {
 	ldDelShow(t === 'loads' && ldCur() ? ldCur().slot : '');
 	if (t === 'loads') loadLoadouts();
 	document.getElementById('zoneFoot').hidden = t !== 'zones';
+	document.getElementById('setGas').hidden = t !== 'gas';
+	document.getElementById('gasFoot').hidden = t !== 'gas';
+	if (t === 'gas') loadGas();
 }
 document.getElementById('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (b) showSetTab(b.dataset.stab); });
 
@@ -974,7 +1004,7 @@ function pveModeOf() {
 function openLiveSettings(tab) {
 	document.getElementById('setErr').textContent = '';
 	showRaid(); loadRaid(); showPvE(); loadPvE();
-	const has = { pve: true, raid: !gmOn(), zones: pve.mode !== 'off', loads: gmOn() };
+	const has = { pve: true, raid: !gmOn(), zones: pve.mode !== 'off', loads: gmOn(), gas: true };
 	showSetTab(has[tab] ? tab : 'pve');
 	if (gmOn()) loadDM();
 	document.getElementById('setModal').style.display = 'flex';
@@ -1083,3 +1113,193 @@ setInterval(() => {
 	if (setTab === 'loads' && isOpen('setModal')) showLoads(); // the players to copy from
 	if (Date.now() - lastVeh >= 9950) { lastVeh = Date.now(); loadVehicles(); }
 }, 1000);
+
+// ---- Gas zones (Settings, Gas Zones tab) ----
+// The gas zones ReCON places, in groups (each tied to an arena as one) or in
+// No group: rows patched by tag and groups by id (fields save on change),
+// refreshed every 2 s while the tab is open. Groups fold, and start folded
+// each visit. A zone's dotted handle drags it into a group or out.
+// + Place gas zone (or a group's + Gas) closes Settings to draw it on the map
+// like a zone (view.js: click its center, then its edge); placeGas saves it
+// there and opens the tab again with its name picked out.
+let gasGroups = [], gasDrawGroup = 0;
+const gasOpen = new Set();
+async function loadGas() {
+	let r;
+	try { r = await api('GET', '/api/mod/gas'); gasList = r.zones || []; gasGroups = r.groups || []; } catch (e) { return; }
+	const so = document.getElementById('gasStockOff');
+	if (document.activeElement !== so) so.checked = !!r.stockOff;
+	showGas();
+	drawZones(); // the pencil and editing on the map
+	drawEvents(); // placed zones not up, shown inactive
+}
+loadGas();
+setInterval(() => { if (setTab === 'gas' && document.getElementById('setModal').style.display === 'flex') loadGas(); }, 2000);
+function gasArenaSel(sel, el) {
+	const gs = gmOn() ? zSet().groups : [];
+	const opts = '<option value="0">Always</option>' + gs.map(g => '<option value="' + g.id + '">' + esc(g.name || 'Group ' + g.id) + '</option>').join('');
+	if (document.activeElement === el) return;
+	if (el.dataset.opts !== opts) { el.innerHTML = opts; el.dataset.opts = opts; }
+	el.value = String(sel || 0);
+}
+function gasRow(z) {
+	let r = document.querySelector('#setGas [data-gas="' + z.tag + '"]');
+	if (!r) {
+		r = document.createElement('div');
+		r.className = 'zstep'; r.dataset.gas = z.tag;
+		r.innerHTML = '<span class="zgrip" draggable="true" title="Drag into a group" aria-hidden="true"></span><span class="znum"></span><div class="zsent"><span class="zpill zc-gas">Gas</span>' +
+			'<input class="zname" data-gasf="name" maxlength="40" placeholder="Gas zone name" aria-label="Gas zone name">' +
+			'<span class="w">radius</span><span class="unit"><input type="number" data-gasf="radius" min="10" max="2000" step="5" aria-label="Radius in meters"><span>m</span></span>' +
+			'<span class="w gasar">arena</span><select data-gasf="arena" aria-label="Arena"></select><span class="w gasup"></span></div>' +
+			'<div class="ztools"><button type="button" data-gact2="show" title="Show it on the map" aria-label="Show gas zone">⌖</button><button type="button" data-gact2="del" title="Remove it from the server" aria-label="Remove gas zone">✕</button></div>';
+	}
+	const n = r.querySelector('[data-gasf="name"]'), rad = r.querySelector('[data-gasf="radius"]'), ar = r.querySelector('[data-gasf="arena"]');
+	if (document.activeElement !== n) n.value = z.name || '';
+	if (document.activeElement !== rad) rad.value = z.radius;
+	gasArenaSel(z.arena, ar);
+	ar.hidden = r.querySelector('.gasar').hidden = !gmOn() || !!z.group; // in a group: the group's arena
+	// up or dn (down: its arena isn't played, or it's being placed): the same width, so nothing shifts.
+	const up = r.querySelector('.gasup'), on = gasUp(z.tag);
+	up.textContent = on ? 'up' : 'dn';
+	up.style.color = on ? '#81c995' : '';
+	up.title = on ? 'On the server now' : 'Not on the server now: its arena isn\'t being played, or it\'s being placed';
+	return r;
+}
+function showGas() {
+	const groups = document.getElementById('gasGroups'), loose = document.getElementById('gasList');
+	document.getElementById('gasEmpty').hidden = gasList.length > 0 || gasGroups.length > 0;
+	const wantG = new Set(gasGroups.map(g => String(g.id))), wantZ = new Set(gasList.map(z => z.tag));
+	for (const el of [...groups.children]) if (!wantG.has(el.dataset.ggroup)) { el.querySelectorAll('[data-gas]').forEach(r => loose.appendChild(r)); el.remove(); }
+	document.querySelectorAll('#setGas [data-gas]').forEach(r => { if (!wantZ.has(r.dataset.gas)) r.remove(); });
+	let num = 0;
+	gasGroups.forEach((g, gi) => {
+		let el = groups.querySelector('[data-ggroup="' + g.id + '"]');
+		if (!el) {
+			el = document.createElement('section');
+			el.className = 'zgroup'; el.dataset.ggroup = g.id;
+			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-ggact="fold"></button><div class="zsent"><span class="zpill zc-gas">Group</span>' +
+				'<input class="zname" data-ggf="name" maxlength="40" placeholder="Group name" aria-label="Group name"><span class="w zcount"></span>' +
+				'<span class="w gasar">arena</span><select data-ggf="arena" aria-label="Arena"></select></div>' +
+				'<div class="ztools"><button type="button" class="zadd zaddgas" data-ggact="draw" title="Click the center on the map, then the edge">+ Gas</button>' +
+				'<button type="button" data-ggact="del" title="Remove the group (its gas zones move to No group)" aria-label="Remove group">✕</button></div></div>' +
+				'<div class="zgbody"></div><div class="zgempty">No gas zones in this group yet: + Gas draws one.</div>' +
+				'<div class="zstep zjoint"><span class="zgrip"></span><span class="znum"></span><div class="zsent"><span class="zpill zc-gas">End group</span></div></div>';
+		}
+		if (groups.children[gi] !== el) groups.insertBefore(el, groups.children[gi] || null);
+		el.style.setProperty('--zc', GAS_PLACED);
+		const n = el.querySelector('[data-ggf="name"]'), zs = gasList.filter(z => z.group === g.id), open = gasOpen.has(String(g.id)), fold = el.querySelector('.zfold');
+		if (document.activeElement !== n) n.value = g.name;
+		const ar = el.querySelector('[data-ggf="arena"]');
+		gasArenaSel(g.arena, ar);
+		ar.hidden = el.querySelector('.zghead .gasar').hidden = !gmOn();
+		el.classList.toggle('closed', !open);
+		fold.setAttribute('aria-expanded', open); fold.title = open ? 'Hide the gas zones inside' : 'Show the gas zones inside';
+		fold.textContent = open ? '▾' : '▸';
+		el.querySelector('.zcount').textContent = zs.length === 1 ? '1 zone' : zs.length + ' zones';
+		el.querySelector('.zgempty').hidden = zs.length > 0;
+		const body = el.querySelector('.zgbody');
+		zs.forEach((z, i) => { const r = gasRow(z); if (body.children[i] !== r) body.insertBefore(r, body.children[i] || null); r.querySelector('.znum').textContent = ++num; });
+	});
+	gasList.filter(z => !z.group).forEach((z, i) => { const r = gasRow(z); if (loose.children[i] !== r) loose.insertBefore(r, loose.children[i] || null); r.querySelector('.znum').textContent = ++num; });
+	loose.classList.toggle('titled', gasGroups.length > 0 && loose.children.length > 0);
+}
+const gasPanel = document.getElementById('setGas');
+gasPanel.addEventListener('change', async e => {
+	const t = e.target, row = t.closest('[data-gas]'), grp = t.closest('[data-ggroup]');
+	if (t.id === 'gasStockOff') {
+		// DayZ's static gas zones (cfgeffectarea.json): the mod removes them, or makes them again.
+		try { await api('POST', '/api/mod/gas/settings', { stockOff: t.checked }); document.getElementById('setErr').textContent = ''; }
+		catch (err) { document.getElementById('setErr').textContent = err.message; }
+		loadGas();
+		return;
+	}
+	let path, body;
+	if (t.dataset.gasf && row) { const f = t.dataset.gasf; path = '/api/mod/gas/' + row.dataset.gas; body = { [f]: f === 'name' ? t.value : f === 'radius' ? snap5(Number(t.value)) : Number(t.value) }; }
+	else if (t.dataset.ggf && grp) { const f = t.dataset.ggf; path = '/api/mod/gas/groups/' + grp.dataset.ggroup; body = { [f]: f === 'name' ? t.value : Number(t.value) }; }
+	else return;
+	try { await api('PATCH', path, body); document.getElementById('setErr').textContent = ''; }
+	catch (err) { document.getElementById('setErr').textContent = err.message; }
+	loadGas();
+});
+gasPanel.addEventListener('click', async e => {
+	const gb = e.target.closest('[data-ggact]');
+	if (gb) {
+		const id = +gb.closest('[data-ggroup]').dataset.ggroup, act = gb.dataset.ggact;
+		if (act === 'fold') { gasOpen.has(String(id)) ? gasOpen.delete(String(id)) : gasOpen.add(String(id)); showGas(); }
+		else if (act === 'draw') startGas(id);
+		else if (act === 'del') { try { await api('DELETE', '/api/mod/gas/groups/' + id); } catch (err) { document.getElementById('setErr').textContent = err.message; } loadGas(); }
+		return;
+	}
+	const b = e.target.closest('[data-gact2]'), row = e.target.closest('[data-gas]');
+	if (!b || !row) return;
+	const z = gasList.find(x => x.tag === row.dataset.gas);
+	if (!z) return;
+	if (b.dataset.gact2 === 'show') {
+		closeLiveSettings();
+		if (!eventCatOn.gas) toggleEventCat('gas'); // gas zones are drawn by the Events layer
+		if (!eventStateOn.active) toggleEventState('active');
+		map.fitBounds([[z.z - z.radius * 1.4, z.x - z.radius * 1.4], [z.z + z.radius * 1.4, z.x + z.radius * 1.4]]);
+		return;
+	}
+	try { await api('DELETE', '/api/mod/gas/' + z.tag); } catch (err) { document.getElementById('setErr').textContent = err.message; }
+	loadGas();
+});
+// Dragging a gas zone by its dotted handle onto a group puts it in; onto
+// No group takes it out.
+let gasDragTag = '';
+function gasDropTarget(e) {
+	const g = e.target.closest('#gasGroups [data-ggroup]');
+	if (g) return { el: g, group: +g.dataset.ggroup };
+	const l = e.target.closest('#gasList');
+	return l ? { el: l, group: 0 } : null;
+}
+function gasDropClear() { gasPanel.querySelectorAll('.zdrop').forEach(x => x.classList.remove('zdrop')); }
+gasPanel.addEventListener('dragstart', e => {
+	const grip = e.target.closest && e.target.closest('.zgrip'), row = grip && grip.closest('[data-gas]');
+	if (!row) return;
+	gasDragTag = row.dataset.gas;
+	e.dataTransfer.effectAllowed = 'move';
+	e.dataTransfer.setData('text/plain', gasDragTag);
+	e.dataTransfer.setDragImage(row, 20, 20);
+	row.classList.add('dragging'); gasPanel.classList.add('zdragging');
+});
+gasPanel.addEventListener('dragend', () => {
+	gasDragTag = ''; gasDropClear(); gasPanel.classList.remove('zdragging');
+	gasPanel.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging'));
+});
+gasPanel.addEventListener('dragover', e => {
+	if (!gasDragTag) return;
+	const t = gasDropTarget(e);
+	if (!t) { gasDropClear(); return; }
+	e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+	if (!t.el.classList.contains('zdrop')) { gasDropClear(); t.el.classList.add('zdrop'); }
+});
+gasPanel.addEventListener('drop', async e => {
+	const t = gasDragTag && gasDropTarget(e), tag = gasDragTag;
+	if (!t) return;
+	e.preventDefault(); gasDropClear();
+	const z = gasList.find(x => x.tag === tag);
+	if (!z || (z.group || 0) === t.group) return;
+	if (t.group) gasOpen.add(String(t.group));
+	try { await api('PATCH', '/api/mod/gas/' + tag, { group: t.group }); } catch (err) { document.getElementById('setErr').textContent = err.message; }
+	loadGas();
+});
+async function addGasGroup() {
+	let g;
+	try { g = (await api('POST', '/api/mod/gas/groups', { name: '' })).group; } catch (err) { document.getElementById('setErr').textContent = err.message; return; }
+	await loadGas();
+	const n = document.querySelector('#gasGroups [data-ggroup="' + g.id + '"] [data-ggf="name"]');
+	if (n) { n.focus(); n.select(); }
+}
+function startGas(group) { gasDrawGroup = group || 0; closeLiveSettings(); stopZoneEdit(); setBoxMode(true, 'gas'); }
+async function placeGas(at, radius) {
+	setBoxMode(false);
+	let tag = '';
+	try { tag = (await api('POST', '/api/mod/gas', { x: at.lng, z: at.lat, radius, group: gasDrawGroup })).zone.tag; }
+	catch (err) { openLiveSettings('gas'); document.getElementById('setErr').textContent = err.message; return; }
+	if (gasDrawGroup) gasOpen.add(String(gasDrawGroup));
+	openLiveSettings('gas');
+	await loadGas();
+	const n = document.querySelector('#gasList [data-gas="' + tag + '"] [data-gasf="name"], #gasGroups [data-gas="' + tag + '"] [data-gasf="name"]');
+	if (n) { n.focus(); n.select(); }
+}
