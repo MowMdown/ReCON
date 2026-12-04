@@ -260,7 +260,10 @@ const ZONE_COLOR_NAMES = Object.keys(ZONE_COLORS);
 function groupColorName(id) { return ZONE_COLOR_NAMES[(Math.imul(id, 2654435761) >>> 16) % ZONE_COLOR_NAMES.length]; }
 function zoneColorName(z) { return z && z.group && zSet().groups.some(x => x.id === z.group) ? groupColorName(z.group) : 'red'; }
 function zoneColor(z) { return ZONE_COLORS[zoneColorName(z)]; }
-const zClosed = new Set(layerPref('zoneGroupsClosed', '').split(',').filter(Boolean));
+// Groups open this visit (each visit starts with every group closed).
+const zOpen = new Set();
+// zLocked: whether group id is locked (its zones, points and name can't change).
+function zLocked(id) { const g = id && zSet().groups.find(x => x.id === id); return !!(g && g.locked); }
 function zoneRow(z) {
 	let row = document.querySelector('#setZones [data-zone="' + z.id + '"]');
 	if (!row) {
@@ -296,12 +299,12 @@ function showZones() {
 				'<input class="zname" data-gf="name" maxlength="40" placeholder="Group name" aria-label="Group name"><span class="w zcount"></span></div>' +
 				'<div class="ztools"><button type="button" class="zadd" data-gact="draw" title="Click the center on the map, then the edge">+ Zone</button><button type="button" class="zadd zaddsp" data-gact="spawn" title="Click the map where players are put in">+ Spawn</button>' +
 				'<button type="button" class="zadd zaddfl" data-gact="flag" title="Click the map where a flag pole stands">+ Flag</button>' +
-				'<button type="button" data-gact="del" title="Remove the group (its zones move to No group)" aria-label="Remove group">✕</button></div></div>' +
+				'<button type="button" data-gact="lock"></button><button type="button" data-gact="del" title="Remove the group (its zones move to No group)" aria-label="Remove group">✕</button></div></div>' +
 				'<div class="zgbody"></div><div class="zgspawns"></div><div class="zgflags"></div><div class="zgempty">No zones in this group yet: + Zone draws one.</div>' +
 				'<div class="zstep zjoint"><span class="zgrip"></span><span class="znum"></span><div class="zsent"><span class="zpill">End group</span></div></div>';
 			groups.appendChild(el);
 		}
-		const n = el.querySelector('[data-gf="name"]'), zs = zSet().zones.filter(z => z.group === g.id), open = !zClosed.has(String(g.id)), fold = el.querySelector('.zfold');
+		const n = el.querySelector('[data-gf="name"]'), zs = zSet().zones.filter(z => z.group === g.id), open = zOpen.has(String(g.id)), fold = el.querySelector('.zfold');
 		if (document.activeElement !== n) n.value = g.name;
 		const dm = zSet().dm;
 		const ctf = dm && pve.mode === 'ctf';
@@ -319,14 +322,30 @@ function showZones() {
 		el.querySelector('.zgempty').hidden = zs.length > 0 || (dm && ((g.spawns || []).length > 0 || (ctf && (g.flags || []).length > 0)));
 		const body = el.querySelector('.zgbody');
 		for (const z of zs) { const r = zoneRow(z); if (r.parentNode !== body) body.appendChild(r); r.querySelector('.znum').textContent = ++num; }
+		zLockShow(el, !!g.locked);
 	}
-	for (const z of zSet().zones) if (!z.group) { const r = zoneRow(z); if (r.parentNode !== loose) loose.appendChild(r); r.querySelector('.znum').textContent = ++num; }
+	for (const z of zSet().zones) if (!z.group) { const r = zoneRow(z); if (r.parentNode !== loose) loose.appendChild(r); r.querySelector('.znum').textContent = ++num; zLockShow(r, false); }
 	loose.classList.toggle('titled', zSet().groups.length > 0 && loose.children.length > 0);
+}
+// zLockShow sets a group's lock (or, for a loose zone row, clears it): the
+// lock button, and every field and button that changes it turned off (folds,
+// ⌖ and the lock stay).
+function zLockShow(el, on) {
+	el.classList.toggle('zlocked', on);
+	const lb = el.querySelector('[data-gact="lock"]');
+	if (lb) {
+		lb.textContent = on ? '🔒' : '🔓';
+		lb.title = on ? 'Locked: click to unlock the group for edits' : 'Lock the group so it can\'t be changed by mistake';
+		lb.setAttribute('aria-label', on ? 'Unlock group' : 'Lock group');
+		lb.setAttribute('aria-pressed', on ? 'true' : 'false');
+	}
+	el.querySelectorAll('input, [data-gact="draw"], [data-gact="spawn"], [data-gact="flag"], [data-gact="del"], [data-zact="edit"], [data-zact="del"], [data-sact="del"]').forEach(x => { x.disabled = on; });
+	el.querySelectorAll('[data-zone] .zgrip').forEach(x => { x.draggable = !on; });
 }
 // showSpawns patches an arena's spawn points or (kind 'flags', capture the
 // flag) its flag points: a sub-section that folds open and closed (closed by
-// default; open ones kept per browser), its rows patched by index.
-const spOpen = new Set(layerPref('spawnsOpen', '').split(',').filter(Boolean));
+// default, each visit), its rows patched by index.
+const spOpen = new Set();
 const spKey = (g, kind) => (kind === 'flags' ? 'f' : '') + g;
 function showSpawns(box, g, list, kind) {
 	const flags = kind === 'flags', what = flags ? 'flag points' : 'spawn points';
@@ -352,7 +371,6 @@ function showSpawns(box, g, list, kind) {
 }
 function setSpawnsOpen(key, open) {
 	open ? spOpen.add(key) : spOpen.delete(key);
-	setLayerPref('spawnsOpen', [...spOpen].join(','));
 }
 // Spawn points: + Spawn closes Settings for a click on the map (view.js),
 // placeSpawn saves it there and opens Settings again.
@@ -362,8 +380,8 @@ function addSpawn(g, kind) { spawnGroup = g; spawnKind = kind || 'spawns'; close
 async function placeSpawn(at) {
 	setBoxMode(false);
 	const g = spawnGroup, kind = spawnKind, set = zSet();
-	if (!set.dm || !set.groups.some(x => x.id === g)) return;
-	if (zClosed.delete(String(g))) setLayerPref('zoneGroupsClosed', [...zClosed].join(','));
+	if (!set.dm || !set.groups.some(x => x.id === g) || zLocked(g)) return;
+	zOpen.add(String(g));
 	setSpawnsOpen(spKey(g, kind), true);
 	await saveSpawns(g, l => [...l, { x: at.lng, z: at.lat }], kind);
 	toggleZones(true);
@@ -400,14 +418,15 @@ document.getElementById('setZones').addEventListener('click', e => {
 	if (gb) {
 		const id = +gb.closest('[data-group]').dataset.group, act = gb.dataset.gact;
 		if (act === 'fold') {
-			zClosed.has(String(id)) ? zClosed.delete(String(id)) : zClosed.add(String(id));
-			setLayerPref('zoneGroupsClosed', [...zClosed].join(','));
+			zOpen.has(String(id)) ? zOpen.delete(String(id)) : zOpen.add(String(id));
 			showZones();
-		} else if (act === 'draw') drawPvPZone(id);
+		} else if (act === 'lock') savePvE({ [zSet().gk]: zSet().groups.map(g => g.id === id ? { ...g, locked: !g.locked } : g) });
+		else if (act === 'spfold') { const key = spKey(id, gb.closest('[data-pkind]').dataset.pkind); setSpawnsOpen(key, !spOpen.has(key)); showZones(); }
+		else if (zLocked(id)) return;
+		else if (act === 'draw') drawPvPZone(id);
 		else if (act === 'spawn') addSpawn(id, 'spawns');
 		else if (act === 'flag') addSpawn(id, 'flags');
-		else if (act === 'spfold') { const key = spKey(id, gb.closest('[data-pkind]').dataset.pkind); setSpawnsOpen(key, !spOpen.has(key)); showZones(); }
-				else if (act === 'del') savePvE({ [zSet().gk]: zSet().groups.filter(g => g.id !== id), [zSet().zk]: zSet().zones.map(z => z.group === id ? { ...z, group: 0 } : z) });
+		else if (act === 'del') savePvE({ [zSet().gk]: zSet().groups.filter(g => g.id !== id), [zSet().zk]: zSet().zones.map(z => z.group === id ? { ...z, group: 0 } : z) });
 		return;
 	}
 	const sb = e.target.closest('[data-sact]');
@@ -415,6 +434,7 @@ document.getElementById('setZones').addEventListener('click', e => {
 		const gid = +sb.closest('[data-group]').dataset.group, i = +sb.closest('[data-spawn]').dataset.spawn, kind = sb.closest('[data-pkind]').dataset.pkind;
 		const g = zSet().groups.find(x => x.id === gid), p = g && (g[kind] || [])[i];
 		if (!p) return;
+		if (sb.dataset.sact === 'del' && zLocked(gid)) return;
 		if (sb.dataset.sact === 'del') saveSpawns(gid, l => l.filter((_, j) => j !== i), kind);
 		else { closeLiveSettings(); toggleZones(true); map.setView([p.z, p.x], Math.max(map.getZoom(), map.getMaxZoom() - 2)); }
 		return;
@@ -423,20 +443,28 @@ document.getElementById('setZones').addEventListener('click', e => {
 	if (!b || !row) return;
 	const id = +row.dataset.zone, z = zSet().zones.find(x => x.id === id);
 	if (!z) return;
+	if (b.dataset.zact !== 'show' && zLocked(z.group)) return;
 	if (b.dataset.zact === 'del') savePvE({ [zSet().zk]: zSet().zones.filter(x => x.id !== id) });
 	else if (b.dataset.zact === 'edit') openZoneEdit(id);
 	else showZoneArea([z]);
 });
 // Dragging a zone by its dotted handle onto a group (head, zones or End
-// group, open or closed) puts it in that group; onto No group takes it out.
+// group, open or closed) puts it in that group; onto No group takes it out;
+// onto another zone puts it above or below that one (in its group).
 let zDragId = 0;
 function zDropTarget(e) {
+	const row = e.target.closest('#setZones [data-zone]');
+	if (row && +row.dataset.zone !== zDragId) {
+		const z = zSet().zones.find(x => x.id === +row.dataset.zone), b = row.getBoundingClientRect();
+		if (!z || zLocked(z.group)) return null;
+		return { el: row, group: z.group || 0, at: z.id, after: e.clientY > b.top + b.height / 2 };
+	}
 	const g = e.target.closest('#pveZoneGroups [data-group]');
-	if (g) return { el: g, group: +g.dataset.group };
+	if (g) return zLocked(+g.dataset.group) ? null : { el: g, group: +g.dataset.group };
 	const l = e.target.closest('#pveZoneList');
 	return l ? { el: l, group: 0 } : null;
 }
-function zDropClear() { document.querySelectorAll('#setZones .zdrop').forEach(x => x.classList.remove('zdrop')); }
+function zDropClear() { document.querySelectorAll('#setZones .zdrop, #setZones .zdropafter').forEach(x => x.classList.remove('zdrop', 'zdropafter')); }
 const zPanel = document.getElementById('setZones');
 zPanel.addEventListener('dragstart', e => {
 	const grip = e.target.closest && e.target.closest('.zgrip'), row = grip && grip.closest('[data-zone]');
@@ -456,14 +484,18 @@ zPanel.addEventListener('dragover', e => {
 	const t = zDropTarget(e);
 	if (!t) { zDropClear(); return; }
 	e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-	if (!t.el.classList.contains('zdrop')) { zDropClear(); t.el.classList.add('zdrop'); }
+	if (!t.el.classList.contains('zdrop') || t.el.classList.contains('zdropafter') !== !!t.after) { zDropClear(); t.el.classList.add('zdrop'); t.el.classList.toggle('zdropafter', !!t.after); }
 });
 zPanel.addEventListener('drop', e => {
 	const t = zDragId && zDropTarget(e), id = zDragId;
 	if (!t) return;
 	e.preventDefault(); zDropClear();
 	const z = zSet().zones.find(x => x.id === id);
-	if (z && (z.group || 0) !== t.group) savePvE({ [zSet().zk]: zSet().zones.map(x => x.id === id ? { ...x, group: t.group } : x) });
+	if (z && t.at) {
+		const rest = zSet().zones.filter(x => x.id !== id), i = rest.findIndex(x => x.id === t.at) + (t.after ? 1 : 0);
+		rest.splice(i, 0, { ...z, group: t.group });
+		savePvE({ [zSet().zk]: rest });
+	} else if (z && (z.group || 0) !== t.group) savePvE({ [zSet().zk]: zSet().zones.map(x => x.id === id ? { ...x, group: t.group } : x) });
 });
 // drawPvPZone closes Settings for a drag on the map (view.js), the new zone
 // going into group g (0: none); addPvPZone keeps the circle drawn and opens
@@ -473,7 +505,7 @@ function drawPvPZone(g) { zDrawGroup = g || 0; closeLiveSettings(); setBoxMode(t
 async function addPvPZone(at, radius) {
 	setBoxMode(false);
 	const before = new Set(zSet().zones.map(z => z.id));
-	if (zClosed.delete(String(zDrawGroup))) setLayerPref('zoneGroupsClosed', [...zClosed].join(','));
+	if (zDrawGroup) zOpen.add(String(zDrawGroup));
 	await savePvE({ [zSet().zk]: [...zSet().zones, { id: 0, name: '', x: at.lng, z: at.lat, radius: radius, buffer: 10, group: zDrawGroup }] });
 	toggleZones(true);
 	openLiveSettings('zones');
@@ -511,9 +543,9 @@ function drawZones() {
 	const bin = document.getElementById('spTrash');
 	if (bin) { bin.hidden = !((zEditAll && (set.zones.length || set.dm && set.groups.some(g => pointsOf(g).some(([, l]) => l.length)))) || zEditId); bin.classList.remove('hot'); }
 	if (!zonesOn) { stopZoneEdit(); return; }
-	const live = z => set.dm ? z.group === dmStat.group : mixed;
+	const live = z => set.dm ? z.group === dmStat.group : mixed, zEditAllNow = zEditAll;
 	const colorOf = z => live(z) ? zoneColor(z) : ZONE_OFF;
-	const editing = z => zEditAll || z.id === zEditId;
+	const editing = z => (zEditAll || z.id === zEditId) && !zLocked(z.group);
 	for (const z of set.zones) {
 		const zc = colorOf(z), ed = editing(z);
 		const ring = z.buffer > 0 ? L.circle([z.z, z.x], { radius: z.radius * (1 + z.buffer / 100), color: zc, weight: 1, dashArray: '4 4', fill: false, interactive: false }).addTo(zoneLayer) : null;
@@ -523,7 +555,7 @@ function drawZones() {
 		if (ed) zoneEditLayers(z, circle, ring, mark);
 	}
 	if (set.dm) for (const g of set.groups) for (const [kind, list] of pointsOf(g)) list.forEach((p, i) => {
-		const flag = kind === 'flags';
+		const flag = kind === 'flags', zEditAll = zEditAllNow && !g.locked;
 		const m = L.marker([p.z, p.x], { icon: L.divIcon({ className: 'spmark' + (g.id === dmStat.group ? '' : ' off') + (zEditAll ? ' zgrab' : ''), html: flag ? FLAG_SVG : SPAWN_SVG, iconSize: [0, 0] }),
 			keyboard: false, interactive: zEditAll, draggable: zEditAll, zIndexOffset: zEditAll ? 900 : 0, title: g.name + (flag ? ': flag point' : ': spawn point') }).addTo(zoneLayer);
 		if (zEditAll) {

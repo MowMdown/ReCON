@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MowMdown/ReCON/internal/battleye"
+	"github.com/MowMdown/ReCON/internal/game"
 	"github.com/MowMdown/ReCON/internal/livemap"
 )
 
@@ -131,13 +132,35 @@ var (
 // gear is swapped at once (deathmatch only: inGameMode).
 func runLoadoutCommand(p battleye.Player, set chatSetting, args []string) {
 	if len(args) == 0 || strings.EqualFold(args[0], "list") {
+		// 5 a line, "1: Rifle | 2: SMG"; the first line in the message, the
+		// rest a few seconds apart, as !players.
 		slots := dmSlots()
-		list := strings.Join(slots, ", ")
-		if len(slots) == 0 {
-			list = "none yet"
+		for i, s := range slots {
+			if n, name, ok := strings.Cut(s, " "); ok {
+				slots[i] = n + ": " + name
+			}
 		}
-		if chatSay(p, false, fillTemplate(set.Msgs["list"], map[string]string{"loadouts": list})) {
+		rows := []string{"none yet"}
+		if len(slots) > 0 {
+			rows = nil
+			for i := 0; i < len(slots); i += 5 {
+				rows = append(rows, strings.Join(slots[i:min(i+5, len(slots))], " | "))
+			}
+		}
+		if chatSay(p, false, fillTemplate(set.Msgs["list"], map[string]string{"loadouts": rows[0]})) {
 			markUsed("loadout")
+		}
+		if len(rows) > 1 {
+			go func() {
+				for _, l := range rows[1:] {
+					time.Sleep(playersLinePause)
+					asker, ok := game.PlayerByGUID(p.GUID)
+					if !ok {
+						return
+					}
+					chatSay(asker, false, l)
+				}
+			}()
 		}
 		return
 	}

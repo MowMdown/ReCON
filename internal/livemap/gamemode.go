@@ -107,6 +107,7 @@ type PvPGroup struct {
 	Name   string    `json:"name"`
 	Spawns []DMSpawn `json:"spawns,omitempty"` // deathmatch: where players are put in
 	Flags  []DMSpawn `json:"flags,omitempty"`  // capture the flag: where its flag poles go
+	Locked bool      `json:"locked,omitempty"` // Live Map: its zones, points and name can't be changed there
 }
 
 // DMSpawn is a deathmatch spawn point (x and z in meters; the mod puts the

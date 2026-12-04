@@ -66,13 +66,18 @@ function mapBounds() {
 	return L.latLngBounds([0, 0], [s, s]);
 }
 
+// fillLock: Fill was clicked last, so Fill's zoom is the furthest out the map
+// goes (the map's left and right edges at the view's); Fit unlocks it.
+let fillLock = false;
+
 function atFit() { return map.getZoom() <= map.getMinZoom() + 1e-6; }
 
-// fitZoom makes Fit's zoom the furthest out the map goes. Not setMinZoom: it
+// fitZoom makes Fit's zoom (or Fill's, when locked) the furthest out the map goes. Not setMinZoom: it
 // zooms in animated, and Leaflet drops a fit made while that runs.
 function fitZoom() {
 	map.options.minZoom = -20; // getBoundsZoom never answers below minZoom
-	map.options.minZoom = map.getBoundsZoom(mapBounds());
+	const fit = map.getBoundsZoom(mapBounds());
+	map.options.minZoom = fillLock ? Math.max(fit, fillZoom()) : fit; // max: a hidden map has no width
 	map.fire('zoomlevelschange');
 	if (map.getZoom() < map.options.minZoom) map.setZoom(map.options.minZoom, { animate: false });
 }
@@ -84,6 +89,7 @@ function fitMap(animate) {
 	const v = map.getSize();
 	if (!(v.x > 0 && v.y > 0)) return;
 	if (map._animatingZoom) { map.once('zoomend', () => fitMap(animate)); return; }
+	fillLock = false;
 	const b = mapBounds();
 	fitZoom();
 	if (animate) { map.fitBounds(b); return; }
@@ -102,7 +108,7 @@ function setEdges(on) { map.setMaxBounds(on ? mapBounds() : L.latLngBounds([]));
 // mapChanged keeps the view right after the map's edges change: fitted again
 // when asked or already at Fit, otherwise only its limits are updated.
 function mapChanged(refit) {
-	if (refit || atFit()) { fitMap(); return; }
+	if (refit || atFit()) { refloor(); return; }
 	fitZoom();
 	setEdges(true);
 }
@@ -110,9 +116,15 @@ function mapChanged(refit) {
 // fillZoom is the zoom at which the map's width just fills the view.
 function fillZoom() { const b = mapBounds(); return Math.log2(map.getSize().x / (b.getEast() - b.getWest())); }
 
+// refloor goes back to the furthest out: Fill when locked, else Fit.
+function refloor() { if (fillLock) fillWidth(); else fitMap(); }
+
 // fillWidth zooms so the map's width fills the view, keeping the center's
 // north-south position (within the map).
 function fillWidth() {
+	if (!(map.getSize().x > 0)) return;
+	fillLock = true;
+	fitZoom();
 	const b = mapBounds(), view = map.getSize(), s = b.getNorth() - b.getSouth();
 	const z = fillZoom(), h = view.y / Math.pow(2, z); // meters the view is high
 	const lat = h >= s ? (b.getNorth() + b.getSouth()) / 2 : Math.min(b.getNorth() - h / 2, Math.max(b.getSouth() + h / 2, map.getCenter().lat));
@@ -330,7 +342,7 @@ function toggleSide(hide) {
 	if (!map) return;
 	setEdges(false);
 	map.invalidateSize({ pan: false });
-	if (wasFit) fitMap();
+	if (wasFit) refloor();
 	else if (dx) map.panBy([dx, 0], { animate: false });
 	setEdges(true);
 	drawScale();
@@ -368,7 +380,7 @@ function toggleFull(on) {
 	map.invalidateSize({ pan: false });
 	if (on && pastFill) map.setView(c, Math.max(z, fillZoom()), { animate: false });
 	else if (on) fillWidth();
-	else if (wasFit) fitMap();
+	else if (wasFit) refloor();
 	else map.setView(c, Math.max(z, map.getMinZoom()), { animate: false });
 	setEdges(true);
 	drawScale();
