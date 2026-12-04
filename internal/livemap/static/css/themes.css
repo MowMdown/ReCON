@@ -72,9 +72,12 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .pvechk { display: grid; grid-template-columns: 16px 104px minmax(0, 1fr); gap: 10px; align-items: start; font-size: 13px; line-height: 18px; cursor: pointer; }
 .pvechk input { width: 16px; height: 16px; margin: 1px 0 0; }
 .pvechk .muted { font-size: 12.5px; }
+.pvechk[hidden] { display: none; }
 .pvechk.stack { grid-template-columns: 16px minmax(0, 1fr); }
 .pvechk.stack input { grid-row: span 2; }
 .pvechk.stack .muted { grid-column: 2; }
+.pvechk.wide { grid-template-columns: 16px auto minmax(0, 1fr); } /* a longer title, on one line */
+.pvechk.wide > span:first-of-type { white-space: nowrap; }
 .pvefield { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
 .pvefield > label { min-width: 56px; }
 .pvefield > input:not([type=number]) { flex: 1; min-width: 160px; max-width: 320px; }
@@ -98,19 +101,23 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .zsent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
 .zsent .w { color: var(--lm-muted); }
 .zsent .zname { flex: 1 1 180px; min-width: 120px; }
-#setZones input[type=number] { text-align: left; }
+#setZones input[type=number], #setGas input[type=number] { text-align: left; }
+/* A gas zone's offset: left-justified, room for a sign and 3 digits (+100, -30). */
+#setGas .gasoff input { width: calc(4ch + 18px); text-align: left; font-variant-numeric: tabular-nums; }
 .zpill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; border: 1px solid; }
 .zpill.zc-red { color: #f28b82; border-color: #6b3632; background: #2d1a19; }
 .zpill.zc-purple { color: #c58af9; border-color: #523a6e; background: #241b30; }
 .zpill.zc-blue { color: #8ab4f8; border-color: #36507a; background: #1a2333; }
 .zpill.zc-yellow { color: #fdd663; border-color: #5c5126; background: #2a2614; }
 .zpill.zc-orange { color: #fcad70; border-color: #6b4a2c; background: #2d2117; }
+.zpill.zc-gas { color: #ff9f43; border-color: #6e4419; background: #2e1f10; } /* GAS_PLACED */
 .zpill.zc-mint { color: #a8dab5; border-color: #2f5a3c; background: #18271d; }
 /* Deathmatch spawn points: in the zone list, and on the map (a green plus on
    a mint bubble; gray-tinted outside the arena in play). */
-.zgspawns { margin-left: 26px; display: grid; gap: 6px; }
-.zgspawns[hidden], .zgroup.closed .zgspawns, .zgspawns.closed .zsplist { display: none; }
-.zgspawns .zstep { border-left: 3px solid #a8dab5; }
+.zgspawns, .zgflags { margin-left: 26px; display: grid; gap: 6px; }
+.zgspawns[hidden], .zgroup.closed .zgspawns, .zgspawns.closed .zsplist,
+.zgflags[hidden], .zgroup.closed .zgflags, .zgflags.closed .zsplist { display: none; }
+.zgspawns .zstep, .zgflags .zstep { border-left: 3px solid #a8dab5; }
 .zsplist { display: grid; gap: 6px; margin-left: 26px; }
 .zsphead .zfold { grid-column: span 2; justify-self: start; }
 .zsp .zxy { font-variant-numeric: tabular-nums; }
@@ -147,6 +154,8 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .zstep.dragging { opacity: .4; }
 .zgroup.zdrop > .zghead, .zgroup.zdrop > .zgbody > .zstep, .zgroup.zdrop > .zjoint { border-color: var(--zc); }
 .zgroup.zdrop, .zlist.zdrop { outline: 2px dashed var(--zc, #f28b82); outline-offset: 3px; border-radius: 6px; }
+#setZones [data-zone].zdrop { box-shadow: inset 0 2px 0 var(--zc, #f28b82); }
+#setZones [data-zone].zdrop.zdropafter { box-shadow: inset 0 -2px 0 var(--zc, #f28b82); }
 /* While dragging, No group is always there to drop on. */
 .zpanel.zdragging .zlist:empty { display: flex; }
 .zpanel.zdragging .zlist:empty::after { content: "Drop here for no group"; flex: 1; padding: 10px; color: var(--lm-muted); font-size: 12.5px; text-align: center; border: 1px dashed var(--lm-line2); border-radius: 6px; }
@@ -156,8 +165,12 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 #setModal .ztools button { padding: 3px 7px; font-size: 16px; line-height: 1; background: transparent; border: 1px solid transparent; color: var(--lm-muted); cursor: pointer; }
 #setModal .ztools button:hover { background: #333; color: var(--lm-text); }
 #setModal .ztools button.zadd { font-size: 12px; color: #c58af9; }
-#setModal .ztools button.zaddsp { color: #a8dab5; }
+#setModal .ztools button.zaddsp, #setModal .ztools button.zaddfl { color: #a8dab5; }
+#setModal .ztools button.zaddgas { color: #ff9f43; }
 #setModal .ztools button[hidden] { display: none; }
+#setModal .ztools button:disabled { opacity: .35; cursor: default; background: transparent; }
+#setModal .zlocked input:disabled { opacity: .7; }
+#setModal .zlocked .zgrip[draggable="false"] { cursor: default; }
 .zghead .zfold { grid-column: span 2; justify-self: start; }
 .zfold { width: 26px; height: 24px; padding: 0; background: none; border: 0; color: var(--lm-muted); font-size: 15px; line-height: 1; cursor: pointer; }
 .zfold:hover { color: var(--lm-text); }

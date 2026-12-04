@@ -73,7 +73,15 @@ function shortSpan(s) { s = Math.max(0, s); return s < 60 ? Math.round(s) + 's' 
 // activeText is time played as "48h", or "25m" under an hour.
 function activeText(s) { return s >= 3600 ? Math.round(s / 3600) + 'h' : Math.max(1, Math.round(s / 60)) + 'm'; }
 
-function playedText(s) { const h = s / 3600; return h >= 10 ? Math.round(h) + ' h played' : h >= 1 ? h.toFixed(1) + ' h played' : Math.max(1, Math.round(s / 60)) + ' min played'; }
+// seenText is an offline row's last seen: "seen 40m ago", "seen 5h ago", or
+// from 24 hours the date only, "seen 11/30/26".
+function seenText(at) {
+	if (!at) return 'never seen';
+	const s = Math.max(0, Date.now() / 1000 - at);
+	if (s < 86400) return 'seen ' + (s < 3600 ? Math.max(1, Math.round(s / 60)) + 'm' : Math.min(23, Math.round(s / 3600)) + 'h') + ' ago';
+	const d = new Date(at * 1000), two = n => String(n).padStart(2, '0');
+	return 'seen ' + two(d.getMonth() + 1) + '/' + two(d.getDate()) + '/' + two(d.getFullYear() % 100);
+}
 
 function renderList() {
 	const q = document.getElementById('find').value.trim().toLowerCase();
@@ -86,7 +94,7 @@ function renderList() {
 		const shown = offline.filter(p => !q || p.name.toLowerCase().includes(q) || p.guid.includes(q));
 		if (!shown.length) { setHTML(list, '<div class="empty">' + (offline.length ? 'Nobody matches.' : 'Nobody offline yet.') + '</div>'); return; }
 		setHTML(list, shown.slice(0, 300).map(p => '<button type="button" class="prow off' + (p.guid === selGuid ? ' sel' : '') + '" data-guid="' + p.guid + '">' +
-			'<span class="d"></span><span class="n"><b>' + esc(p.name) + '</b><small>' + (p.lastSeen ? 'seen ' + agoText(p.lastSeen * 1000) : 'never seen') + ' · ' + playedText(p.played) + '</small></span><span></span></button>').join('') +
+			'<span class="d"></span><span class="n"><b>' + esc(p.name) + '</b><small>' + seenText(p.lastSeen) + ' - ' + activeText(p.played) + ' played</small></span><span></span></button>').join('') +
 			(shown.length > 300 ? '<div class="empty">' + (shown.length - 300) + ' more: search to find them.</div>' : ''));
 		return;
 	}

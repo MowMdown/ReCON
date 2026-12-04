@@ -30,7 +30,7 @@ import (
 const Protocol = 1
 
 // MinMod is the oldest recon-mod this ReCON takes syncs from.
-const MinMod = "1.0.8"
+const MinMod = "1.0.9"
 
 // modAtLeast says whether the mod's version v is at least want (both
 // "1.0.3"; a version with a suffix, "1.0.3-dev", counts as its numbers).
@@ -196,6 +196,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		if state.worldEvents == nil {
 			state.worldEvents = []WorldEvent{}
 		}
+		gasReapply(state.worldEvents, now)
 	}
 	if req.CrewSent {
 		state.crewSent = true
@@ -314,7 +315,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 		}
 	}
 	// What to send: everything queued, unless it waited too long.
-	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}, RaidAlerts: RaidAlerts(), RaidCooldown: RaidCooldown()}
+	reply := SyncReply{OK: true, Commands: []Command{}, Watch: []string{}, RaidAlerts: RaidAlerts(), RaidCooldown: RaidCooldown(), GasStockOff: GasStockOff()}
 	if len(state.catalog) < state.catalogTotal {
 		reply.CatalogNext = len(state.catalog) + 1
 	}
@@ -384,7 +385,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	}
 	recordActivity(players, req.Events, done, fresh, now)
 	runPvE(players, req.Events, now)
-	runDM(players, req.Events, now)
+	runGM(players, req.Events, now)
 	if db != nil {
 		for _, e := range req.Events {
 			if e.Type != "kill" {
@@ -606,6 +607,20 @@ func Watch(guid string, now time.Time) {
 		state.watch = map[string]time.Time{}
 	}
 	state.watch[strings.ToLower(guid)] = now.Add(watchFor)
+}
+
+// watchBriefly has the mod send guid's inventory in the next sync or so,
+// unless a longer watch (Watch) is already on.
+func watchBriefly(guid string, now time.Time) {
+	state.Lock()
+	defer state.Unlock()
+	if state.watch == nil {
+		state.watch = map[string]time.Time{}
+	}
+	g := strings.ToLower(guid)
+	if until := now.Add(2 * time.Second); state.watch[g].Before(until) {
+		state.watch[g] = until
+	}
 }
 
 // AskVehicle asks the mod, once, for what is in a vehicle now: it is sent

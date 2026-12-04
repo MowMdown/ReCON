@@ -125,6 +125,9 @@ button.on { color: var(--lm-accent); border-color: var(--lm-accent); }
 .sprow .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sprow .nm small { color: var(--lm-muted); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; margin-left: 6px; }
 .sprow .kd { color: var(--lm-muted); font-size: 11.5px; }
+.sprow.grp { grid-template-columns: minmax(0, 1fr) auto auto; }
+.sprow button.nm { display: block; background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sprow select.spvar { margin: 0; padding: 1px 4px; max-width: 170px; font-size: 12px; background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; cursor: pointer; }
 .lastact { font-size: 13px; color: var(--lm-muted); margin-top: 10px; min-height: 1.2em; }
 h4 { margin: 18px 0 6px; font-size: 13px; color: var(--lm-text); font-weight: 600; }
 table.dt { table-layout: auto; }

@@ -261,7 +261,7 @@
 <div id="setModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Game Modes</h2></div>
-		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="raid">Base Raid Settings</button><button type="button" role="tab" data-stab="pve">PvP/PvE Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="loads" id="loadsTab" hidden>Loadouts</button></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="loads" id="loadsTab" hidden>Loadouts</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="gas">Gas Zones</button></div>
 		<div id="setRaid">
 		<div class="wsec first"><h3>Raid alerts <span class="muted">When part of a base is destroyed or dismantled, the owner gets a warning.</span></h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button></div>
@@ -272,7 +272,7 @@
 		</div>
 		<div id="setPvE" class="pvegrid" hidden>
 		<section class="pvecard pv-mode"><h3>Mode</h3>
-			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="strict">PvE Only</option><option value="mixed">Hybrid</option><option value="deathmatch">Deathmatch</option></select><select id="pvpRule" aria-label="PvP rule" onchange="savePvE()" hidden><option value="strict">Strict</option><option value="relaxed">Relaxed</option></select></div>
+			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="pve">PvE Mode</option><option value="deathmatch">Deathmatch</option><option value="koth">King of the Hill</option><option value="ctf">Capture the Flag</option></select><select id="pveKind" aria-label="PvE mode" onchange="savePvE()" hidden><option value="strict">PvE Only</option><option value="mixed">Hybrid</option></select><select id="pvpRule" aria-label="PvP rule" onchange="savePvE()" hidden><option value="strict">Strict</option><option value="relaxed">Relaxed</option></select></div>
 			<span class="muted pvemodetext" id="pveModeText"></span>
 		</section>
 		
@@ -332,6 +332,13 @@
 			<div class="zlist" id="pveZoneList"></div>
 			<label class="pvechk zopts" id="zoneNoticeOpt"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup when a player enters a zone, and when they leave its buffer. With no buffer, 10 s apart at most.</span></label>
 		</div>
+		<div id="setGas" class="zpanel" hidden>
+			<p class="muted zhint">Gas zones ReCON places. They're kept and placed again after a server restart. One tied to an arena (or in a group tied to one) is up only while that arena is played.</p>
+			<div class="zempty" id="gasEmpty"><span class="muted">No gas zones yet: + Place gas zone, then click its center and its edge on the map.</span></div>
+			<div id="gasGroups"></div>
+			<div class="zlist" id="gasList"></div>
+			<label class="pvechk wide zopts"><input type="checkbox" id="gasStockOff"><span>Disable Static Gas Zones</span><span class="muted">- to disable dynamic gas zones, edit the server mission files</span></label>
+		</div>
 		<div id="setLoads" class="ldpanel" hidden>
 			<div class="ldside">
 				<div class="ldlist" id="ldList"></div>
@@ -352,7 +359,7 @@
 			</div>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
-		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
+		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><span class="zfoot" id="gasFoot" hidden><button type="button" onclick="startGas()" title="Click the center on the map, then the edge">+ Place gas zone</button><button type="button" onclick="addGasGroup()">+ Add group</button></span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
 	</div>
 </div>
 

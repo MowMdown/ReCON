@@ -64,8 +64,10 @@ type WorldEvent struct {
 	Type   string  `json:"type"`
 	Kind   string  `json:"kind"` // crash, gas or area
 	X      float64 `json:"x"`
+	Y      float64 `json:"y"` // meters above (+) or below (-) the ground (recon-mod 1.0.9)
 	Z      float64 `json:"z"`
 	Radius float64 `json:"radius"` // an area's, in meters
+	Tag    string  `json:"tag"`    // a gas zone ReCON placed: its tag (gaszones.go)
 }
 
 // Predator is a bear, wolf or guard dog (ReCON_Predator).
@@ -379,6 +381,8 @@ type SyncReply struct {
 	RaidAlerts bool `json:"raidAlerts"`
 	// RaidCooldown is the seconds a flag waits between raid alerts (0: the mod's own setting).
 	RaidCooldown int `json:"raidCooldown"`
+	// GasStockOff has the mod remove DayZ's static gas zones (gaszones.go).
+	GasStockOff bool `json:"gasStockOff"`
 	// CatalogNext is 1 + the first catalog entry wanted next (0: none).
 	CatalogNext int `json:"catalogNext"`
 	// Mission files to send, and the event spots to check (SpotsSet:
@@ -415,7 +419,7 @@ type CommandStatus struct {
 	From    *Position `json:"from,omitempty"`
 	Back    bool      `json:"back,omitempty"`
 	ChatCar bool      `json:"chatCar,omitempty"` // a vehicle chat command's spawn (vehicles.go)
-	By      string    `json:"by,omitempty"`      // "PvE": PvE mode queued it, not an admin (pve.go)
+	By      string    `json:"by,omitempty"`      // "PvE": PvE mode queued it, not an admin (gamemode.go)
 	// !remove: the player whose chat car this removeEntity is (vehicles.go).
 	RemoveFor string    `json:"removeFor,omitempty"`
 	Status    string    `json:"status"`          // queued, sent, done, failed, expired

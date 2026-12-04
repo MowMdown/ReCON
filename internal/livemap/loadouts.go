@@ -72,7 +72,7 @@ func fromLoadItems(items []loadItem) []Item {
 	return out
 }
 
-// ld is loadouts.json as last read. Never take dm's lock while holding it.
+// ld is loadouts.json as last read. Never take gm's lock while holding it.
 var ld struct {
 	sync.Mutex
 	m     map[string]DMLoadout

@@ -66,13 +66,18 @@ function mapBounds() {
 	return L.latLngBounds([0, 0], [s, s]);
 }
 
+// fillLock: Fill was clicked last, so Fill's zoom is the furthest out the map
+// goes (the map's left and right edges at the view's); Fit unlocks it.
+let fillLock = false;
+
 function atFit() { return map.getZoom() <= map.getMinZoom() + 1e-6; }
 
-// fitZoom makes Fit's zoom the furthest out the map goes. Not setMinZoom: it
+// fitZoom makes Fit's zoom (or Fill's, when locked) the furthest out the map goes. Not setMinZoom: it
 // zooms in animated, and Leaflet drops a fit made while that runs.
 function fitZoom() {
 	map.options.minZoom = -20; // getBoundsZoom never answers below minZoom
-	map.options.minZoom = map.getBoundsZoom(mapBounds());
+	const fit = map.getBoundsZoom(mapBounds());
+	map.options.minZoom = fillLock ? Math.max(fit, fillZoom()) : fit; // max: a hidden map has no width
 	map.fire('zoomlevelschange');
 	if (map.getZoom() < map.options.minZoom) map.setZoom(map.options.minZoom, { animate: false });
 }
@@ -84,6 +89,7 @@ function fitMap(animate) {
 	const v = map.getSize();
 	if (!(v.x > 0 && v.y > 0)) return;
 	if (map._animatingZoom) { map.once('zoomend', () => fitMap(animate)); return; }
+	fillLock = false;
 	const b = mapBounds();
 	fitZoom();
 	if (animate) { map.fitBounds(b); return; }
@@ -102,7 +108,7 @@ function setEdges(on) { map.setMaxBounds(on ? mapBounds() : L.latLngBounds([]));
 // mapChanged keeps the view right after the map's edges change: fitted again
 // when asked or already at Fit, otherwise only its limits are updated.
 function mapChanged(refit) {
-	if (refit || atFit()) { fitMap(); return; }
+	if (refit || atFit()) { refloor(); return; }
 	fitZoom();
 	setEdges(true);
 }
@@ -110,9 +116,15 @@ function mapChanged(refit) {
 // fillZoom is the zoom at which the map's width just fills the view.
 function fillZoom() { const b = mapBounds(); return Math.log2(map.getSize().x / (b.getEast() - b.getWest())); }
 
+// refloor goes back to the furthest out: Fill when locked, else Fit.
+function refloor() { if (fillLock) fillWidth(); else fitMap(); }
+
 // fillWidth zooms so the map's width fills the view, keeping the center's
 // north-south position (within the map).
 function fillWidth() {
+	if (!(map.getSize().x > 0)) return;
+	fillLock = true;
+	fitZoom();
 	const b = mapBounds(), view = map.getSize(), s = b.getNorth() - b.getSouth();
 	const z = fillZoom(), h = view.y / Math.pow(2, z); // meters the view is high
 	const lat = h >= s ? (b.getNorth() + b.getSouth()) / 2 : Math.min(b.getNorth() - h / 2, Math.max(b.getSouth() + h / 2, map.getCenter().lat));
@@ -138,8 +150,8 @@ function setTouchDrag() {
 let boxMode = false, boxEndedAt = 0;
 // boxFor is what the box is for: 'zoom', or 'clean' (pick an area to clean up).
 let boxFor = 'zoom';
-// clickMode: the box mode places a zone or a spawn point by clicks, not drags.
-function clickMode() { return boxFor === 'zone' || boxFor === 'spawn'; }
+// clickMode: the box mode places a zone, a spawn point or a flag point by clicks, not drags.
+function clickMode() { return boxFor === 'zone' || boxFor === 'spawn' || boxFor === 'flag' || boxFor === 'gas'; }
 const CLEAN_MAX = 1000; // meters: the largest side of a cleanup box (only this page limits it)
 
 const BoxControl = L.Control.extend({
@@ -194,11 +206,11 @@ function setBoxMode(on, purpose) {
 	}
 	map.getContainer().classList.toggle('boxing', on && !clickMode());
 	map.getContainer().classList.toggle('zoning', on && clickMode());
-	if (!on || boxFor !== 'zone') zoneDrawStop();
+	if (!on || (boxFor !== 'zone' && boxFor !== 'gas')) zoneDrawStop();
 	// The status at the top of the map, like Following; a click stops it.
 	const m = document.getElementById('modeBtn');
 	m.hidden = !on;
-	if (on) m.textContent = ({ clean: 'Search Mode', zone: 'Zone: click its center', spawn: 'Spawn point: click where' }[boxFor] || 'Zoom Mode') + ' ✕';
+	if (on) m.textContent = ({ clean: 'Search Mode', zone: 'Zone: click its center', spawn: 'Spawn point: click where', flag: 'Flag point: click where', gas: 'Gas zone: click its center' }[boxFor] || 'Zoom Mode') + ' ✕';
 	setTouchDrag();
 	edgeBar();
 }
@@ -206,25 +218,29 @@ function setBoxMode(on, purpose) {
 // Drawing a PvP zone: the map still pans; a click sets the center, the
 // circle then follows the pointer (pve.go allows 10 m to 20 km), and a
 // second click sets the edge. Esc or the status button stops it.
+// snap5 rounds a radius to the nearest 5 m: zones and gas zones size in 5s.
+function snap5(r) { return Math.round(r / 5) * 5; }
 let zoneDraw = null;
 function zoneDrawStop() { if (zoneDraw) { zoneDraw.circle.remove(); zoneDraw = null; } }
 function zoneDrawRadius(ll) {
-	const c = zoneDraw.center;
-	return Math.round(Math.max(10, Math.min(20000, Math.hypot(ll.lng - c.lng, ll.lat - c.lat))));
+	const c = zoneDraw.center, max = boxFor === 'gas' ? 2000 : 20000; // a gas zone: 10 to 2000 m
+	return snap5(Math.max(10, Math.min(max, Math.hypot(ll.lng - c.lng, ll.lat - c.lat))));
 }
 function initZoneDraw() {
 	map.on('click', e => {
-		if (boxMode && boxFor === 'spawn') { placeSpawn(e.latlng); return; }
-		if (!boxMode || boxFor !== 'zone') return;
+		if (boxMode && (boxFor === 'spawn' || boxFor === 'flag')) { placeSpawn(e.latlng); return; }
+		// A zone or a gas zone: click its center, then its edge.
+		if (!boxMode || (boxFor !== 'zone' && boxFor !== 'gas')) return;
+		const gas = boxFor === 'gas';
 		if (!zoneDraw) {
-			zoneDraw = { center: e.latlng, circle: L.circle(e.latlng, { radius: 10, color: '#f28b82', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false })
+			zoneDraw = { center: e.latlng, circle: L.circle(e.latlng, { radius: 10, color: gas ? GAS_PLACED : '#f28b82', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false })
 				.bindTooltip('10 m', { permanent: true, direction: 'center', className: 'zonetip' }).addTo(map) };
-			document.getElementById('modeBtn').textContent = 'Zone: click its edge ✕';
+			document.getElementById('modeBtn').textContent = (gas ? 'Gas zone' : 'Zone') + ': click its edge ✕';
 			return;
 		}
 		const c = zoneDraw.center, r = zoneDrawRadius(e.latlng);
 		zoneDrawStop();
-		addPvPZone(c, r);
+		if (gas) placeGas(c, r); else addPvPZone(c, r);
 	});
 	map.on('mousemove', e => {
 		if (!zoneDraw) return;
@@ -330,7 +346,7 @@ function toggleSide(hide) {
 	if (!map) return;
 	setEdges(false);
 	map.invalidateSize({ pan: false });
-	if (wasFit) fitMap();
+	if (wasFit) refloor();
 	else if (dx) map.panBy([dx, 0], { animate: false });
 	setEdges(true);
 	drawScale();
@@ -368,7 +384,7 @@ function toggleFull(on) {
 	map.invalidateSize({ pan: false });
 	if (on && pastFill) map.setView(c, Math.max(z, fillZoom()), { animate: false });
 	else if (on) fillWidth();
-	else if (wasFit) fitMap();
+	else if (wasFit) refloor();
 	else map.setView(c, Math.max(z, map.getMinZoom()), { animate: false });
 	setEdges(true);
 	drawScale();

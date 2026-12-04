@@ -136,6 +136,14 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/mod/map/{world}/calibration", calibration(h.DataDir))     // maps/<world>/calibration.json: {"points"}
 	h.AddRoute("POST /api/mod/map/{world}/calibration", setCalibration(h.DataDir)) // {"points"}: set them (none: not calibrated)
 	h.AddRoute("POST /api/mod/sync", handleModSync)                                // the mod's player data in, commands out
+	h.AddRoute("GET /api/mod/gas", handleGasZones)                                 // the gas zones placed from the Live Map
+	h.AddRoute("POST /api/mod/gas", handleGasAdd)                                  // {x, z, radius}: place one (kept, placed again after a restart)
+	h.AddRoute("DELETE /api/mod/gas/{tag}", handleGasRemove)                       // remove one
+	h.AddRoute("PATCH /api/mod/gas/{tag}", handleGasEdit)                          // {name?, radius?, offset?}: rename, resize, raise or lower one
+	h.AddRoute("POST /api/mod/gas/settings", handleGasSettings)                    // {stockOff}: remove DayZ's static gas zones
+	h.AddRoute("POST /api/mod/gas/groups", handleGasGroupAdd)                      // {name, arena}: a gas group
+	h.AddRoute("PATCH /api/mod/gas/groups/{id}", handleGasGroupEdit)               // {name?, arena?}: rename it or tie it to an arena
+	h.AddRoute("DELETE /api/mod/gas/groups/{id}", handleGasGroupRemove)            // remove it (its zones stay, in no group)
 	h.AddRoute("GET /api/mod/vehicles", handleModVehicles)                         // every vehicle on the server
 	h.AddRoute("GET /api/mod/eventspots", handleModEventSpots)                     // every place an event can spawn, and which are up
 	h.AddRoute("POST /api/mod/players/{guid}/lookup/{what}", handleModLookupAsk)   // ask the mod for a file of theirs: itemhistory | deathsave ({"save"}) | lastinventory
@@ -160,8 +168,8 @@ func Start(h Host) error {
 	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
 	h.AddRoute("GET /api/mod/pve", handlePvE)                             // PvE mode's settings
 	h.AddRoute("POST /api/mod/pve", handlePvESet)                         // replace them
-	h.AddRoute("GET /api/mod/dm", handleDM)                               // the deathmatch in play
-	h.AddRoute("POST /api/mod/dm/next", handleDMNext)                     // end the match (or the break) now
+	h.AddRoute("GET /api/mod/gm", handleGM)                               // the deathmatch in play
+	h.AddRoute("POST /api/mod/gm/next", handleGMNext)                     // end the match (or the break) now
 	h.AddRoute("GET /api/mod/loadouts", handleLoadouts)                   // deathmatch's loadouts (loadouts.json)
 	h.AddRoute("PUT /api/mod/loadouts/{slot}", handleLoadoutSave)         // save one ({name, items, from})
 	h.AddRoute("DELETE /api/mod/loadouts/{slot}", handleLoadoutDelete)    // remove one

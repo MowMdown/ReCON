@@ -66,7 +66,7 @@ func TestLoadoutOnlyInDeathmatch(t *testing.T) {
 	t.Cleanup(func() { dmOn, dmSlots, dmEquipNow = oldOn, oldSlots, oldEquip })
 	on, got := false, ""
 	dmOn = func() bool { return on }
-	dmSlots = func() []string { return []string{"1", "2"} }
+	dmSlots = func() []string { return []string{"1", "2 Rifle"} }
 	dmEquipNow = func(_, slot string) (int, error) {
 		if slot != "1" {
 			return 0, livemap.ErrNoDMSlot
@@ -94,7 +94,7 @@ func TestLoadoutOnlyInDeathmatch(t *testing.T) {
 
 	on = true
 	typ(RolePlayer, "!loadout list")
-	eq(t, "on: list", vt.said, "Loadouts: 1, 2. Type !loadout <number>")
+	eq(t, "on: list", vt.said, "Loadouts: 1 | 2: Rifle. Type !loadout <number>")
 	typ(RolePlayer, "!loadout #1")
 	eq(t, "on: equip", vt.said, "Loadout 1 equipped")
 	typ(RolePlayer, "!loadout 9")

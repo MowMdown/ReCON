@@ -88,7 +88,7 @@ func TestLoadoutMagazinesFull(t *testing.T) {
 	ld.Lock()
 	ld.tried = false
 	ld.Unlock()
-	if c := dmGive("1"); c == nil || c.Items[0].Quantity != 30 {
+	if c := gmGive("1"); c == nil || c.Items[0].Quantity != 30 {
 		t.Fatalf("given: %+v", c)
 	}
 	if loadoutItems("1")[0].Quantity != 3 {

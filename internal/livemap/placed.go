@@ -41,6 +41,9 @@ var placedState struct {
 	list   []Placed // nil: not sent yet
 	watch  map[int]time.Time
 	detail map[int]PlacedDetail
+	// keep is the objects whose contents a game mode wants every sync (the
+	// capture the flag poles: keepPlacedWatched).
+	keep []int
 }
 
 // takePlaced keeps what a sync brought, and says which objects to send the
@@ -75,13 +78,27 @@ func takePlaced(req SyncRequest, now time.Time) (watch []int) {
 		}
 		watch = append(watch, id)
 	}
+	for _, id := range placedState.keep {
+		if _, asked := placedState.watch[id]; !asked {
+			watch = append(watch, id)
+		}
+	}
 	sort.Ints(watch)
 	return watch
 }
 
+// keepPlacedWatched has the mod send those objects' contents in every sync
+// from now on, until another call changes the list (nil: none). Each
+// object's detail stays as last sent: PlacedOf reads it.
+func keepPlacedWatched(ids []int) {
+	placedState.Lock()
+	placedState.keep = append([]int(nil), ids...)
+	placedState.Unlock()
+}
+
 func resetPlaced() {
 	placedState.Lock()
-	placedState.list, placedState.watch, placedState.detail = nil, nil, nil
+	placedState.list, placedState.watch, placedState.detail, placedState.keep = nil, nil, nil, nil
 	placedState.Unlock()
 }
 
