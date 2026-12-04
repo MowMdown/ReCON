@@ -1,0 +1,136 @@
+// ---- Cargo grids: what is inside an item, drawn as the game's tiles ----
+
+// gridHTML is a container's inside: cols × rows tiles, each item a gray
+// block over the tiles it covers (turned: width and height swapped; past the
+// edge: cut off), labeled with its name and size. items: [{key, type, label,
+// name (full, for hover), row, col, flip}]. edit lets items be dragged
+// (enableGridDrag).
+function gridHTML(key, cols, rows, items, edit) {
+	let h = '<div class="cgridbox"><div class="cgrid" data-grid="' + esc(key) + '" data-cols="' + cols + '" data-rows="' + rows + '"' + (edit ? ' data-edit="1"' : '') +
+		' style="grid-template-columns:repeat(' + cols + ', var(--cgt));grid-template-rows:repeat(' + rows + ', var(--cgt))">';
+	for (const it of items) {
+		if (it.row < 0 || it.col < 0 || it.row >= rows || it.col >= cols) continue;
+		const [w, hh] = sizeOf(it.type, it.flip);
+		const sw = Math.min(w, cols - it.col), sh = Math.min(hh, rows - it.row);
+		h += '<div class="cgitem" data-gi="' + esc(it.key) + '" data-type="' + esc(it.type) + '" data-r="' + it.row + '" data-c="' + it.col + '" data-f="' + (it.flip ? 1 : 0) + '"' +
+			' style="grid-row:' + (it.row + 1) + ' / span ' + sh + ';grid-column:' + (it.col + 1) + ' / span ' + sw + '" title="' + esc(it.name || it.label) + '">' +
+			'<span>' + esc(it.label) + ' ' + w + '×' + hh + '</span></div>';
+	}
+	return h + '</div></div>';
+}
+
+// dropAt is where an item (type, turned or not) dragged to row, col of a
+// cols × rows grid would land, and whether it fits there among placed
+// (leaving out itself, key).
+function dropAt(cols, rows, placed, key, type, flip, row, col) {
+	const [w, h] = sizeOf(type, flip);
+	return { row, col, flip, ok: canPlace(cols, rows, placed, w, h, row, col, key), w, h };
+}
+
+// gridPlaced is a drawn grid's items as canPlace takes them.
+function gridPlaced(grid) {
+	return [...grid.querySelectorAll('.cgitem')].map(el => {
+		const [w, h] = sizeOf(el.dataset.type, el.dataset.f === '1');
+		return { key: el.dataset.gi, row: +el.dataset.r, col: +el.dataset.c, w, h };
+	});
+}
+
+// enableGridDrag lets the editable grids under root be rearranged: drag an
+// item to move it (green where it fits, red where it doesn't); Space while
+// dragging turns it. On touch a tap turns it in place: if it fits it is
+// saved, else it stays red and unplaced until dragged to a spot where it
+// fits or tapped again to turn it back. onDrop({gi, from, grid, row, col,
+// flip}) saves a move (grid and from are grid keys). Once per root.
+function enableGridDrag(root, onDrop) {
+	if (root._gridDrag) return;
+	let d = null; // the drag: {el, grid, key, type, flip, startX, startY, grabR, grabC, moved, at, hint, id}
+	root._gridDrag = true;
+
+	const cellAt = (grid, x, y) => {
+		const r = grid.getBoundingClientRect(), t = r.width / +grid.dataset.cols;
+		return { row: Math.floor((y - r.top) / t), col: Math.floor((x - r.left) / t) };
+	};
+	const clearHint = () => { if (d && d.hint) { d.hint.remove(); d.hint = null; } };
+	const show = (x, y) => {
+		clearHint();
+		const el = document.elementFromPoint(x, y), grid = el && el.closest('.cgrid[data-edit]');
+		d.at = null;
+		if (!grid || !root.contains(grid)) return;
+		const c = cellAt(grid, x, y), [w, h] = sizeOf(d.type, d.flip);
+		// Keep the tile grabbed under the pointer (turned: clamp it into the new shape).
+		const row = c.row - Math.min(d.grabR, h - 1), col = c.col - Math.min(d.grabC, w - 1);
+		const a = dropAt(+grid.dataset.cols, +grid.dataset.rows, gridPlaced(grid), d.key, d.type, d.flip, row, col);
+		d.at = Object.assign(a, { grid });
+		const hint = document.createElement('div');
+		hint.className = 'cghint ' + (a.ok ? 'ok' : 'bad');
+		hint.style.gridRow = (Math.max(0, row) + 1) + ' / span ' + h;
+		hint.style.gridColumn = (Math.max(0, col) + 1) + ' / span ' + w;
+		grid.appendChild(hint);
+		d.hint = hint;
+	};
+	const onKey = e => {
+		if (!d || !d.moved || e.code !== 'Space') return;
+		e.preventDefault();
+		d.flip = !d.flip;
+		show(d.lastX, d.lastY);
+	};
+	const end = () => {
+		clearHint();
+		if (d) { d.el.classList.remove('dragging'); document.removeEventListener('keydown', onKey); }
+		d = null;
+	};
+
+	root.addEventListener('pointerdown', e => {
+		const el = e.target.closest('.cgrid[data-edit] .cgitem');
+		if (!el || !root.contains(el) || e.button > 0) return;
+		const grid = el.closest('.cgrid'), c = cellAt(grid, e.clientX, e.clientY);
+		d = { el, grid, key: el.dataset.gi, type: el.dataset.type, flip: el.dataset.f === '1', startX: e.clientX, startY: e.clientY,
+			grabR: Math.max(0, c.row - +el.dataset.r), grabC: Math.max(0, c.col - +el.dataset.c), moved: false, touch: e.pointerType === 'touch', id: e.pointerId };
+		if (el.classList.contains('unplaced')) d.flip = el.dataset.f !== '1'; // dragging it the way it was turned
+		el.setPointerCapture(e.pointerId);
+		e.preventDefault();
+	});
+	root.addEventListener('pointermove', e => {
+		if (!d || e.pointerId !== d.id) return;
+		d.lastX = e.clientX; d.lastY = e.clientY;
+		if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 6) return;
+		if (!d.moved) { d.moved = true; d.el.classList.add('dragging'); document.addEventListener('keydown', onKey); }
+		show(e.clientX, e.clientY);
+	});
+	root.addEventListener('pointerup', e => {
+		if (!d || e.pointerId !== d.id) return;
+		const el = d.el;
+		if (d.moved) {
+			const a = d.at;
+			if (a && a.ok) { el.classList.remove('unplaced'); onDrop({ gi: d.key, from: d.grid.dataset.grid, grid: a.grid.dataset.grid, row: a.row, col: a.col, flip: a.flip }); }
+			else if (el.classList.contains('unplaced')) unplace(el, false); // dropped nowhere: back as it was
+			end();
+			return;
+		}
+		if (d.touch) {
+			// A tap: turn it where it stands, or turn an unplaced one back.
+			if (el.classList.contains('unplaced')) unplace(el, false);
+			else {
+				const g = d.grid, turned = !(el.dataset.f === '1');
+				const a = dropAt(+g.dataset.cols, +g.dataset.rows, gridPlaced(g), d.key, d.type, turned, +el.dataset.r, +el.dataset.c);
+				if (a.ok) onDrop({ gi: d.key, from: g.dataset.grid, grid: g.dataset.grid, row: a.row, col: a.col, flip: turned });
+				else unplace(el, true);
+			}
+		}
+		end();
+	});
+	root.addEventListener('pointercancel', () => { if (d && d.el.classList.contains('unplaced')) unplace(d.el, false); end(); });
+}
+
+// unplace shows a grid item turned and red (on), or puts it back as it was.
+function unplace(el, on) {
+	const turned = on ? el.dataset.f !== '1' : el.dataset.f === '1';
+	const grid = el.closest('.cgrid'), [w, h] = sizeOf(el.dataset.type, turned);
+	el.classList.toggle('unplaced', on);
+	el.style.gridRow = (+el.dataset.r + 1) + ' / span ' + Math.min(h, +grid.dataset.rows - +el.dataset.r);
+	el.style.gridColumn = (+el.dataset.c + 1) + ' / span ' + Math.min(w, +grid.dataset.cols - +el.dataset.c);
+}
+
+// cancelUnplaced puts back every item under root left turned and unplaced
+// (opening another item or leaving: nothing unplaced is saved).
+function cancelUnplaced(root) { if (root) root.querySelectorAll('.cgitem.unplaced').forEach(el => unplace(el, false)); }

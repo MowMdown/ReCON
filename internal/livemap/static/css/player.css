@@ -195,3 +195,19 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 @media (max-width: 700px) { #actList td.when span { display: block; } }
 .actmark { display: flex; align-items: center; justify-content: center; font-size: 15px; text-shadow: 0 0 3px #000, 0 0 2px #000; }
 #actList svg, .actmark svg { vertical-align: -1px; overflow: visible; }
+/* Cargo grids: an item's inside as the game's tiles (grid.js). */
+.cgridbox { overflow-x: auto; margin: 6px 0 10px; max-width: 100%; }
+.cgrid { --cgt: 30px; display: grid; position: relative; width: max-content; gap: 0;
+	background-color: var(--lm-ground); border: 1px solid var(--lm-line);
+	background-image: linear-gradient(to right, var(--lm-line) 1px, transparent 1px), linear-gradient(to bottom, var(--lm-line) 1px, transparent 1px);
+	background-size: var(--cgt) var(--cgt); }
+@media (max-width: 560px) { .cgrid { --cgt: 28px; } }
+.cgitem { position: relative; margin: 1px; background: #4a4c55; border: 1px solid #6a6d7a; border-radius: 3px; color: var(--lm-text-hi);
+	font-size: 10.5px; line-height: 1.15; padding: 2px 3px; overflow: hidden; z-index: 1; min-width: 0; min-height: 0; }
+.cgitem span { display: block; overflow: hidden; word-break: break-word; }
+.cgrid[data-edit] .cgitem { cursor: grab; touch-action: none; } /* empty tiles still scroll a wide grid */
+.cgitem.dragging { opacity: .45; }
+.cgitem.unplaced { background: #6b2b2b; border-color: #f28b82; }
+.cghint { z-index: 2; pointer-events: none; border-radius: 3px; margin: 1px; }
+.cghint.ok { background: rgba(129, 201, 149, .45); border: 1px solid #81c995; }
+.cghint.bad { background: rgba(242, 139, 130, .45); border: 1px solid #f28b82; }
