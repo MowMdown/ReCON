@@ -102,6 +102,8 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 .zsent .w { color: var(--lm-muted); }
 .zsent .zname { flex: 1 1 180px; min-width: 120px; }
 #setZones input[type=number], #setGas input[type=number] { text-align: left; }
+/* A gas zone's offset: left-justified, room for a sign and 3 digits (+100, -30). */
+#setGas .gasoff input { width: calc(4ch + 18px); text-align: left; font-variant-numeric: tabular-nums; }
 .zpill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; white-space: nowrap; border: 1px solid; }
 .zpill.zc-red { color: #f28b82; border-color: #6b3632; background: #2d1a19; }
 .zpill.zc-purple { color: #c58af9; border-color: #523a6e; background: #241b30; }

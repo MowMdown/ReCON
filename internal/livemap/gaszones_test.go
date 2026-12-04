@@ -1,6 +1,7 @@
 package livemap
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -56,11 +57,27 @@ func TestGasZonesKeptAndPlacedAgain(t *testing.T) {
 
 	// Renamed: nothing sent. Resized: sent again.
 	name, big := " Airfield ", 300.0
-	if z, err := EditGasZone(g.Tag, &name, nil, nil, nil, nil, now); err != nil || z.Name != "Airfield" || len(gasActions()) != 1 {
+	if z, err := EditGasZone(g.Tag, &name, nil, nil, nil, nil, nil, now); err != nil || z.Name != "Airfield" || len(gasActions()) != 1 {
 		t.Fatalf("rename: %+v %v %v", z, err, gasActions())
 	}
-	if _, err := EditGasZone(g.Tag, nil, &big, nil, nil, nil, now); err != nil || len(gasActions()) != 2 {
+	if _, err := EditGasZone(g.Tag, nil, &big, nil, nil, nil, nil, now); err != nil || len(gasActions()) != 2 {
 		t.Fatalf("resize: %v %v", err, gasActions())
+	}
+	// Raised or lowered: sent again, with y the offset; out of range refused.
+	for _, bad := range []float64{-31, 101, math.NaN()} {
+		if _, err := EditGasZone(g.Tag, nil, nil, &bad, nil, nil, nil, now); err == nil || len(gasActions()) != 2 {
+			t.Fatalf("offset %v: %v %v", bad, err, gasActions())
+		}
+	}
+	low := -12.0
+	if z, err := EditGasZone(g.Tag, nil, nil, &low, nil, nil, nil, now); err != nil || z.Offset != -12 || len(gasActions()) != 3 {
+		t.Fatalf("lower: %+v %v %v", z, err, gasActions())
+	}
+	state.Lock()
+	last := state.commands[len(state.commands)-1]
+	state.Unlock()
+	if last.Y != -12 || last.Value != 300 {
+		t.Fatalf("sent %+v", last)
 	}
 	// Start the count again, as if those had all gone through long ago.
 	state.Lock()

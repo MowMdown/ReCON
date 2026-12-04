@@ -64,6 +64,7 @@ type WorldEvent struct {
 	Type   string  `json:"type"`
 	Kind   string  `json:"kind"` // crash, gas or area
 	X      float64 `json:"x"`
+	Y      float64 `json:"y"` // meters above (+) or below (-) the ground (recon-mod 1.0.9)
 	Z      float64 `json:"z"`
 	Radius float64 `json:"radius"` // an area's, in meters
 	Tag    string  `json:"tag"`    // a gas zone ReCON placed: its tag (gaszones.go)

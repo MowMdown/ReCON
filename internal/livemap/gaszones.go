@@ -32,6 +32,7 @@ type GasZone struct {
 	X      float64 `json:"x"`
 	Z      float64 `json:"z"`
 	Radius float64 `json:"radius"`
+	Offset float64 `json:"offset"`          // meters above (+) or below (-) the ground at its center, gasOffsetMin to gasOffsetMax
 	Arena  int     `json:"arena,omitempty"` // a game mode arena (group ID): up only while it's played; 0 always up (in a gas group: the group's)
 	Group  int     `json:"group,omitempty"` // its gas group (0 none)
 	Placed int64   `json:"placed"`          // unix
@@ -42,6 +43,8 @@ const (
 	gasFile      = "gaszones.json"
 	gasRadiusMin = 10
 	gasRadiusMax = 2000
+	gasOffsetMin = -30 // lower and no gas reaches the ground (it rises 30 m from its center)
+	gasOffsetMax = 100
 	gasResend    = 30 * time.Second // a zone still missing is sent again after this
 )
 
@@ -246,11 +249,15 @@ func gasName(s string) string {
 	return s
 }
 
-// EditGasZone renames, resizes, ties to an arena or moves gas zone tag (nil:
-// unchanged); a new radius or spot is sent to the mod, which replaces the zone.
-func EditGasZone(tag string, name *string, radius *float64, arena, group *int, at *[2]float64, now time.Time) (GasZone, error) {
+// EditGasZone renames, resizes, raises or lowers, ties to an arena or moves
+// gas zone tag (nil: unchanged); a new radius, offset or spot is sent to the
+// mod, which replaces the zone.
+func EditGasZone(tag string, name *string, radius, offset *float64, arena, group *int, at *[2]float64, now time.Time) (GasZone, error) {
 	if radius != nil && (*radius < gasRadiusMin || *radius > gasRadiusMax) {
 		return GasZone{}, errors.New("the radius is 10 to 2000 m")
+	}
+	if offset != nil && !gasOffsetOK(*offset) {
+		return GasZone{}, errors.New("the offset is -30 to +100 m")
 	}
 	state.Lock()
 	defer state.Unlock()
@@ -272,6 +279,9 @@ func EditGasZone(tag string, name *string, radius *float64, arena, group *int, a
 	resized := radius != nil && math.Round(*radius) != old.Radius
 	if resized {
 		g.Radius = math.Round(*radius)
+	}
+	if offset != nil && math.Round(*offset) != old.Offset {
+		g.Offset, resized = math.Round(*offset), true
 	}
 	if arena != nil && *arena >= 0 {
 		g.Arena = *arena
@@ -301,8 +311,14 @@ func gasIndex(tag string) int {
 	return -1
 }
 
+// gasOffsetOK is whether offset is a height the mod takes.
+func gasOffsetOK(offset float64) bool {
+	return !math.IsNaN(offset) && offset >= gasOffsetMin && offset <= gasOffsetMax
+}
+
+// gasCommand places z; the mod's y is its offset from the ground.
 func gasCommand(z GasZone) Command {
-	return Command{Action: "gasZone", Text: z.Tag, X: z.X, Z: z.Z, Value: z.Radius}
+	return Command{Action: "gasZone", Text: z.Tag, X: z.X, Y: z.Offset, Z: z.Z, Value: z.Radius}
 }
 
 // AddGasZone places a gas zone at x, z and keeps it.
@@ -422,11 +438,12 @@ func handleGasAdd(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "zone": g})
 }
 
-// handleGasEdit is PATCH /api/mod/gas/{tag} {name?, radius?, arena?, group?, x?, z?}.
+// handleGasEdit is PATCH /api/mod/gas/{tag} {name?, radius?, offset?, arena?, group?, x?, z?}.
 func handleGasEdit(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name   *string  `json:"name"`
 		Radius *float64 `json:"radius"`
+		Offset *float64 `json:"offset"`
 		Arena  *int     `json:"arena"`
 		Group  *int     `json:"group"`
 		X, Z   *float64
@@ -439,7 +456,7 @@ func handleGasEdit(w http.ResponseWriter, r *http.Request) {
 	if req.X != nil && req.Z != nil {
 		at = &[2]float64{*req.X, *req.Z}
 	}
-	g, err := EditGasZone(r.PathValue("tag"), req.Name, req.Radius, req.Arena, req.Group, at, time.Now())
+	g, err := EditGasZone(r.PathValue("tag"), req.Name, req.Radius, req.Offset, req.Arena, req.Group, at, time.Now())
 	if err != nil {
 		fail(w, http.StatusBadRequest, err.Error())
 		return

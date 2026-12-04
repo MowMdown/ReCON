@@ -1142,6 +1142,8 @@ function gasArenaSel(sel, el) {
 	if (el.dataset.opts !== opts) { el.innerHTML = opts; el.dataset.opts = opts; }
 	el.value = String(sel || 0);
 }
+// gasOffText shows an offset signed, +5 or -5 (0 bare): the sign always has room.
+function gasOffText(v) { v = Math.round(v || 0); return v > 0 ? '+' + v : String(v); }
 function gasRow(z) {
 	let r = document.querySelector('#setGas [data-gas="' + z.tag + '"]');
 	if (!r) {
@@ -1149,12 +1151,14 @@ function gasRow(z) {
 		r.className = 'zstep'; r.dataset.gas = z.tag;
 		r.innerHTML = '<span class="zgrip" draggable="true" title="Drag into a group" aria-hidden="true"></span><span class="znum"></span><div class="zsent"><span class="zpill zc-gas">Gas</span>' +
 			'<input class="zname" data-gasf="name" maxlength="40" placeholder="Gas zone name" aria-label="Gas zone name">' +
+			'<span class="w">offset</span><span class="unit gasoff"><input type="text" inputmode="numeric" data-gasf="offset" maxlength="4" title="Meters above (+) or below (-) the ground: -30 to +100" aria-label="Offset in meters, above or below the ground"></span>' +
 			'<span class="w">radius</span><span class="unit"><input type="number" data-gasf="radius" min="10" max="2000" step="5" aria-label="Radius in meters"><span>m</span></span>' +
 			'<span class="w gasar">arena</span><select data-gasf="arena" aria-label="Arena"></select><span class="w gasup"></span></div>' +
 			'<div class="ztools"><button type="button" data-gact2="show" title="Show it on the map" aria-label="Show gas zone">⌖</button><button type="button" data-gact2="del" title="Remove it from the server" aria-label="Remove gas zone">✕</button></div>';
 	}
-	const n = r.querySelector('[data-gasf="name"]'), rad = r.querySelector('[data-gasf="radius"]'), ar = r.querySelector('[data-gasf="arena"]');
+	const n = r.querySelector('[data-gasf="name"]'), off = r.querySelector('[data-gasf="offset"]'), rad = r.querySelector('[data-gasf="radius"]'), ar = r.querySelector('[data-gasf="arena"]');
 	if (document.activeElement !== n) n.value = z.name || '';
+	if (document.activeElement !== off) { off.value = gasOffText(z.offset); off.classList.remove('bad'); }
 	if (document.activeElement !== rad) rad.value = z.radius;
 	gasArenaSel(z.arena, ar);
 	ar.hidden = r.querySelector('.gasar').hidden = !gmOn() || !!z.group; // in a group: the group's arena
@@ -1214,7 +1218,16 @@ gasPanel.addEventListener('change', async e => {
 		return;
 	}
 	let path, body;
-	if (t.dataset.gasf && row) { const f = t.dataset.gasf; path = '/api/mod/gas/' + row.dataset.gas; body = { [f]: f === 'name' ? t.value : f === 'radius' ? snap5(Number(t.value)) : Number(t.value) }; }
+	if (t.dataset.gasf === 'offset' && row) {
+		// Whole meters, -30 to +100; anything else is marked and not sent.
+		const v = t.value.trim() === '' ? 0 : Number(t.value.trim());
+		const ok = Number.isInteger(v) && v >= -30 && v <= 100;
+		t.classList.toggle('bad', !ok);
+		if (!ok) { document.getElementById('setErr').textContent = 'The offset is whole meters, -30 to +100'; return; }
+		t.value = gasOffText(v);
+		path = '/api/mod/gas/' + row.dataset.gas; body = { offset: v };
+	}
+	else if (t.dataset.gasf && row) { const f = t.dataset.gasf; path = '/api/mod/gas/' + row.dataset.gas; body = { [f]: f === 'name' ? t.value : f === 'radius' ? snap5(Number(t.value)) : Number(t.value) }; }
 	else if (t.dataset.ggf && grp) { const f = t.dataset.ggf; path = '/api/mod/gas/groups/' + grp.dataset.ggroup; body = { [f]: f === 'name' ? t.value : Number(t.value) }; }
 	else return;
 	try { await api('PATCH', path, body); document.getElementById('setErr').textContent = ''; }

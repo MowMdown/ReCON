@@ -139,7 +139,7 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/mod/gas", handleGasZones)                                 // the gas zones placed from the Live Map
 	h.AddRoute("POST /api/mod/gas", handleGasAdd)                                  // {x, z, radius}: place one (kept, placed again after a restart)
 	h.AddRoute("DELETE /api/mod/gas/{tag}", handleGasRemove)                       // remove one
-	h.AddRoute("PATCH /api/mod/gas/{tag}", handleGasEdit)                          // {name?, radius?}: rename or resize one
+	h.AddRoute("PATCH /api/mod/gas/{tag}", handleGasEdit)                          // {name?, radius?, offset?}: rename, resize, raise or lower one
 	h.AddRoute("POST /api/mod/gas/settings", handleGasSettings)                    // {stockOff}: remove DayZ's static gas zones
 	h.AddRoute("POST /api/mod/gas/groups", handleGasGroupAdd)                      // {name, arena}: a gas group
 	h.AddRoute("PATCH /api/mod/gas/groups/{id}", handleGasGroupEdit)               // {name?, arena?}: rename it or tie it to an arena
