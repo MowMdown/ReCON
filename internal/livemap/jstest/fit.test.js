@@ -1,0 +1,87 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const load = require('./load');
+
+// A few items with their fit rules, as /api/mod/items gives them.
+const CAT = [
+	{ type: 'M4A1', name: 'M4-A1', kind: 'weapon', slots: ['Shoulder', 'Melee'], att: ['weaponOptics', 'weaponFlashlight'], size: [8, 3], mags: ['Mag_STANAG_30Rnd'], chamber: ['Ammo_556x45'], cap: 1 },
+	{ type: 'Mosin9130', name: 'Mosin 91/30', kind: 'weapon', slots: ['Shoulder'], size: [10, 3], chamber: ['Ammo_762x54', 'Ammo_762x54Tracer', 'Mag_CLIP762x54_5Rnd'], cap: 5 },
+	{ type: 'Mag_STANAG_30Rnd', name: '30rd Standardized Mag', kind: 'magazine', size: [1, 2], cap: 30, ammo: ['Ammo_556x45', 'Ammo_556x45Tracer'] },
+	{ type: 'Mag_CMAG_10Rnd', name: '10rd Mag-C Mag', kind: 'magazine', size: [1, 2], cap: 10, ammo: ['Ammo_556x45'] },
+	{ type: 'Ammo_762x54', name: '7.62x54mmR Rounds', kind: 'ammo', size: [1, 1], cap: 20 },
+	{ type: 'Ammo_762x54Tracer', name: '7.62x54mmR Tracer Rounds', kind: 'ammo', size: [1, 1], cap: 20 },
+	{ type: 'Mag_CLIP762x54_5Rnd', name: 'Stripper Clip', kind: 'magazine', size: [1, 1], cap: 5, ammo: ['Ammo_762x54'] },
+	{ type: 'ACOGOptic', name: 'ACOG 4x32', kind: 'item', slots: ['WeaponOptics'], size: [2, 1] },
+	{ type: 'PlateCarrierPouches', name: 'Plate Carrier Pouches', kind: 'clothing', slots: ['VestPouch'], cargo: [5, 3], size: [5, 3] },
+	{ type: 'AliceBag_Green', name: 'Field Backpack', kind: 'clothing', slots: ['Back'], cargo: [8, 8], size: [6, 7] },
+	{ type: 'TShirt_Black', name: 'T-Shirt', kind: 'clothing', slots: ['Body'], cargo: [3, 3], size: [3, 2] },
+	{ type: 'WeaponCleaningKit', name: 'Weapon Cleaning Kit', kind: 'item', size: [2, 3] },
+	{ type: 'ImprovisedSuppressor', name: 'Plastic Bottle Suppressor', kind: 'item', slots: ['suppressorImpro'], size: [3, 1] },
+	{ type: 'CargoPants_Black', name: 'Cargo Pants', kind: 'clothing', slots: ['Legs'], cargo: [5, 4], size: [4, 3] },
+	{ type: 'Battery9V', name: '9V Battery', kind: 'item', slots: ['BatteryD'], size: [1, 1] },
+	{ type: 'OffroadHatchback', name: 'Ada 4x4', kind: 'vehicle' },
+];
+
+function ctx() {
+	const c = load(['players/fit.js'], { catalog: CAT, catalogBy: Object.fromEntries(CAT.map(i => [i.type, i])) });
+	c.slotNames = { vestholster: 'Holster' };
+	return c;
+}
+
+test('fitsSlot is case-insensitive', () => {
+	const c = ctx();
+	assert.strictEqual(c.fitsSlot('ACOGOptic', 'weaponOptics'), true);
+	assert.strictEqual(c.fitsSlot('ACOGOptic', 'Back'), false);
+});
+
+test('slotItems magazine slot', () => {
+	const c = ctx();
+	assert.deepStrictEqual(c.slotItems('M4A1', 'magazine').map(t => t.type), ['Mag_STANAG_30Rnd']);
+	assert.deepStrictEqual(c.slotItems('M4A1', 'weaponOptics').map(t => t.type), ['ACOGOptic']);
+	assert.deepStrictEqual(c.bodyItems('Legs').map(t => t.type), ['CargoPants_Black']);
+});
+
+test('firstFit turns when needed', () => {
+	const c = ctx();
+	const placed = [
+		{ key: 'a', row: 0, col: 0, w: 3, h: 1 }, { key: 'b', row: 1, col: 0, w: 3, h: 1 },
+		{ key: 'c', row: 0, col: 4, w: 1, h: 1 }, { key: 'd', row: 1, col: 4, w: 1, h: 1 },
+	];
+	assert.deepStrictEqual({ ...c.firstFit(5, 4, placed, 'ImprovisedSuppressor') }, { row: 2, col: 0, flip: false });
+	assert.deepStrictEqual({ ...c.firstFit(1, 3, [], 'ImprovisedSuppressor') }, { row: 0, col: 0, flip: true });
+	assert.strictEqual(c.firstFit(2, 2, [], 'ImprovisedSuppressor'), null);
+});
+
+test('canPlace ignores the item being moved', () => {
+	const c = ctx();
+	const placed = [{ key: 'kit', row: 0, col: 0, w: 2, h: 3 }];
+	assert.strictEqual(c.canPlace(5, 4, placed, 2, 3, 0, 1, 'kit'), true);
+	assert.strictEqual(c.canPlace(5, 4, placed, 2, 3, 0, 1, null), false);
+	assert.strictEqual(c.canPlace(5, 4, placed, 2, 3, 2, 0, 'kit'), false); // past the bottom
+});
+
+test('insideItems leaves out what cannot fit either way', () => {
+	const c = ctx();
+	const types = c.insideItems('TShirt_Black').map(t => t.type);
+	assert.ok(types.includes('WeaponCleaningKit'));
+	assert.ok(types.includes('ImprovisedSuppressor'));
+	assert.ok(!types.includes('AliceBag_Green'));
+	assert.ok(!types.includes('OffroadHatchback'));
+});
+
+test('roundsFor magazines and internal magazines', () => {
+	const c = ctx();
+	assert.deepStrictEqual([...c.roundsFor('Mag_STANAG_30Rnd')], ['Ammo_556x45', 'Ammo_556x45Tracer']);
+	assert.deepStrictEqual([...c.roundsFor('Mosin9130')], ['Ammo_762x54', 'Ammo_762x54Tracer']);
+	assert.deepStrictEqual([...c.roundsFor('M4A1')], []);
+});
+
+test('sizes, cargo and slot names', () => {
+	const c = ctx();
+	assert.deepStrictEqual([...c.sizeOf('ImprovisedSuppressor', true)], [1, 3]);
+	assert.deepStrictEqual([...c.sizeOf('OffroadHatchback', false)], [1, 1]);
+	assert.deepStrictEqual([...c.cargoOf('CargoPants_Black')], [5, 4]);
+	assert.strictEqual(c.cargoOf('ACOGOptic'), null);
+	assert.strictEqual(c.slotName('VestHolster'), 'Holster');
+	assert.strictEqual(c.slotName('BatteryD'), 'BatteryD'); // the stubbed slotLabel
+});

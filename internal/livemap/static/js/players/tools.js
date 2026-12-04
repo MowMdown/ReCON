@@ -241,6 +241,7 @@ async function fetchCatalog() {
 		const d = await api('GET', '/api/mod/items');
 		if (d.complete) {
 			catalog = d.items;
+			slotNames = Object.fromEntries((d.slots || []).map(x => [x.name.toLowerCase(), x.label]));
 			groupVariants(catalog);
 			for (const it of catalog) Object.assign(it, { find: (it.label + ' ' + it.type).toLowerCase(), letter: letterOf(it) });
 			catalog.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }) || a.gi - b.gi || variantOrder(a, b));

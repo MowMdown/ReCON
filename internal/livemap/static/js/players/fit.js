@@ -1,0 +1,93 @@
+// ---- Fit rules: what goes where, from the game (recon-mod 1.1.0 on) ----
+
+// Each catalog item may carry: slots (where it can go), att (the slots it
+// has), cargo ([columns, rows] inside), size ([width, height] upright),
+// mags (a weapon's magazines), chamber (what a weapon loads directly), cap
+// (a weapon's internal rounds; a magazine's or ammo's count), ammo (a
+// magazine's rounds). Slot names match in any case.
+
+// slotNames is each slot's name in the game, by lower-case slot name
+// (set with the catalog; a var so it is shared with the page's other scripts).
+var slotNames = {};
+
+function slotName(slot) {
+	const n = slotNames[String(slot).toLowerCase()];
+	return n && n[0] !== '#' && n[0] !== '$' ? n : slotLabel(slot);
+}
+
+function lc(list) { return (list || []).map(s => s.toLowerCase()); }
+
+// fitsSlot says whether type can go in slot.
+function fitsSlot(type, slot) {
+	const it = catalogBy[type];
+	return !!it && lc(it.slots).includes(String(slot).toLowerCase());
+}
+
+// slotItems is the catalog items that fit parentType's slot: its magazine
+// slot takes only its magazines.
+function slotItems(parentType, slot) {
+	const p = catalogBy[parentType];
+	if (!p || !catalog) return [];
+	if (String(slot).toLowerCase() === 'magazine' && p.mags) return p.mags.map(t => catalogBy[t]).filter(Boolean);
+	if (!lc(p.att).includes(String(slot).toLowerCase())) return [];
+	return catalog.filter(it => fitsSlot(it.type, slot));
+}
+
+// bodyItems is the catalog items that go in one of a player's slots (Body, Back…).
+function bodyItems(slot) { return catalog ? catalog.filter(it => fitsSlot(it.type, slot)) : []; }
+
+function cargoOf(type) {
+	const it = catalogBy[type];
+	return it && it.cargo && it.cargo[0] > 0 && it.cargo[1] > 0 ? [it.cargo[0], it.cargo[1]] : null;
+}
+
+// sizeOf is type's [width, height] in a grid, turned (flip) or not.
+function sizeOf(type, flip) {
+	const it = catalogBy[type], s = it && it.size && it.size[0] > 0 && it.size[1] > 0 ? it.size : [1, 1];
+	return flip ? [s[1], s[0]] : [s[0], s[1]];
+}
+
+// insideItems is what can go inside containerType: carryable items that fit
+// its grid upright or turned.
+function insideItems(containerType) {
+	const g = cargoOf(containerType);
+	if (!g || !catalog) return [];
+	return catalog.filter(it => {
+		if (it.kind === 'vehicle' || it.kind === 'animal' || it.kind === 'infected') return false;
+		const [w, h] = sizeOf(it.type, false);
+		return (w <= g[0] && h <= g[1]) || (h <= g[0] && w <= g[1]);
+	});
+}
+
+// roundsFor is the rounds type can be filled with: a magazine's, or the
+// rounds (not clips) of a weapon with an internal magazine; else none.
+function roundsFor(type) {
+	const it = catalogBy[type];
+	if (!it) return [];
+	if (it.kind === 'magazine') return it.ammo || [];
+	if (it.kind === 'weapon' && !(it.mags && it.mags.length) && it.cap > 1)
+		return (it.chamber || []).filter(t => catalogBy[t] && catalogBy[t].kind === 'ammo');
+	return [];
+}
+
+// canPlace says whether a w × h item fits at row, col of a cols × rows grid
+// holding placed ([{key, row, col, w, h}]), leaving out the one keyed skip
+// (the item being moved).
+function canPlace(cols, rows, placed, w, h, row, col, skip) {
+	if (row < 0 || col < 0 || col + w > cols || row + h > rows) return false;
+	return !placed.some(p => (skip == null || p.key !== skip) && overlaps(p));
+	function overlaps(p) { return col < p.col + p.w && p.col < col + w && row < p.row + p.h && p.row < row + h; }
+}
+
+// firstFit is where the game would put type in the grid: the first free
+// spot scanning rows top to bottom and columns left to right, upright
+// first, then turned; null when it fits nowhere.
+function firstFit(cols, rows, placed, type) {
+	for (const flip of [false, true]) {
+		const [w, h] = sizeOf(type, flip);
+		for (let row = 0; row + h <= rows; row++)
+			for (let col = 0; col + w <= cols; col++)
+				if (canPlace(cols, rows, placed, w, h, row, col, null)) return { row, col, flip };
+	}
+	return null;
+}
