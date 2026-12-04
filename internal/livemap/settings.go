@@ -99,6 +99,8 @@ func adminNotice(c Command) string {
 		return "Stats Changed"
 	case "spawn":
 		return "Item Spawned"
+	case "equip":
+		return "Item Equipped"
 	case "restore":
 		return "Items Restored"
 	case "condition":

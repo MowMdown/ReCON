@@ -30,7 +30,7 @@ import (
 const Protocol = 1
 
 // MinMod is the oldest recon-mod this ReCON takes syncs from.
-const MinMod = "1.0.9"
+const MinMod = "1.1.0"
 
 // modAtLeast says whether the mod's version v is at least want (both
 // "1.0.3"; a version with a suffix, "1.0.3-dev", counts as its numbers).
@@ -101,6 +101,7 @@ var state struct {
 	catalog      []CatalogItem
 	catalogTotal int
 	catalogTypes map[string]CatalogItem
+	slots        []SlotName // every slot's name (from the catalog's first page)
 	// The vehicles as last sent, and when (zero: not yet this connection).
 	vehicles   []Vehicle
 	vehiclesAt time.Time
@@ -179,7 +180,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	if fresh {
 		log.Printf("recon-mod: the mod (version %s) connected (%s, %d players)", req.Mod, req.World, len(req.Players))
 		// The server may have restarted with other mods: fetch the item list again.
-		state.catalog, state.catalogTotal, state.catalogTypes = nil, 0, nil
+		state.catalog, state.catalogTotal, state.catalogTypes, state.slots = nil, 0, nil, nil
 		state.places, state.placesFor = nil, ""
 		state.tiers, state.tiersFor = nil, ""
 		state.predators, state.vehFileFor = nil, ""
@@ -409,6 +410,9 @@ func takeCatalog(req SyncRequest) {
 	if req.CatalogTotal != state.catalogTotal {
 		state.catalog, state.catalogTotal, state.catalogTypes = nil, req.CatalogTotal, nil
 	}
+	if req.CatalogAt == 0 && len(req.Slots) > 0 {
+		state.slots = req.Slots
+	}
 	if req.CatalogAt != len(state.catalog) || len(req.Catalog) == 0 || state.catalogTypes != nil {
 		return // not the entries asked for next (a resend, or out of step): asked again
 	}
@@ -431,6 +435,9 @@ func takeCatalog(req SyncRequest) {
 			state.catalogTypes[it.Type] = it
 		}
 		log.Printf("recon-mod: got the list of %d items the server can spawn", len(state.catalog))
+		if err := saveFitRules(state.catalog, state.slots); err != nil {
+			log.Printf("recon-mod: couldn't save the fit rules: %v", err)
+		}
 	}
 }
 
@@ -452,6 +459,29 @@ func Catalog(now time.Time) (items []CatalogItem, complete bool) {
 		return []CatalogItem{}, false
 	}
 	return state.catalog, true
+}
+
+// CatalogForPage is Catalog with the slots' names, for the browser: while
+// the mod isn't connected it's the copy saved when it last sent them (live
+// false), if there is one.
+func CatalogForPage(now time.Time) (items []CatalogItem, slots []SlotName, complete, live bool) {
+	state.Lock()
+	if connected(now) {
+		defer state.Unlock()
+		if state.catalogTypes == nil {
+			return []CatalogItem{}, []SlotName{}, false, true
+		}
+		if state.slots == nil {
+			return state.catalog, []SlotName{}, true, true
+		}
+		return state.catalog, state.slots, true, true
+	}
+	state.Unlock()
+	items, slots, ok := loadFitRules()
+	if !ok {
+		return []CatalogItem{}, []SlotName{}, false, false
+	}
+	return items, slots, true, false
 }
 
 // Vehicles is every vehicle on the server as the mod last sent them, and
@@ -686,7 +716,7 @@ func Commands(guid string) []CommandStatus {
 // change, with their largest values (shock, stamina and temperature are
 // read only).
 var (
-	Actions = map[string]bool{"heal": true, "dry": true, "kill": true, "teleport": true, "teleportTo": true, "back": true, "set": true, "message": true, "spawn": true, "condition": true, "restore": true,
+	Actions = map[string]bool{"heal": true, "dry": true, "kill": true, "teleport": true, "teleportTo": true, "back": true, "set": true, "message": true, "spawn": true, "equip": true, "condition": true, "restore": true,
 		"god": true, "aiIgnore": true, "freeze": true, "cure": true, "curse": true, "restoreDeath": true}
 	// Ailments a cure takes away, and the curses.
 	cures    = map[string]bool{"bleeding": true, "legs": true, "unconscious": true, "restrained": true, "illness": true}
@@ -803,6 +833,20 @@ func Queue(guid string, c Command, now time.Time) (CommandStatus, error) {
 			c.Value, c.Stat = 1, "" // whole, one at a time, in front of them
 		case "animal", "infected":
 			c.Stat = "" // on the ground in front of them
+		}
+	case "equip":
+		if state.catalogTypes == nil {
+			return CommandStatus{}, errors.New("the item list hasn't come in from the mod yet")
+		}
+		it, ok := state.catalogTypes[c.Text]
+		if !ok || it.Kind == "vehicle" || it.Kind == "animal" || it.Kind == "infected" {
+			return CommandStatus{}, errors.New(c.Text + " isn't an item that can be put on a player")
+		}
+		if c.Stat != "" && !hasSlot(it.Slots, c.Stat) {
+			return CommandStatus{}, errors.New(c.Text + " doesn't go in " + c.Stat)
+		}
+		if strings.Trim(c.Target, "0123456789") != "" {
+			return CommandStatus{}, errors.New("bad item id " + c.Target)
 		}
 	case "back":
 		prev, ok := state.previous[guid]
@@ -1105,7 +1149,7 @@ func reset() {
 	state.lastSync, state.mod, state.world, state.players = time.Time{}, "", "", nil
 	state.nextID, state.commands, state.steamSaved, state.refused = 0, nil, nil, ""
 	state.watch, state.inventory, state.previous = nil, nil, nil
-	state.catalog, state.catalogTotal, state.catalogTypes = nil, 0, nil
+	state.catalog, state.catalogTotal, state.catalogTypes, state.slots = nil, 0, nil, nil
 	state.predators, state.vehFileFor, state.lastWorld = nil, "", ""
 	state.found = nil
 	resetPlaced()
@@ -1132,4 +1176,14 @@ func (f *Flag) UnmarshalJSON(b []byte) error {
 		return fmt.Errorf("not a true/false: %s", b)
 	}
 	return nil
+}
+
+// hasSlot says whether slot is one of slots (the game's slot names, any case).
+func hasSlot(slots []string, slot string) bool {
+	for _, s := range slots {
+		if strings.EqualFold(s, slot) {
+			return true
+		}
+	}
+	return false
 }

@@ -45,6 +45,8 @@ type loadItem struct {
 	Quantity    float64    `json:"quantity,omitempty"`
 	QuantityMax float64    `json:"quantityMax,omitempty"`
 	Liquid      int        `json:"liquid,omitempty"`
+	Pos         []int      `json:"pos,omitempty"`  // in cargo: row, column, turned (0 or 1); none: anywhere free
+	Ammo        string     `json:"ammo,omitempty"` // a magazine's (or internal magazine's) rounds
 	Attachments []loadItem `json:"attachments,omitempty"`
 	Cargo       []loadItem `json:"cargo,omitempty"`
 }
@@ -57,8 +59,16 @@ type loadFileSlot struct {
 func toLoadItems(items []Item) []loadItem {
 	out := make([]loadItem, 0, len(items))
 	for _, it := range items {
-		out = append(out, loadItem{Type: it.Type, Slot: it.Slot, Quantity: it.Quantity, QuantityMax: it.QuantityMax, Liquid: it.Liquid,
-			Attachments: toLoadItems(it.Attachments), Cargo: toLoadItems(it.Cargo)})
+		li := loadItem{Type: it.Type, Slot: it.Slot, Quantity: it.Quantity, QuantityMax: it.QuantityMax, Liquid: it.Liquid, Ammo: it.Ammo,
+			Attachments: toLoadItems(it.Attachments), Cargo: toLoadItems(it.Cargo)}
+		if it.Slot == "" && it.Row >= 0 && it.Col >= 0 {
+			flip := 0
+			if it.Flip {
+				flip = 1
+			}
+			li.Pos = []int{it.Row, it.Col, flip}
+		}
+		out = append(out, li)
 	}
 	return out
 }
@@ -66,8 +76,12 @@ func toLoadItems(items []Item) []loadItem {
 func fromLoadItems(items []loadItem) []Item {
 	out := make([]Item, 0, len(items))
 	for _, it := range items {
-		out = append(out, Item{Type: it.Type, Slot: it.Slot, Quantity: it.Quantity, QuantityMax: it.QuantityMax, Liquid: it.Liquid,
-			Attachments: fromLoadItems(it.Attachments), Cargo: fromLoadItems(it.Cargo)})
+		x := Item{Type: it.Type, Slot: it.Slot, Quantity: it.Quantity, QuantityMax: it.QuantityMax, Liquid: it.Liquid, Ammo: it.Ammo,
+			Row: -1, Col: -1, Attachments: fromLoadItems(it.Attachments), Cargo: fromLoadItems(it.Cargo)}
+		if len(it.Pos) == 3 && it.Pos[0] >= 0 && it.Pos[1] >= 0 {
+			x.Row, x.Col, x.Flip = it.Pos[0], it.Pos[1], it.Pos[2] == 1
+		}
+		out = append(out, x)
 	}
 	return out
 }

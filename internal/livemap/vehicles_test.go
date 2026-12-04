@@ -13,20 +13,20 @@ import (
 
 // The deerisle item list (from the live server, 2026-11-21), plus a non-vehicle.
 var deerisle = []CatalogItem{
-	{"Boat_01_Black", "Rubber Boat", "vehicle"}, {"Boat_01_Blue", "Rubber Boat", "vehicle"}, {"Boat_01_Camo", "Rubber Boat", "vehicle"}, {"Boat_01_Orange", "Rubber Boat", "vehicle"},
-	{"CivilianSedan", "Olga 24", "vehicle"}, {"CivilianSedan_Black", "Olga 24", "vehicle"}, {"CivilianSedan_Wine", "Olga 24", "vehicle"},
-	{"Hatchback_02", "Gunter 2", "vehicle"}, {"Hatchback_02_Black", "Gunter 2", "vehicle"}, {"Hatchback_02_Blue", "Gunter 2", "vehicle"},
-	{"Motorbike_01_Blue", "Jana 50", "vehicle"}, {"Motorbike_01_Red", "Jana 50", "vehicle"}, {"Motorbike_01_Yellow", "Jana 50", "vehicle"},
-	{"Motorbike_02_Blue", "Bitrak 682", "vehicle"}, {"Motorbike_02_Green", "Bitrak 682", "vehicle"}, {"Motorbike_02_Red", "Bitrak 682", "vehicle"}, {"Motorbike_02_Yellow", "Bitrak 682", "vehicle"},
-	{"OffroadHatchback", "Ada 4x4", "vehicle"}, {"OffroadHatchback_Blue", "Ada 4x4", "vehicle"}, {"OffroadHatchback_White", "Ada 4x4", "vehicle"},
-	{"Offroad_02", "M1025", "vehicle"}, {"Offroad_02_Beige", "M1025", "vehicle"},
-	{"RFMosquito", "Mosquito MK III Helicopter", "vehicle"},
-	{"Sedan_02", "Sarka 120", "vehicle"}, {"Sedan_02_Grey", "Sarka 120", "vehicle"}, {"Sedan_02_Red", "Sarka 120", "vehicle"},
-	{"Truck_01_Covered", "M3S Covered", "vehicle"}, {"Truck_01_Covered_Blue", "M3S Covered", "vehicle"}, {"Truck_01_Covered_Orange", "M3S Covered", "vehicle"},
-	{"jmc_Boat_STAG_Black", "STAG Inflatable Boat", "vehicle"}, {"jmc_Boat_STAG_Red", "STAG Inflatable Boat", "vehicle"}, {"jmc_Boat_STAG_White", "STAG Inflatable Boat", "vehicle"},
-	{"jmc_atv_Aqua", "ATV", "vehicle"}, {"jmc_atv_Blue", "ATV", "vehicle"}, {"jmc_atv_Green", "ATV", "vehicle"}, {"jmc_atv_Grey", "ATV", "vehicle"}, {"jmc_atv_Pink", "ATV", "vehicle"}, {"jmc_atv_Purple", "ATV", "vehicle"}, {"jmc_atv_Red", "ATV", "vehicle"},
-	{"jmc_atv_STAG_Black", "STAG ATV", "vehicle"}, {"jmc_atv_STAG_Red", "STAG ATV", "vehicle"}, {"jmc_atv_STAG_White", "STAG ATV", "vehicle"},
-	{"AKM", "AKM", "weapon"},
+	{Type: "Boat_01_Black", Name: "Rubber Boat", Kind: "vehicle"}, {Type: "Boat_01_Blue", Name: "Rubber Boat", Kind: "vehicle"}, {Type: "Boat_01_Camo", Name: "Rubber Boat", Kind: "vehicle"}, {Type: "Boat_01_Orange", Name: "Rubber Boat", Kind: "vehicle"},
+	{Type: "CivilianSedan", Name: "Olga 24", Kind: "vehicle"}, {Type: "CivilianSedan_Black", Name: "Olga 24", Kind: "vehicle"}, {Type: "CivilianSedan_Wine", Name: "Olga 24", Kind: "vehicle"},
+	{Type: "Hatchback_02", Name: "Gunter 2", Kind: "vehicle"}, {Type: "Hatchback_02_Black", Name: "Gunter 2", Kind: "vehicle"}, {Type: "Hatchback_02_Blue", Name: "Gunter 2", Kind: "vehicle"},
+	{Type: "Motorbike_01_Blue", Name: "Jana 50", Kind: "vehicle"}, {Type: "Motorbike_01_Red", Name: "Jana 50", Kind: "vehicle"}, {Type: "Motorbike_01_Yellow", Name: "Jana 50", Kind: "vehicle"},
+	{Type: "Motorbike_02_Blue", Name: "Bitrak 682", Kind: "vehicle"}, {Type: "Motorbike_02_Green", Name: "Bitrak 682", Kind: "vehicle"}, {Type: "Motorbike_02_Red", Name: "Bitrak 682", Kind: "vehicle"}, {Type: "Motorbike_02_Yellow", Name: "Bitrak 682", Kind: "vehicle"},
+	{Type: "OffroadHatchback", Name: "Ada 4x4", Kind: "vehicle"}, {Type: "OffroadHatchback_Blue", Name: "Ada 4x4", Kind: "vehicle"}, {Type: "OffroadHatchback_White", Name: "Ada 4x4", Kind: "vehicle"},
+	{Type: "Offroad_02", Name: "M1025", Kind: "vehicle"}, {Type: "Offroad_02_Beige", Name: "M1025", Kind: "vehicle"},
+	{Type: "RFMosquito", Name: "Mosquito MK III Helicopter", Kind: "vehicle"},
+	{Type: "Sedan_02", Name: "Sarka 120", Kind: "vehicle"}, {Type: "Sedan_02_Grey", Name: "Sarka 120", Kind: "vehicle"}, {Type: "Sedan_02_Red", Name: "Sarka 120", Kind: "vehicle"},
+	{Type: "Truck_01_Covered", Name: "M3S Covered", Kind: "vehicle"}, {Type: "Truck_01_Covered_Blue", Name: "M3S Covered", Kind: "vehicle"}, {Type: "Truck_01_Covered_Orange", Name: "M3S Covered", Kind: "vehicle"},
+	{Type: "jmc_Boat_STAG_Black", Name: "STAG Inflatable Boat", Kind: "vehicle"}, {Type: "jmc_Boat_STAG_Red", Name: "STAG Inflatable Boat", Kind: "vehicle"}, {Type: "jmc_Boat_STAG_White", Name: "STAG Inflatable Boat", Kind: "vehicle"},
+	{Type: "jmc_atv_Aqua", Name: "ATV", Kind: "vehicle"}, {Type: "jmc_atv_Blue", Name: "ATV", Kind: "vehicle"}, {Type: "jmc_atv_Green", Name: "ATV", Kind: "vehicle"}, {Type: "jmc_atv_Grey", Name: "ATV", Kind: "vehicle"}, {Type: "jmc_atv_Pink", Name: "ATV", Kind: "vehicle"}, {Type: "jmc_atv_Purple", Name: "ATV", Kind: "vehicle"}, {Type: "jmc_atv_Red", Name: "ATV", Kind: "vehicle"},
+	{Type: "jmc_atv_STAG_Black", Name: "STAG ATV", Kind: "vehicle"}, {Type: "jmc_atv_STAG_Red", Name: "STAG ATV", Kind: "vehicle"}, {Type: "jmc_atv_STAG_White", Name: "STAG ATV", Kind: "vehicle"},
+	{Type: "AKM", Name: "AKM", Kind: "weapon"},
 }
 
 func keys[V any](m map[string]V) []string {
@@ -77,7 +77,7 @@ func TestGenerateVehicleFileDeerisle(t *testing.T) {
 }
 
 func TestGenerateVehicleFileNameClash(t *testing.T) {
-	f := GenerateVehicleFile([]CatalogItem{{"jmc_atv_STAG_Red", "STAG ATV", "vehicle"}, {"jmc_quad_STAG", "STAG Quad", "vehicle"}})
+	f := GenerateVehicleFile([]CatalogItem{{Type: "jmc_atv_STAG_Red", Name: "STAG ATV", Kind: "vehicle"}, {Type: "jmc_quad_STAG", Name: "STAG Quad", Kind: "vehicle"}})
 	if got := keys(f["vehicle"]); !reflect.DeepEqual(got, []string{"stagatv", "stagquad"}) {
 		t.Errorf("names %v", got)
 	}
@@ -122,7 +122,7 @@ func TestCatalogClassIgnoresCase(t *testing.T) {
 	setup(t)
 	now := time.Now()
 	r := syncReq()
-	r.CatalogTotal, r.CatalogAt, r.Catalog = 1, 0, []CatalogItem{{"CivilianSedan_Black", "Olga 24", "vehicle"}}
+	r.CatalogTotal, r.CatalogAt, r.Catalog = 1, 0, []CatalogItem{{Type: "CivilianSedan_Black", Name: "Olga 24", Kind: "vehicle"}}
 	Sync(r, now)
 	it, ok := CatalogClass("civiliansedan_black", now)
 	if !ok || it.Type != "CivilianSedan_Black" {
@@ -226,7 +226,7 @@ func chatCarSetup(t *testing.T) (time.Time, func(results ...Result) SyncReply) {
 	openTestDB(t)
 	now := time.Now()
 	a := PlayerState{SteamID: steamA, Name: "A", Alive: true}
-	items := []CatalogItem{{"Hatchback_02", "Gunter 2", "vehicle"}}
+	items := []CatalogItem{{Type: "Hatchback_02", Name: "Gunter 2", Kind: "vehicle"}}
 	sync := func(results ...Result) SyncReply {
 		r := syncReq(a)
 		r.CatalogTotal, r.CatalogAt, r.Catalog = len(items), 0, items
