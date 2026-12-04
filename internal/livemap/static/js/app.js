@@ -556,10 +556,20 @@ function drawZones() {
 	}
 	if (set.dm) for (const g of set.groups) for (const [kind, list] of pointsOf(g)) list.forEach((p, i) => {
 		const flag = kind === 'flags', zEditAll = zEditAllNow && !g.locked;
+		// A spawn point's dashed line to the center of its arena zone it's
+		// nearest (by buffered edge, as the server picks): the way a player faces.
+		const gz = flag ? [] : set.zones.filter(z => z.group === g.id);
+		const nearZone = (x, zz) => gz.reduce((b, z) => { const d = Math.hypot(x - z.x, zz - z.z) - z.radius * (1 + (z.buffer || 0) / 100); return !b || d < b.d ? { z, d } : b; }, null);
+		const nz = nearZone(p.x, p.z);
+		const line = nz && L.polyline([[p.z, p.x], [nz.z.z, nz.z.x]], { color: '#9aa0a6', weight: 1.5, opacity: 0.8, dashArray: '6 6', interactive: false }).addTo(zoneLayer);
 		const m = L.marker([p.z, p.x], { icon: L.divIcon({ className: 'spmark' + (g.id === dmStat.group ? '' : ' off') + (zEditAll ? ' zgrab' : ''), html: flag ? FLAG_SVG : SPAWN_SVG, iconSize: [0, 0] }),
 			keyboard: false, interactive: zEditAll, draggable: zEditAll, zIndexOffset: zEditAll ? 900 : 0, title: g.name + (flag ? ': flag point' : ': spawn point') }).addTo(zoneLayer);
 		if (zEditAll) {
-			m.on('drag', () => document.getElementById('spTrash').classList.toggle('hot', overTrash(m)));
+			m.on('drag', () => {
+				document.getElementById('spTrash').classList.toggle('hot', overTrash(m));
+				const ll = m.getLatLng(), n = line && nearZone(ll.lng, ll.lat);
+				if (n) line.setLatLngs([ll, [n.z.z, n.z.x]]);
+			});
 			m.on('dragend', e => {
 				const ll = e.target.getLatLng(), drop = overTrash(m);
 				saveSpawns(g.id, l => drop ? l.filter((_, j) => j !== i) : l.map((q, j) => j === i ? { x: ll.lng, z: ll.lat } : q), kind);

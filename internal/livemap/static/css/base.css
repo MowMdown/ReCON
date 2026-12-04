@@ -44,6 +44,9 @@ html[data-theme]:not([data-theme="default"]) {
 .prow .n { min-width: 0; }
 .prow .n b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prow .n small { color: var(--lm-muted); display: block; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Offline: the seen and played line is never cut off (no right column there). */
+.prow.off { grid-template-columns: 10px minmax(0, 1fr) 0; }
+.prow.off .n small { overflow: visible; text-overflow: clip; }
 .flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .flags span { font-size: 10.5px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--lm-line); color: var(--lm-muted); }
 .flags .r, .chip.red { border-color: #8c3b36; color: #f28b82; }
