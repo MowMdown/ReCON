@@ -369,8 +369,9 @@ function renderSpawnAt() {
 	const kind = document.getElementById('sKind').value;
 	const hits = catalog.filter(it => (!kind || it.kind === kind) && words.every(w => it.find.includes(w)));
 	const seen = {};
-	list.innerHTML = hits.length ? itemRows(hits, sSel, seen) : '<div class="empty">No item matches.</div>';
+	list.innerHTML = hits.length ? itemRows(hits, sSel, seen, words.length > 0) : '<div class="empty">No item matches.</div>';
 	list.scrollTop = 0;
+	sSel = followSel(list, sSel);
 	document.getElementById('sAZ').innerHTML = azBar(seen);
 	renderSpawnPick();
 }

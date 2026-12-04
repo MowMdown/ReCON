@@ -322,26 +322,29 @@ function renderItems() {
 	const kind = document.getElementById('spKind').value;
 	const hits = catalog.filter(it => (!kind || it.kind === kind) && words.every(w => it.find.includes(w)));
 	const seen = {};
-	list.innerHTML = hits.length ? itemRows(hits, spSel, seen) : '<div class="empty">No item matches.</div>';
+	list.innerHTML = hits.length ? itemRows(hits, spSel, seen, words.length > 0) : '<div class="empty">No item matches.</div>';
 	list.scrollTop = 0;
+	spSel = followSel(list, spSel);
 	az.innerHTML = azBar(seen);
 	renderPick();
 }
 
 // itemRows is the spawn list's rows; the first of each letter is marked
 // (and noted in seen) for the A-Z bar. A group of variants is one row with a
-// dropdown, showing the selected one, else the one last picked, else the
-// first that matches the search.
+// dropdown. While searching it shows the first variant the search matches
+// (Default when the search matches them all); else the selected one, else
+// the one last picked, else Default.
 const varPick = {};
 
-function itemRows(hits, sel, seen) {
+function itemRows(hits, sel, seen, searched) {
 	const hit = new Set(hits), done = new Set(), out = [];
 	for (const h of hits) {
 		const g = h.group;
 		if (g && done.has(g)) continue;
 		if (g) done.add(g);
 		const last = g && catalogBy[varPick[g[0].type]];
-		const it = g ? g.find(x => x.type === sel) || (last && hit.has(last) ? last : h) : h;
+		const cur = g && catalogBy[sel] && catalogBy[sel].group === g ? catalogBy[sel] : null;
+		const it = g && !searched ? [cur, last].find(x => x && hit.has(x)) || h : h;
 		const first = !seen[it.letter]; seen[it.letter] = true;
 		const attrs = ' class="sprow' + (g ? ' grp' : '') + (it.type === sel ? ' sel' : '') + '" data-type="' + esc(it.type) + '"' + (first ? ' data-first="' + it.letter + '"' : '');
 		const nm = esc(it.label) + '<small>' + esc(it.type) + '</small>', kd = '<span class="kd">' + KIND_TEXT[it.kind] + '</span>';
@@ -351,6 +354,19 @@ function itemRows(hits, sel, seen) {
 			: '<button type="button"' + attrs + '><span class="nm">' + nm + '</span>' + kd + '</button>');
 	}
 	return out.join('');
+}
+
+// followSel is the selection after a redraw: if the search shows the
+// selected item's group set to another variant, that variant (highlighted).
+function followSel(list, sel) {
+	const it = catalogBy[sel];
+	if (!it || !it.group) return sel;
+	for (const r of list.querySelectorAll('.sprow.grp')) {
+		if (catalogBy[r.dataset.type].group !== it.group) continue;
+		r.classList.add('sel');
+		return r.dataset.type;
+	}
+	return sel;
 }
 
 // onVariant calls pick(row) once a row's dropdown has changed it to another variant.
