@@ -231,17 +231,76 @@ const KIND_TEXT = { weapon: 'Weapon', magazine: 'Magazine', ammo: 'Ammo', clothi
 
 function catName(it) { return it.name && it.name[0] !== '$' ? it.name : item(it.type); }
 
+// fullName is an item's list name plus its variant: "Armband (Red)".
+function fullName(it) { return (it.label || catName(it)) + (it.group && it.variant !== 'Default' ? ' (' + it.variant + ')' : ''); }
+
 // fetchCatalog loads the item list, sorted by name, once the mod has sent all of it.
 async function fetchCatalog() {
 	if (catalog) return;
 	try {
 		const d = await api('GET', '/api/mod/items');
 		if (d.complete) {
-			catalog = d.items.map(it => Object.assign(it, { find: (catName(it) + ' ' + it.type).toLowerCase(), letter: letterOf(it) }))
-				.sort((a, b) => catName(a).localeCompare(catName(b), undefined, { sensitivity: 'base' }));
+			catalog = d.items;
+			groupVariants(catalog);
+			for (const it of catalog) Object.assign(it, { find: (it.label + ' ' + it.type).toLowerCase(), letter: letterOf(it) });
+			catalog.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }) || a.gi - b.gi || variantOrder(a, b));
 			catalogBy = Object.fromEntries(catalog.map(it => [it.type, it]));
 		}
 	} catch (e) { }
+}
+
+// groupVariants gives each item its list name (label) and joins variants of
+// one item into a group (it.group, the members in dropdown order; it.variant,
+// the dropdown's text). Variants share the class name's first word and the
+// same name: Armband_Red and Armband_Blue, CZ527 and CZ527_Black, but not
+// Mag_AKM_30Rnd and Mag_STANAG_30Rnd. Infected go by the class name's second
+// word, male and female together: ZmbF_Clerk_Normal_Blue is Clerk, Normal Blue.
+// A group whose variants can't be told apart isn't made: those stay one row each.
+function groupVariants(items) {
+	const by = new Map();
+	for (const it of items) {
+		const zmb = it.kind === 'infected' && it.type.match(/^Zmb([MF])_([^_]+)(?:_(.+))?$/i);
+		let key, rest;
+		if (zmb) {
+			it.label = zmb[2].replace(/^./, c => c.toUpperCase()).replace(/([a-z])([A-Z])/g, '$1 $2');
+			key = 'zmb|' + zmb[2].toLowerCase();
+			rest = zmb[3] || '';
+			it.sex = zmb[1].toUpperCase();
+		} else {
+			it.label = catName(it);
+			const i = it.type.indexOf('_');
+			key = (i > 0 ? it.type.slice(0, i) : it.type).toLowerCase() + '|' + it.label.toLowerCase();
+		}
+		it.rest = rest;
+		if (!by.has(key)) by.set(key, []);
+		by.get(key).push(it);
+	}
+	let gi = 0;
+	for (const g of by.values()) {
+		gi++;
+		for (const x of g) x.gi = gi; // keeps one group's members together in the list
+		if (g.length < 2) continue;
+		const zmb = g[0].sex !== undefined, both = zmb && g.some(x => x.sex !== g[0].sex);
+		let pre = '';
+		if (!zmb) { // the class names' shared start, cut back to an _ unless one of them is all of it
+			pre = g.reduce((p, x) => { let i = 0; while (i < p.length && p[i] === x.type[i]) i++; return p.slice(0, i); }, g[0].type);
+			if (!g.some(x => x.type === pre)) pre = pre.slice(0, pre.lastIndexOf('_') + 1);
+		}
+		const labels = g.map(x => {
+			const v = (zmb ? x.rest : x.type.slice(pre.length)).replace(/^_+/, '').replace(/_/g, ' ');
+			return (v ? v[0].toUpperCase() + v.slice(1) : 'Default') + (both ? (x.sex === 'F' ? ', female' : ', male') : '');
+		});
+		if (new Set(labels.map(l => l.toLowerCase())).size < labels.length) continue;
+		g.forEach((x, i) => { x.variant = labels[i]; x.group = g; });
+		g.sort(variantOrder);
+	}
+	for (const it of items) { delete it.rest; delete it.sex; }
+}
+
+// variantOrder puts Default first, then the variants A-Z.
+function variantOrder(a, b) {
+	if (!a.group || a.group !== b.group) return 0;
+	return (a.variant === 'Default' ? 0 : 1) - (b.variant === 'Default' ? 0 : 1) || a.variant.localeCompare(b.variant, undefined, { sensitivity: 'base' });
 }
 
 async function loadItems() {
@@ -254,7 +313,7 @@ async function loadItems() {
 // letterOf is an item's A-Z bar letter (# for anything but A-Z).
 const AZ = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
-function letterOf(it) { const c = (catName(it)[0] || '').toUpperCase(); return c >= 'A' && c <= 'Z' ? c : '#'; }
+function letterOf(it) { const c = (it.label[0] || '').toUpperCase(); return c >= 'A' && c <= 'Z' ? c : '#'; }
 
 function renderItems() {
 	const list = document.getElementById('spList'), az = document.getElementById('spAZ');
@@ -270,13 +329,41 @@ function renderItems() {
 }
 
 // itemRows is the spawn list's rows; the first of each letter is marked
-// (and noted in seen) for the A-Z bar.
+// (and noted in seen) for the A-Z bar. A group of variants is one row with a
+// dropdown, showing the selected one, else the one last picked, else the
+// first that matches the search.
+const varPick = {};
+
 function itemRows(hits, sel, seen) {
-	return hits.map(it => {
+	const hit = new Set(hits), done = new Set(), out = [];
+	for (const h of hits) {
+		const g = h.group;
+		if (g && done.has(g)) continue;
+		if (g) done.add(g);
+		const last = g && catalogBy[varPick[g[0].type]];
+		const it = g ? g.find(x => x.type === sel) || (last && hit.has(last) ? last : h) : h;
 		const first = !seen[it.letter]; seen[it.letter] = true;
-		return '<button type="button" class="sprow' + (it.type === sel ? ' sel' : '') + '" data-type="' + esc(it.type) + '"' + (first ? ' data-first="' + it.letter + '"' : '') + '>' +
-			'<span class="nm">' + esc(catName(it)) + '<small>' + esc(it.type) + '</small></span><span class="kd">' + KIND_TEXT[it.kind] + '</span></button>';
-	}).join('');
+		const attrs = ' class="sprow' + (g ? ' grp' : '') + (it.type === sel ? ' sel' : '') + '" data-type="' + esc(it.type) + '"' + (first ? ' data-first="' + it.letter + '"' : '');
+		const nm = esc(it.label) + '<small>' + esc(it.type) + '</small>', kd = '<span class="kd">' + KIND_TEXT[it.kind] + '</span>';
+		out.push(g
+			? '<div' + attrs + '><button type="button" class="nm">' + nm + '</button><select class="spvar" aria-label="' + esc(it.label) + ' variant">' +
+				g.map(x => '<option value="' + esc(x.type) + '"' + (x === it ? ' selected' : '') + '>' + esc(x.variant) + '</option>').join('') + '</select>' + kd + '</div>'
+			: '<button type="button"' + attrs + '><span class="nm">' + nm + '</span>' + kd + '</button>');
+	}
+	return out.join('');
+}
+
+// onVariant calls pick(row) once a row's dropdown has changed it to another variant.
+function onVariant(listId, pick) {
+	document.getElementById(listId).addEventListener('change', e => {
+		const s = e.target.closest('select.spvar');
+		if (!s) return;
+		const row = s.closest('.sprow'), it = catalogBy[s.value];
+		varPick[it.group[0].type] = s.value;
+		row.dataset.type = s.value;
+		row.querySelector('.nm small').textContent = s.value;
+		pick(row);
+	});
 }
 
 function azBar(seen) {
@@ -296,7 +383,7 @@ function renderPick() {
 	const whereEl = document.getElementById('spWhere'), where = vehicle || animal ? 'ground' : whereEl.value;
 	const WHERE_TEXT = { ground: ', on the ground in front of them', inventory: ', into their inventory (what doesn\'t fit goes on the ground)', hands: ', into their hands (they must be empty)' };
 	document.getElementById('spPick').textContent = it
-		? catName(it) + (vehicle ? ', whole (parts and fluids), 8 m in front of them' : animal ? ', on the ground 4 m in front of them' : WHERE_TEXT[where])
+		? fullName(it) + (vehicle ? ', whole (parts and fluids), 8 m in front of them' : animal ? ', on the ground 4 m in front of them' : WHERE_TEXT[where])
 		: (catalog ? catalog.length.toLocaleString() + ' items' : '');
 	// A vehicle or animal goes on the ground; a vehicle or anything for their hands, one at a time.
 	if (vehicle || animal) whereEl.value = 'ground';
@@ -312,15 +399,20 @@ document.getElementById('spFind').addEventListener('input', renderItems);
 
 document.getElementById('spKind').addEventListener('change', renderItems);
 
-document.getElementById('spList').addEventListener('click', e => {
-	const t = e.target.closest('[data-type]');
-	if (!t) return;
+function pickSpawnRow(t) {
 	spSel = t.getAttribute('data-type');
 	// Only the highlight moves: a redraw would lose the list's scroll.
 	document.querySelectorAll('#spList .sprow.sel').forEach(r => r.classList.remove('sel'));
 	t.classList.add('sel');
 	renderPick();
+}
+
+document.getElementById('spList').addEventListener('click', e => {
+	const t = e.target.closest('[data-type]');
+	if (t && !e.target.closest('select')) pickSpawnRow(t);
 });
+
+onVariant('spList', pickSpawnRow);
 
 function doSpawn() {
 	const err = document.getElementById('pErr');

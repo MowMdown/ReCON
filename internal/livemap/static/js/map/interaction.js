@@ -377,7 +377,7 @@ function renderSpawnAt() {
 
 function renderSpawnPick() {
 	const it = sSel && catalogBy[sSel], vehicle = it && it.kind === 'vehicle', cnt = document.getElementById('sCount');
-	document.getElementById('sPick').textContent = it ? catName(it) : (catalog ? catalog.length.toLocaleString() + ' items' : '');
+	document.getElementById('sPick').textContent = it ? fullName(it) : (catalog ? catalog.length.toLocaleString() + ' items' : '');
 	if (vehicle) cnt.value = 1;
 	cnt.disabled = !!vehicle;
 }
@@ -386,14 +386,19 @@ document.getElementById('sFind').addEventListener('input', renderSpawnAt);
 
 document.getElementById('sKind').addEventListener('change', renderSpawnAt);
 
-document.getElementById('sList').addEventListener('click', e => {
-	const t = e.target.closest('[data-type]');
-	if (!t) return;
+function pickSpawnAtRow(t) {
 	sSel = t.getAttribute('data-type');
 	document.querySelectorAll('#sList .sprow.sel').forEach(r => r.classList.remove('sel'));
 	t.classList.add('sel');
 	renderSpawnPick();
+}
+
+document.getElementById('sList').addEventListener('click', e => {
+	const t = e.target.closest('[data-type]');
+	if (t && !e.target.closest('select')) pickSpawnAtRow(t);
 });
+
+onVariant('sList', pickSpawnAtRow);
 
 async function doSpawnAt() {
 	const err = document.getElementById('sErr');
