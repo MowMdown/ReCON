@@ -347,7 +347,7 @@ async function pickClick(e) {
 
 // ---- Spawn here (the map's menu) ----
 
-let sAt = null, sSel = null, sFindWas = '';
+let sAt = null, sSel = null;
 
 async function openSpawnAt(x, z) {
 	sAt = { x, z }; sSel = null;
@@ -368,9 +368,8 @@ function renderSpawnAt() {
 	const words = document.getElementById('sFind').value.toLowerCase().split(/\s+/).filter(Boolean);
 	const kind = document.getElementById('sKind').value;
 	const hits = catalog.filter(it => (!kind || it.kind === kind) && words.every(w => it.find.includes(w)));
-	const seen = {}, q = words.join(' '), searched = !!q && q !== sFindWas;
-	sFindWas = q;
-	list.innerHTML = hits.length ? itemRows(hits, sSel, seen, searched) : '<div class="empty">No item matches.</div>';
+	const seen = {};
+	list.innerHTML = hits.length ? itemRows(hits, sSel, seen, words.length > 0) : '<div class="empty">No item matches.</div>';
 	list.scrollTop = 0;
 	sSel = followSel(list, sSel);
 	document.getElementById('sAZ').innerHTML = azBar(seen);

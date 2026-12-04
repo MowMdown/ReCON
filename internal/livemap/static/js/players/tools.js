@@ -225,7 +225,7 @@ document.getElementById('miniFollow').addEventListener('click', () => { mini.fol
 
 // ---- Spawn item: the catalog and giving one ----
 
-let catalog = null, catalogBy = {}, spSel = null, spFindWas = '';
+let catalog = null, catalogBy = {}, spSel = null;
 
 const KIND_TEXT = { weapon: 'Weapon', magazine: 'Magazine', ammo: 'Ammo', clothing: 'Clothing', vehicle: 'Vehicle', animal: 'Animal', infected: 'Infected', item: 'Item' };
 
@@ -321,9 +321,8 @@ function renderItems() {
 	const words = document.getElementById('spFind').value.toLowerCase().split(/\s+/).filter(Boolean);
 	const kind = document.getElementById('spKind').value;
 	const hits = catalog.filter(it => (!kind || it.kind === kind) && words.every(w => it.find.includes(w)));
-	const seen = {}, q = words.join(' '), searched = !!q && q !== spFindWas;
-	spFindWas = q;
-	list.innerHTML = hits.length ? itemRows(hits, spSel, seen, searched) : '<div class="empty">No item matches.</div>';
+	const seen = {};
+	list.innerHTML = hits.length ? itemRows(hits, spSel, seen, words.length > 0) : '<div class="empty">No item matches.</div>';
 	list.scrollTop = 0;
 	spSel = followSel(list, spSel);
 	az.innerHTML = azBar(seen);
@@ -332,21 +331,20 @@ function renderItems() {
 
 // itemRows is the spawn list's rows; the first of each letter is marked
 // (and noted in seen) for the A-Z bar. A group of variants is one row with a
-// dropdown. Right after the search text changes (searched) it shows the
-// first variant the search matches (Default when it matches them all);
-// otherwise the selected one, else the one last picked, else that first one,
-// so a variant picked in the dropdown stays through a redraw.
+// dropdown. While searching it shows the first variant the search matches
+// (Default when the search matches them all); else the selected one, else
+// the one last picked, else Default.
 const varPick = {};
 
 function itemRows(hits, sel, seen, searched) {
-	const done = new Set(), out = [];
+	const hit = new Set(hits), done = new Set(), out = [];
 	for (const h of hits) {
 		const g = h.group;
 		if (g && done.has(g)) continue;
 		if (g) done.add(g);
 		const last = g && catalogBy[varPick[g[0].type]];
 		const cur = g && catalogBy[sel] && catalogBy[sel].group === g ? catalogBy[sel] : null;
-		const it = g && !searched ? cur || last || h : h;
+		const it = g && !searched ? [cur, last].find(x => x && hit.has(x)) || h : h;
 		const first = !seen[it.letter]; seen[it.letter] = true;
 		const attrs = ' class="sprow' + (g ? ' grp' : '') + (it.type === sel ? ' sel' : '') + '" data-type="' + esc(it.type) + '"' + (first ? ' data-first="' + it.letter + '"' : '');
 		const nm = esc(it.label) + '<small>' + esc(it.type) + '</small>', kd = '<span class="kd">' + KIND_TEXT[it.kind] + '</span>';
