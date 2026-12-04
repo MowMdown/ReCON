@@ -24,10 +24,12 @@ offered.
 - Player inventory page: put an item into a player's empty or taken slot, or
   inside one of their containers.
 - Every picker only lists items that fit.
+- Inside space is drawn as the game's grid: each container's columns × rows,
+  each item a gray block over the tiles it covers, labeled (e.g. "Cleaning
+  Kit 2×3"). In loadouts items are dragged to where they go and rotated.
 
 ## Non-goals
 
-- Drawing cargo grids or choosing where inside a container an item sits.
 - Item condition, wetness, food stage, liquids: items are given pristine, as
   loadouts are today. Magazines are given full.
 - New game types. Loadouts stay deathmatch's `loadouts.json`.
@@ -84,7 +86,9 @@ resolves it:
 | `cap` | weapons: `chamberSize`; magazines and ammo: `count` | internal rounds / rounds held / stack |
 | `ammo` | magazines: `ammoItems[]` | rounds it holds |
 
-Empty fields are left out to keep the sync small. Plus one list for the
+Empty fields are left out to keep the sync small. `cargo` is columns ×
+rows as the game draws it (`itemsCargoSize[] = {6, 4}`: 6 across, 4 down);
+`size` is width × height, before any turn. Plus one list for the
 whole server: each slot name with its `CfgSlots Slot_<name> displayName`
 (e.g. `VestHolster` → "Holster"), for labels.
 
@@ -98,6 +102,12 @@ rounds. `PlateCarrierVest` att `VestHolster`, `VestPouch`, `VestGrenadeA..D`;
 `Battery9V` slot `BatteryD`. `Crowbar` slot `Backpack_1`; backpacks att
 `Backpack_1`.
 
+Live inventory (`ReCON_Item`, sent with each player) gains `flip` (the item
+is turned: width and height swapped), from its `InventoryLocation`. Without
+it a turned item can't be drawn: in a sample snapshot a 3×1 Plastic Bottle
+Suppressor sits at row 0, column 3 of 5×4 cargo pants with a battery at
+column 4, so it must stand 1×3.
+
 ### ReCON: the rules
 
 - Stored with the catalog (`CatalogItem` gains the fields); served by
@@ -110,11 +120,31 @@ rounds. `PlateCarrierVest` att `VestHolster`, `VestPouch`, `VestGrenadeA..D`;
     and S is in P's `att`; and for a weapon's magazine slot, only items in
     its `mags`;
   - a body slot (Head, Vest, Back…): items whose `slots` contain it;
-  - inside a container: any item that isn't a vehicle, animal or infected,
-    with a "may not fit" note when its size is bigger than the space or the
-    contents' sizes add up to more than it.
+  - inside a container: any item that isn't a vehicle, animal or infected
+    and whose size (either way round) fits the container's grid.
 - A weapon's magazine slot is the `mags` list; its own internal rounds come
   from `chamber` (rounds only) up to `cap`.
+
+### The grid
+
+- Drawn for every item with `cargo`: its columns × rows of tiles. Each item
+  inside is a gray block covering its tiles (width × height, swapped when
+  turned), labeled with a short name and its size; hover gives the full
+  name. Free tiles are empty.
+- Live player: read-only, from the positions and `flip` the mod sends; it
+  shows exactly what the game has.
+- Loadouts: an added item goes in the first free spot scanning rows top to
+  bottom, columns left to right, upright first, then turned; if neither
+  fits anywhere it's listed under the grid as "won't fit: dropped on the
+  ground when given". Click and drag moves an item: the tiles it would
+  cover show green where it can drop and red where it can't; pressing
+  Space while dragging turns it. Dropping on a red spot puts it back.
+  Dragging into another container's grid in the same loadout moves it
+  there if it fits.
+- Positions (row, column, turned) are saved with the loadout and the mod
+  gives each item exactly there (`CreateEntityInCargoEx` with row, col,
+  flip); a spot the game refuses falls back to best fit, then the ground.
+- Space only acts during a drag (no page-wide shortcut otherwise).
 
 ### Loadout builder (Settings › Loadouts)
 
@@ -124,15 +154,17 @@ rounds. `PlateCarrierVest` att `VestHolster`, `VestPouch`, `VestGrenadeA..D`;
   button: a picker (the spawn list's search, kind filter, variant dropdowns)
   of only the items that fit. Picking fills it.
 - An item opens as today; its attachment slots are listed, filled or empty,
-  each empty one with Add (only fitting items). Under them, "Inside" with Add
-  (any carryable item, with a count) and the size note.
+  each empty one with Add (only fitting items). Under them its grid, with
+  Add (any carryable item that fits it, with a count: each copy placed in
+  the next free spot).
 - Every filled slot and inside item has Remove; Replace is Remove then Add.
 - Magazines are given full; a magazine whose ammo list has more than one
   round type gets a round dropdown (default the first: plain before tracer).
   A weapon's mag slot offers its magazines; a weapon with no mags but
   cap > 1 gets "Loaded with" (its rounds, full).
 - Saved at once, as renames are today. Same `loadouts.json` format the mod
-  reads (the copied ones already use it).
+  reads, plus `row`, `col`, `flip` on items inside something. Copied
+  loadouts take positions from the player's live inventory.
 
 ### Player inventory page
 
@@ -157,6 +189,8 @@ rounds. `PlateCarrierVest` att `VestHolster`, `VestPouch`, `VestGrenadeA..D`;
 - Exact field names on the wire, page sizes, how slot labels are shown when
   `CfgSlots` has none (use the slot name, split at capitals).
 - Whether "Put inside" also offers the player's hands.
+- Moving items in a live player's grid (would need a mod move command):
+  not in this build; their grid is read-only.
 - Whether rounds loaded into a weapon's chamber are offered for weapons
   with magazines (default: no; the magazine fills it as the restore does).
 - Recording which mod version sends the rules, and hiding the new buttons
