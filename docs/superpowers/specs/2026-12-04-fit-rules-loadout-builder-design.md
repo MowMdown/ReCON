@@ -145,6 +145,13 @@ column 4, so it must stand 1×3.
   gives each item exactly there (`CreateEntityInCargoEx` with row, col,
   flip); a spot the game refuses falls back to best fit, then the ground.
 - Space only acts during a drag (no page-wide shortcut otherwise).
+- Touch (phones, tablets): tapping an item turns it where it stands. If the
+  turned item fits there it's saved at once. If not, it shows red and is
+  "unplaced": drag it to a spot where it fits (green) to lock it in, or tap
+  it again to turn it back to where it was. Anything else (opening another
+  item, leaving the page) also puts it back. Nothing unplaced is ever saved.
+  Touch drag works as mouse drag; a long press isn't needed. Tiles stay at
+  least 28 px on small screens; a wide grid scrolls sideways in its box.
 
 ### Loadout builder (Settings › Loadouts)
 
