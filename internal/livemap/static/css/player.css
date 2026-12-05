@@ -220,3 +220,5 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .fitrow { margin: 6px 0; }
 .givel { margin-bottom: 10px; }
 .givel select { flex: 1 1 auto; min-width: 0; }
+.ldhint { margin: 8px 2px; font-size: 12.5px; }
+h5.ldoff { color: #f28b82; }

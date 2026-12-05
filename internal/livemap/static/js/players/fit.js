@@ -94,3 +94,35 @@ function firstFit(cols, rows, placed, type) {
 
 // fitReady says whether the item list carries fit rules (recon-mod 1.1.0 on).
 function fitReady() { return !!catalog && catalog.some(it => it.slots || it.att || it.cargo); }
+
+// newItem is a loadout item of type in slot ("" inside), its rounds (ammo,
+// else the first it takes) set for a magazine or internal magazine.
+function newItem(type, slot, ammo) {
+	const it = { type, slot: slot || '', row: -1, col: -1, flip: false, attachments: [], cargo: [] };
+	const r = roundsFor(type);
+	if (r.length) it.ammo = ammo && r.includes(ammo) ? ammo : r[0];
+	return it;
+}
+
+// cargoPlaced is a loadout container's placed cargo as canPlace takes it.
+function cargoPlaced(cargo) {
+	return (cargo || []).map((x, i) => {
+		const [w, h] = sizeOf(x.type, x.flip);
+		return { key: String(i), row: x.row, col: x.col, w, h };
+	}).filter(p => p.row >= 0 && p.col >= 0);
+}
+
+// addInside puts count copies of type in container, each where the game
+// would (firstFit); a copy that fits nowhere is kept unplaced (row -1: given
+// on the ground). It returns how many didn't fit.
+function addInside(container, type, ammo, count) {
+	const g = cargoOf(container.type) || [0, 0];
+	container.cargo = container.cargo || [];
+	let left = 0;
+	for (let i = 0; i < count; i++) {
+		const it = newItem(type, '', ammo), at = firstFit(g[0], g[1], cargoPlaced(container.cargo), type);
+		if (at) Object.assign(it, at); else left++;
+		container.cargo.push(it);
+	}
+	return left;
+}

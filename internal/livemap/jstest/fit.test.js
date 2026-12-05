@@ -94,3 +94,23 @@ test('fitReady needs a catalog with rules', () => {
 	const none = load(['players/fit.js'], { catalog: null, catalogBy: {} });
 	assert.strictEqual(none.fitReady(), false);
 });
+
+test('newItem defaults rounds to the first kind', () => {
+	const c = ctx();
+	const m = c.newItem('Mag_STANAG_30Rnd', 'magazine', '');
+	assert.strictEqual(m.ammo, 'Ammo_556x45');
+	assert.strictEqual(m.row, -1);
+	assert.strictEqual(m.slot, 'magazine');
+	assert.strictEqual(c.newItem('Mag_STANAG_30Rnd', 'magazine', 'Ammo_556x45Tracer').ammo, 'Ammo_556x45Tracer');
+	assert.strictEqual(c.newItem('ACOGOptic', 'weaponOptics', '').ammo, undefined);
+});
+
+test('addInside places each copy where the game would, leftovers unplaced', () => {
+	const c = ctx();
+	const box = c.newItem('PlateCarrierPouches', 'VestPouch', '');
+	assert.strictEqual(c.addInside(box, 'WeaponCleaningKit', '', 3), 1); // 5x3: two 2x3 kits fit, the third doesn't
+	assert.deepStrictEqual(JSON.parse(JSON.stringify(box.cargo.map(x => [x.row, x.col, x.flip]))), [[0, 0, false], [0, 2, false], [-1, -1, false]]);
+	assert.strictEqual(c.addInside(box, 'ImprovisedSuppressor', '', 1), 0); // turned into the last column
+	assert.deepStrictEqual([box.cargo[3].row, box.cargo[3].col, box.cargo[3].flip], [0, 4, true]);
+	assert.strictEqual(box.cargo[3].slot, '');
+});

@@ -870,16 +870,19 @@ function ldExtra(it) {
 // Every item is given pristine, so every row has the Pristine dot.
 function ldRow(it, addr, label) { return irow('data-la="' + addr + '"', label, ldName(it.type), ldExtra(it), CONDITION[0], false); }
 function ldView(items) {
+	const fit = fitReady();
 	const path = ldAddr ? ldPath(items, ldAddr) : null;
 	if (!path) ldAddr = '';
 	if (!ldAddr) {
 		const used = new Set();
 		return SLOTS.map(([slot, label]) => {
 			const i = items.findIndex((it, j) => !used.has(j) && it.slot === slot);
-			if (i < 0) return '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">Empty</span><span class="ex"></span></div>';
+			if (i < 0) return '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">Empty</span><span class="ex">' +
+				(fit && slot !== 'Hands' ? fitBtn('add', slot, '', '') : '') + '</span></div>';
 			used.add(i);
 			return ldRow(items[i], String(i), label);
-		}).join('') + items.map((it, i) => used.has(i) ? '' : ldRow(it, String(i), it.slot ? slotLabel(it.slot) : 'Inventory')).join('');
+		}).join('') + items.map((it, i) => used.has(i) ? '' : ldRow(it, String(i), it.slot ? slotLabel(it.slot) : 'Inventory')).join('') +
+			(fit ? '' : '<div class="muted ldhint">' + (catalog ? 'To add items here, the server needs recon-mod 1.1.0 or later (it sends what fits where).' : 'Loading the item list…') + '</div>');
 	}
 	const it = path[path.length - 1], parts = ldAddr.split('/');
 	const crumbs = ['<a data-la="">Loadout</a>'].concat(path.slice(0, -1).map((x, i) => '<a data-la="' + parts.slice(0, i + 1).join('/') + '">' + esc(ldName(x.type)) + '</a>'));
@@ -887,12 +890,94 @@ function ldView(items) {
 	const facts = [['Where', esc(where)], ['Condition', '<span style="color:' + CONDITION[0][1] + '">Pristine</span>']];
 	const amt = ldMag(it) ? (it.quantityMax ? it.quantityMax + ' / ' + it.quantityMax + ' (full)' : 'Full') : it.quantityMax > 0 ? (it.quantity || 0) + ' / ' + it.quantityMax : '';
 	if (amt) facts.push([ldMag(it) ? 'Rounds' : 'Quantity', esc(amt)]);
-	const att = it.attachments || [], cargo = it.cargo || [];
+	const rounds = fit ? roundsFor(it.type) : [];
+	if (rounds.length) {
+		const cur = rounds.includes(it.ammo) ? it.ammo : rounds[0], nm = t => esc(ldName(t));
+		facts.push([ldMag(it) ? 'Filled with' : 'Loaded with', rounds.length > 1 ? '<select data-ldammo aria-label="Rounds">' +
+			rounds.map(t => '<option value="' + esc(t) + '"' + (t === cur ? ' selected' : '') + '>' + nm(t) + '</option>').join('') + '</select>' : nm(cur)]);
+	}
+	const att = it.attachments || [], cargo = it.cargo || [], parent = parts.slice(0, -1).join('/');
 	let h = '<div class="ldnav"><button type="button" class="ldback" data-ldback title="Up one level">‹ Back</button><div class="crumbs">' + crumbs.join(' › ') + '</div></div>' +
-		'<div class="idet"><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div>' + props(facts);
-	if (att.length) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + att.map((c, j) => ldRow(c, ldAddr + '/a' + j, c.slot ? slotLabel(c.slot) : 'Attached')).join('') + '</div>';
-	if (cargo.length) h += '<h5>Contents · ' + cargo.length + '</h5><div class="sub-items">' + cargo.map((c, j) => ldRow(c, ldAddr + '/c' + j, 'Cargo')).join('') + '</div>';
+		'<div class="idet"><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div>' + props(facts) +
+		'<div class="fitrow">' + (fit && it.slot && it.slot !== 'Hands' ? fitBtn('swap', it.slot, parent, path.length > 1 ? path[path.length - 2].type : '') + ' ' : '') +
+		'<button type="button" class="fitbtn" data-ldrm="' + ldAddr + '">Remove</button></div>';
+	if (!fit) {
+		if (att.length) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + att.map((c, j) => ldRow(c, ldAddr + '/a' + j, c.slot ? slotLabel(c.slot) : 'Attached')).join('') + '</div>';
+		if (cargo.length) h += '<h5>Contents · ' + cargo.length + '</h5><div class="sub-items">' + cargo.map((c, j) => ldRow(c, ldAddr + '/c' + j, 'Cargo')).join('') + '</div>';
+		return h + '</div>';
+	}
+	// Every slot the item has, filled or empty (a weapon's magazine first).
+	const c = catalogBy[it.type] || {}, slots = (c.att || []).slice(), used = new Set();
+	if (c.mags && c.mags.length) slots.unshift('magazine');
+	const slotRows = slots.map(sl => {
+		const j = att.findIndex((a, k) => !used.has(k) && String(a.slot).toLowerCase() === sl.toLowerCase());
+		if (j >= 0) used.add(j);
+		return '<div class="fitslot">' + (j >= 0 ? ldRow(att[j], ldAddr + '/a' + j, slotName(sl)) : '<div class="irow none"><span class="sl">' + esc(slotName(sl)) + '</span><span class="nm">Empty</span><span class="ex"></span></div>') +
+			fitBtn(j >= 0 ? 'swap' : 'add', sl, ldAddr, it.type) + '</div>';
+	}).join('') + att.map((a, k) => used.has(k) ? '' : ldRow(a, ldAddr + '/a' + k, a.slot ? slotName(a.slot) : 'Attached')).join('');
+	if (slotRows) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + slotRows + '</div>';
+	const g = cargoOf(it.type);
+	if (g || cargo.length) {
+		h += '<h5>Contents · ' + cargo.length + (g ? ' <span class="muted">' + g[0] + '×' + g[1] + '</span>' : '') + '</h5>';
+		if (g) h += gridHTML(ldAddr, g[0], g[1], cargo.map((x, j) => ({ key: String(j), type: x.type, label: ldName(x.type), name: ldName(x.type), row: x.row, col: x.col, flip: !!x.flip })), true) +
+			'<div class="fitrow">' + fitBtn('inside', '', ldAddr, it.type) + '</div>';
+		const placed = cargo.map((x, j) => [x, j]).filter(([x]) => g && x.row >= 0 && x.col >= 0), off = cargo.map((x, j) => [x, j]).filter(([x]) => !g || x.row < 0 || x.col < 0);
+		if (placed.length) h += '<div class="sub-items">' + placed.map(([x, j]) => ldRow(x, ldAddr + '/c' + j, 'Cargo')).join('') + '</div>';
+		if (off.length) h += (g ? '<h5 class="ldoff">Won\'t fit: dropped on the ground when given</h5>' : '') + '<div class="sub-items">' + off.map(([x, j]) => ldRow(x, ldAddr + '/c' + j, g ? 'Ground' : 'Cargo')).join('') + '</div>';
+	}
 	return h + '</div>';
+}
+
+// ldEdit changes a copy of the loadout open (change(items) edits it in
+// place) and saves it once.
+function ldEdit(change) {
+	const l = ldCur();
+	if (!l) return;
+	const items = JSON.parse(JSON.stringify(l.items || []));
+	if (change(items) === false) return;
+	ldSave({ ...l, items });
+}
+
+// ldFitAction opens the picker for a builder button (add, swap, inside):
+// of is the address of the item it goes on or in ("" the loadout itself).
+async function ldFitAction(b) {
+	const what = b.dataset.fit, slot = b.dataset.fitSlot, of = b.dataset.fitOf, type = b.dataset.fitType, sel = ldSel;
+	const items = what === 'inside' ? insideItems(type) : of === '' ? bodyItems(slot) : slotItems(type, slot);
+	const where = what === 'inside' ? 'inside ' + ldName(type) : of === '' ? (SLOT_LABEL[slot] || slotName(slot)) : slotName(slot) + ' of ' + ldName(type);
+	const r = await openFitPicker({ title: (what === 'swap' ? 'Swap ' : 'Add ') + where, items, rounds: true, count: what === 'inside' });
+	if (!r || sel !== ldSel) return;
+	ldEdit(all => {
+		const parent = of === '' ? null : (ldPath(all, of) || []).pop();
+		if (of !== '' && !parent) return false;
+		if (what === 'inside') { addInside(parent, r.type, r.ammo, r.count); return; }
+		const list = parent ? (parent.attachments = parent.attachments || []) : all, it = newItem(r.type, slot, r.ammo);
+		const j = list.findIndex(x => String(x.slot).toLowerCase() === slot.toLowerCase());
+		if (j >= 0) list[j] = it; else list.push(it); // a swap keeps its place, so addresses stay put
+	});
+}
+
+// ldRemove takes the item at addr out of the loadout, and goes up to what held it.
+function ldRemove(addr) {
+	const parts = addr.split('/'), last = parts.pop(), up = parts.join('/');
+	ldEdit(all => {
+		const p = up ? (ldPath(all, up) || []).pop() : null, list = !up ? all : p && (last[0] === 'a' ? p.attachments : p.cargo);
+		const j = +(/^\d+$/.test(last) ? last : last.slice(1));
+		if (!list || !list[j]) return false;
+		list.splice(j, 1);
+	});
+	if (ldAddr === addr || ldAddr.startsWith(addr + '/')) ldAddr = up;
+}
+
+// ldGridDrop saves an item dragged (or turned) in a container's grid; grid
+// keys are the containers' addresses.
+function ldGridDrop(d) {
+	ldEdit(all => {
+		const from = (ldPath(all, d.from) || []).pop(), to = (ldPath(all, d.grid) || []).pop();
+		if (!from || !to || !from.cargo || !from.cargo[+d.gi]) return false;
+		const it = from.cargo[+d.gi];
+		Object.assign(it, { row: d.row, col: d.col, flip: d.flip, slot: '' });
+		if (from !== to) { from.cargo.splice(+d.gi, 1); (to.cargo = to.cargo || []).push(it); }
+	});
 }
 async function ldSave(l, from) {
 	const err = document.getElementById('setErr');
@@ -945,7 +1030,18 @@ document.getElementById('ldList').addEventListener('click', e => { const r = e.t
 document.getElementById('ldPlayer').addEventListener('change', () => { document.getElementById('ldCopyBtn').disabled = !document.getElementById('ldPlayer').value || !ldCur(); });
 document.getElementById('ldSlot').addEventListener('change', e => { const l = ldCur(), v = e.target.value.trim(); if (l && v !== l.slot) ldSave({ ...l, slot: v }, l.slot); });
 document.getElementById('ldName').addEventListener('change', e => { const l = ldCur(); if (l) ldSave({ ...l, name: e.target.value.trim() }); });
+enableGridDrag(document.getElementById('ldTree'), ldGridDrop);
+document.getElementById('ldTree').addEventListener('change', e => {
+	if (!e.target.matches('[data-ldammo]')) return;
+	const addr = ldAddr, v = e.target.value;
+	ldEdit(all => { const it = (ldPath(all, addr) || []).pop(); if (!it) return false; it.ammo = v; });
+});
 document.getElementById('ldTree').addEventListener('click', e => {
+	const fb = e.target.closest('[data-fit]');
+	if (fb) { ldFitAction(fb); return; }
+	const rm = e.target.closest('[data-ldrm]');
+	if (rm) { ldRemove(rm.dataset.ldrm); return; }
+	if (e.target.closest('.cgrid, select')) return;
 	if (e.target.closest('[data-ldback]')) ldAddr = ldAddr.includes('/') ? ldAddr.slice(0, ldAddr.lastIndexOf('/')) : '';
 	else { const r = e.target.closest('[data-la]'); if (!r) return; ldAddr = r.dataset.la; }
 	showLoads();
