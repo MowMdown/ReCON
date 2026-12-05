@@ -179,8 +179,9 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	fresh := state.lastSync.IsZero() || now.Sub(state.lastSync) > staleAfter
 	if fresh {
 		log.Printf("recon-mod: the mod (version %s) connected (%s, %d players)", req.Mod, req.World, len(req.Players))
-		// The server may have restarted with other mods: fetch the item list again.
-		state.catalog, state.catalogTotal, state.catalogTypes, state.slots = nil, 0, nil, nil
+		// The item list (with its fit rules) is kept: it only changes with a
+		// game update or a mod added or removed, and then the mod's item count
+		// differs and takeCatalog fetches it again.
 		state.places, state.placesFor = nil, ""
 		state.tiers, state.tiersFor = nil, ""
 		state.predators, state.vehFileFor = nil, ""
@@ -460,7 +461,7 @@ func Catalog(now time.Time) (items []CatalogItem, complete bool) {
 
 // CatalogForPage is Catalog with the slots' names, for the browser. It is
 // kept in memory, like the loot tiers: while the mod isn't connected it's the
-// list it last sent (live false), until ReCON restarts or the mod reconnects.
+// list it last sent (live false), until ReCON restarts.
 func CatalogForPage(now time.Time) (items []CatalogItem, slots []SlotName, complete, live bool) {
 	state.Lock()
 	defer state.Unlock()

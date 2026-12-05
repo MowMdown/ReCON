@@ -177,3 +177,29 @@ func TestModItemsEmptyAfterRestart(t *testing.T) {
 		t.Fatalf("after restart: complete %v live %v, %d items", complete, live, len(items))
 	}
 }
+
+func TestReconnectKeepsCatalog(t *testing.T) {
+	fitSetup(t)
+	now := time.Now()
+	fitConnect(t, now)
+	// The server restarts with the same items: nothing is fetched again.
+	later := now.Add(time.Minute)
+	r := syncReq(PlayerState{SteamID: steamA, Name: "A", Alive: true})
+	r.CatalogTotal = len(fitCatalog)
+	reply, err := Sync(r, later)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, complete := Catalog(later); !complete || reply.CatalogNext != 0 {
+		t.Fatalf("same count: complete %v, next %d", complete, reply.CatalogNext)
+	}
+	// A mod added: the count differs, the list is fetched again.
+	r.CatalogTotal = len(fitCatalog) + 1
+	reply, err = Sync(r, later.Add(time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, complete := Catalog(later); complete || reply.CatalogNext != 1 {
+		t.Fatalf("new count: complete %v, next %d", complete, reply.CatalogNext)
+	}
+}
