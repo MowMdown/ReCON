@@ -9,6 +9,7 @@ players/dialog.js
 players/tools.js
 players/fit.js
 players/grid.js
+players/picker.js
 players/activity.js
 players/history.js
 map/interaction.js

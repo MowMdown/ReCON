@@ -121,6 +121,8 @@
 		<div class="inv"><div class="ilist" id="iList"></div><div class="idet" id="iDet"></div></div>
 		</div>
 		<div class="ppane" data-ppane="spawn" hidden>
+		<div class="inl givel"><span>Loadout</span><select id="glSel" aria-label="Loadout to give"></select>
+			<button type="button" class="go" id="glBtn" onclick="giveLoadout(this)" title="Replace everything they have with this loadout">Give</button></div>
 		<div class="form stats" id="fSpawn">
 			<div class="inl"><input id="spFind" class="grow" type="search" placeholder="Find an item by name or class" aria-label="Find an item" autocomplete="off">
 				<select id="spKind" aria-label="Kind"><option value="">All</option><option value="ammo">Ammo</option><option value="animal">Animals</option>
@@ -183,6 +185,24 @@
 </div>
 
 <!-- Spawn an item at a spot on the map -->
+<div id="fitModal" class="modal">
+	<div class="box wide" role="dialog" aria-labelledby="fitTitle">
+		<div class="dlg-head"><h2 id="fitTitle">Add</h2><button type="button" class="dlg-x" onclick="closeFit()">Close</button></div>
+		<div class="form stats">
+			<div class="inl"><input id="fitFind" class="grow" type="search" placeholder="Find an item by name or class" aria-label="Find an item" autocomplete="off">
+				<select id="fitKind" aria-label="Kind"><option value="">All</option><option value="ammo">Ammo</option>
+					<option value="clothing">Clothing</option><option value="magazine">Magazines</option><option value="item">Other items</option>
+					<option value="weapon">Weapons</option></select></div>
+			<div class="spaz" id="fitAZ" role="group" aria-label="Jump to a letter"></div>
+			<div class="splist" id="fitList"></div>
+			<div class="setfoot"><span class="muted" id="fitPick"></span>
+				<select id="fitAmmo" aria-label="Rounds" hidden></select>
+				<span id="fitCountBox" hidden><span>Count</span> <input id="fitCount" type="number" min="1" max="20" value="1" style="width:64px" aria-label="How many"></span>
+				<button type="button" class="go" onclick="doFit()">Put</button></div>
+		</div>
+		<div class="dlg-err" id="fitErr"></div>
+	</div>
+</div>
 <div id="sModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="sTitle">
 		<div class="dlg-head"><h2 id="sTitle">Spawn here</h2><span class="badge" id="sWhere"></span><button type="button" class="dlg-x" onclick="closeSpawnAt()">Close</button></div>

@@ -91,3 +91,6 @@ function firstFit(cols, rows, placed, type) {
 	}
 	return null;
 }
+
+// fitReady says whether the item list carries fit rules (recon-mod 1.1.0 on).
+function fitReady() { return !!catalog && catalog.some(it => it.slots || it.att || it.cargo); }

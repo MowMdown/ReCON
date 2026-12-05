@@ -174,6 +174,7 @@ func Start(h Host) error {
 	h.AddRoute("PUT /api/mod/loadouts/{slot}", handleLoadoutSave)         // save one ({name, items, from})
 	h.AddRoute("DELETE /api/mod/loadouts/{slot}", handleLoadoutDelete)    // remove one
 	h.AddRoute("POST /api/mod/loadouts/{slot}/copy", handleLoadoutCopy)   // an online player's inventory as that slot ({guid, name})
+	h.AddRoute("POST /api/mod/players/{guid}/loadout/{slot}", handleGiveLoadout) // replace what they have with a loadout
 	if h.AddNavLink != nil {
 		h.AddNavLink("live", "Live Map", "/live")
 	}

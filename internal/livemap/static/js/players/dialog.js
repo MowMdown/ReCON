@@ -418,8 +418,10 @@ function renderInvBody(p) {
 	const bySlot = {};
 	for (const it of items) bySlot[it.slot] = it;
 	const row = it => { const n = countIn(it); return itemRow(it, slotLabel(it.slot), n ? itemsText(n) : qty(it), it.id === invSel); };
+	const canFit = !!(p && p.alive && fitReady());
 	setHTML(list, SLOTS.map(([slot, label]) => bySlot[slot] ? row(bySlot[slot])
-		: '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">' + (inv ? 'Empty' : '…') + '</span><span class="ex"></span></div>').join('') +
+		: '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">' + (inv ? 'Empty' : '…') + '</span><span class="ex">' +
+			(canFit && inv && slot !== 'Hands' ? fitBtn('add', slot, 0, '') : '') + '</span></div>').join('') +
 		items.filter(it => SLOT_RANK[it.slot] == null).map(row).join(''));
 	if (!inv) {
 		when.textContent = Date.now() - invAsked > 10000
@@ -438,10 +440,24 @@ function renderInvBody(p) {
 		return;
 	}
 	invRoot = path[0].id;
-	setHTML(det, itemDetail(path, { rows: invRows, setCond: true }));
+	setHTML(det, itemDetail(path, { rows: invRows, setCond: true, fit: canFit }));
+}
+
+// fitAction opens the picker for a fit button (add, swap, inside) and
+// puts what is picked on the player.
+async function fitAction(b) {
+	const what = b.dataset.fit, slot = b.dataset.fitSlot, of = b.dataset.fitOf, type = b.dataset.fitType, g = selGuid;
+	const items = what === 'inside' ? insideItems(type) : of === '0' ? bodyItems(slot) : slotItems(type, slot);
+	const where = what === 'inside' ? 'inside ' + fullName(catalogBy[type] || { type }) : (of === '0' ? (SLOT_LABEL[slot] || slotName(slot)) : slotName(slot) + ' of ' + fullName(catalogBy[type] || { type }));
+	const r = await openFitPicker({ title: (what === 'swap' ? 'Swap ' : 'Add ') + where, items, rounds: true, count: what === 'inside' });
+	if (!r || g !== selGuid) return;
+	for (let i = 0; i < r.count; i++)
+		if (!await act('equip', { text: r.type, stat: what === 'inside' ? '' : slot, target: of, ammo: r.ammo })) break;
 }
 
 document.getElementById('pModal').addEventListener('click', e => {
+	const fb = e.target.closest('[data-fit]');
+	if (fb) { fitAction(fb); return; }
 	const c = e.target.closest('[data-cond]');
 	if (c) { act('condition', { text: c.dataset.condItem, value: +c.dataset.cond }); return; }
 	const p = picked(e, 'iList');
@@ -467,6 +483,7 @@ function cmdText(c) {
 			const found = detail && detail.inventory && findItem(detail.inventory.items || [], +c.text);
 			return 'Set ' + (found ? esc(itemName(found)) : 'an item') + ' to ' + (CONDITION[c.value] ? CONDITION[c.value][0].toLowerCase() : c.value);
 		}
+		case 'equip': return 'Put ' + esc(catalogBy[c.text] ? fullName(catalogBy[c.text]) : c.text) + (c.stat ? ' in ' + esc(slotName(c.stat)) : ' inside');
 		case 'spawn': return 'Spawn ' + (c.value > 1 ? c.value + ' × ' : '') + esc(catalogBy[c.text] ? fullName(catalogBy[c.text]) : c.text) + (c.stat === 'hands' ? ' in their hands' : c.stat === 'inventory' ? ' in their inventory' : '');
 		case 'weather': return (STAT_TEXT[c.stat] || esc(c.stat))[0].toUpperCase() + (STAT_TEXT[c.stat] || esc(c.stat)).slice(1) + ' → ' +
 			(c.stat === 'windSpeed' ? c.value + ' m/s' : c.stat === 'windDir' ? compass(c.value) + ' ' + c.value + '°' : Math.round(c.value * 100) + '%');

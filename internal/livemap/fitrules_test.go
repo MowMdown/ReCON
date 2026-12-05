@@ -148,3 +148,33 @@ func TestEquipNotice(t *testing.T) {
 		t.Fatalf("notice %q", got)
 	}
 }
+
+func TestGiveLoadoutQueuesRestore(t *testing.T) {
+	fitSetup(t)
+	loadoutSetup(t)
+	now := time.Now()
+	fitConnect(t, now)
+	if _, err := saveLoadout(DMLoadout{Slot: "3", Name: "Sniper", Items: []Item{{Type: "M4A1", Slot: "Shoulder", Row: -1, Col: -1}}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	give := func(slot string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/api/mod/players/"+guid(steamA)+"/loadout/"+slot, nil)
+		r.SetPathValue("guid", guid(steamA))
+		r.SetPathValue("slot", slot)
+		rec := httptest.NewRecorder()
+		handleGiveLoadout(rec, r)
+		return rec
+	}
+	if rec := give("9"); rec.Code != 404 || !strings.Contains(rec.Body.String(), "no loadout 9") {
+		t.Fatalf("unknown slot: %d %s", rec.Code, rec.Body)
+	}
+	if rec := give("3"); rec.Code != 200 {
+		t.Fatalf("give: %d %s", rec.Code, rec.Body)
+	}
+	state.Lock()
+	c := state.commands[len(state.commands)-1]
+	state.Unlock()
+	if c.Action != "restore" || !c.Clear || len(c.Items) != 1 || c.Items[0].Type != "M4A1" {
+		t.Fatalf("command %+v", c)
+	}
+}

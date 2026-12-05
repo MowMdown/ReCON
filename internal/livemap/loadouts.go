@@ -389,3 +389,21 @@ func handleLoadoutCopy(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, l)
 }
+
+// handleGiveLoadout serves POST /api/mod/players/{guid}/loadout/{slot}:
+// replace what the player has with that loadout (as deathmatch gives it).
+func handleGiveLoadout(w http.ResponseWriter, r *http.Request) {
+	slot := r.PathValue("slot")
+	c := gmGive(slot)
+	if c == nil {
+		fail(w, http.StatusNotFound, "no loadout "+slot)
+		return
+	}
+	c.Notice = "Loadout Given"
+	cs, err := Queue(r.PathValue("guid"), *c, time.Now())
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "command": cs})
+}

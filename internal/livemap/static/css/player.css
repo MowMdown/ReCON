@@ -211,3 +211,12 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .cghint { z-index: 2; pointer-events: none; border-radius: 3px; margin: 1px; }
 .cghint.ok { background: rgba(129, 201, 149, .45); border: 1px solid #81c995; }
 .cghint.bad { background: rgba(242, 139, 130, .45); border: 1px solid #f28b82; }
+#fitModal { z-index: 1200; } /* opened over the player and settings dialogs */
+.fitslot { display: flex; gap: 6px; align-items: center; }
+.fitslot > .irow { flex: 1; min-width: 0; }
+.fitbtn { flex: none; margin: 0; padding: 4px 10px; font-size: 12px; background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; cursor: pointer; min-height: 30px; }
+.fitbtn:hover { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+.irow.none .ex .fitbtn { min-height: 0; padding: 2px 8px; }
+.fitrow { margin: 6px 0; }
+.givel { margin-bottom: 10px; }
+.givel select { flex: 1 1 auto; min-width: 0; }

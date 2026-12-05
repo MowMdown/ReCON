@@ -85,3 +85,12 @@ test('sizes, cargo and slot names', () => {
 	assert.strictEqual(c.slotName('VestHolster'), 'Holster');
 	assert.strictEqual(c.slotName('BatteryD'), 'BatteryD'); // the stubbed slotLabel
 });
+
+test('fitReady needs a catalog with rules', () => {
+	const c = ctx();
+	assert.strictEqual(c.fitReady(), true);
+	const old = load(['players/fit.js'], { catalog: [{ type: 'AKM', name: 'KA-M', kind: 'weapon' }], catalogBy: {} });
+	assert.strictEqual(old.fitReady(), false);
+	const none = load(['players/fit.js'], { catalog: null, catalogBy: {} });
+	assert.strictEqual(none.fitReady(), false);
+});

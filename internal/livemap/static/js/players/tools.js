@@ -304,7 +304,30 @@ function variantOrder(a, b) {
 	return (a.variant === 'Default' ? 0 : 1) - (b.variant === 'Default' ? 0 : 1) || a.variant.localeCompare(b.variant, undefined, { sensitivity: 'base' });
 }
 
+// fillGiveLoadouts lists the loadouts in the Spawn Item tab's Give row
+// (asked for once if the settings haven't loaded them).
+async function fillGiveLoadouts() {
+	if (!lds.length) { try { lds = (await api('GET', '/api/mod/loadouts')).loadouts || []; } catch (e) { } }
+	const sel = document.getElementById('glSel');
+	const h = lds.length ? lds.map(l => '<option value="' + esc(l.slot) + '">' + esc(l.slot + (l.name ? ' · ' + l.name : '')) + '</option>').join('') : '<option value="">No loadouts</option>';
+	if (sel._h !== h) { const v = sel.value; sel.innerHTML = h; sel._h = h; if (lds.some(l => l.slot === v)) sel.value = v; }
+	document.getElementById('glBtn').disabled = !lds.length;
+}
+
+// giveLoadout replaces what the player has with the loadout picked (asks again in place).
+function giveLoadout(btn) {
+	const slot = document.getElementById('glSel').value, g = selGuid;
+	if (!slot) return;
+	inlineConfirm(btn, 'Replace all', async () => {
+		const err = document.getElementById('pErr');
+		err.textContent = '';
+		try { const d = await api('POST', '/api/mod/players/' + g + '/loadout/' + encodeURIComponent(slot)); lastBatch = d.command ? [d.command.id] : []; poll(); }
+		catch (e) { err.textContent = e.message; }
+	});
+}
+
 async function loadItems() {
+	fillGiveLoadouts();
 	if (catalog) { renderItems(); return; }
 	await fetchCatalog();
 	renderItems();
@@ -332,26 +355,29 @@ function renderItems() {
 
 // itemRows is the spawn list's rows; the first of each letter is marked
 // (and noted in seen) for the A-Z bar. A group of variants is one row with a
-// dropdown. While searching it shows the first variant the search matches
+// dropdown (allow, a Set of types, limits it to those). While searching it shows the first variant the search matches
 // (Default when the search matches them all); else the selected one, else
 // the one last picked, else Default.
 const varPick = {};
 
-function itemRows(hits, sel, seen, searched) {
+function itemRows(hits, sel, seen, searched, allow) {
 	const hit = new Set(hits), done = new Set(), out = [];
 	for (const h of hits) {
 		const g = h.group;
 		if (g && done.has(g)) continue;
 		if (g) done.add(g);
-		const last = g && catalogBy[varPick[g[0].type]];
-		const cur = g && catalogBy[sel] && catalogBy[sel].group === g ? catalogBy[sel] : null;
+		const ok = x => !allow || allow.has(x.type);
+		let last = g && catalogBy[varPick[g[0].type]];
+		let cur = g && catalogBy[sel] && catalogBy[sel].group === g ? catalogBy[sel] : null;
+		if (last && !ok(last)) last = null;
+		if (cur && !ok(cur)) cur = null;
 		const it = g && !searched ? [cur, last].find(x => x && hit.has(x)) || h : h;
 		const first = !seen[it.letter]; seen[it.letter] = true;
 		const attrs = ' class="sprow' + (g ? ' grp' : '') + (it.type === sel ? ' sel' : '') + '" data-type="' + esc(it.type) + '"' + (first ? ' data-first="' + it.letter + '"' : '');
 		const nm = esc(it.label) + '<small>' + esc(it.type) + '</small>', kd = '<span class="kd">' + KIND_TEXT[it.kind] + '</span>';
 		out.push(g
 			? '<div' + attrs + '><button type="button" class="nm">' + nm + '</button><select class="spvar" aria-label="' + esc(it.label) + ' variant">' +
-				g.map(x => '<option value="' + esc(x.type) + '"' + (x === it ? ' selected' : '') + '>' + esc(x.variant) + '</option>').join('') + '</select>' + kd + '</div>'
+				g.filter(ok).map(x => '<option value="' + esc(x.type) + '"' + (x === it ? ' selected' : '') + '>' + esc(x.variant) + '</option>').join('') + '</select>' + kd + '</div>'
 			: '<button type="button"' + attrs + '><span class="nm">' + nm + '</span>' + kd + '</button>');
 	}
 	return out.join('');
