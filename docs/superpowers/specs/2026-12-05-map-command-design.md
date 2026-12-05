@@ -17,13 +17,15 @@ player's data by a code that player got in game.
   - `!map`: both
 - The code is random, 8 characters, lowercase letters and digits without
   look-alikes (no `0 o 1 l i`). It is made on the first ask and is the same
-  for the rest of that game session: it survives server restarts (ReCON's
-  restart grace keeps the session) and ReCON restarts (stored with the
-  open session in the database). It ends when the session really ends.
-- One endpoint for ReCON-Map: a code in, only that player's live map data
-  out (name, world, x/z, heading, alive, health), or "not found" (unknown
-  or ended code) / "offline".
-- Wrong codes are rate limited per visitor.
+  for the rest of that game session, server restarts included (ReCON's
+  restart grace keeps the session). Kept in ReCON's memory only, against
+  the player: it ends when the session really ends, and a ReCON restart
+  gives everyone a new code.
+- One endpoint for ReCON-Map: a code and the visitor's IP in; only when the
+  code is that player's and the IP is their game session's IP does it
+  return that player's live map data (name, world, x/z, heading, alive,
+  health). Anything else is one error, and ReCON-Map shows an error page.
+- No rate limit: the code+IP pair is the check (user).
 
 ## Non-goals
 
@@ -50,13 +52,13 @@ player's data by a code that player got in game.
   fields like the other commands; the link field defaults to empty, e.g.
   `Your map: https://reconlink.app/{code}`. Empty link field: `!map url`
   says the map isn't set up. Placeholders: `{code}`, `{player_name}`.
-- Code stored as a column on `active_sessions` (moves with the session
-  across a restart, gone when it closes). (My call.)
+- Code in memory, keyed by the player's GUID (user); dropped when their
+  session closes for good. The code+IP pair must both match (user): a
+  player on another network (mobile data, VPN) can't use it.
 
 ## Left to the builder
 
 - Endpoint path and JSON shape (e.g. `GET /api/mod/mapcode/{code}`).
-- Rate limit: ReCON-Map passes the visitor's IP in `X-Forwarded-For`;
-  ReCON allows a few wrong codes per IP per minute, then 429.
+- How ReCON-Map passes the visitor's IP (a query parameter or header).
 - README: the `!map` row in the chat commands table, a note that ReCON-Map
   must reach ReCON privately.
