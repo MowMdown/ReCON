@@ -108,6 +108,7 @@ type PvPGroup struct {
 	Spawns []DMSpawn `json:"spawns,omitempty"` // deathmatch: where players are put in
 	Flags  []DMSpawn `json:"flags,omitempty"`  // capture the flag: where its flag poles go
 	Locked bool      `json:"locked,omitempty"` // Live Map: its zones, points and name can't be changed there
+	Off    bool      `json:"off,omitempty"`    // out of the rotation: not picked next (a match on in it finishes)
 }
 
 // DMSpawn is a deathmatch spawn point (x and z in meters; the mod puts the
@@ -770,7 +771,7 @@ func pvePunish(s PvESettings, p, killer, name string, players map[string]Player,
 			}()
 		}
 	case "drain":
-		pveQueue(killer, Command{Action: "set", Stat: "blood", Value: 2501}, now)
+		pveQueue(killer, Command{Action: "set", Stat: "blood", Value: 2600}, now)
 		pveQueue(killer, Command{Action: "set", Stat: "water", Value: 0}, now)
 		pveQueue(killer, Command{Action: "set", Stat: "energy", Value: 0}, now)
 	}
@@ -962,18 +963,39 @@ func gmArenas(s PvESettings) []PvPGroup {
 	return out
 }
 
-// gmNext is the arena after cur: the next in the list, or (random) any
-// other one.
+// gmNext is the arena after cur among those switched on (gmOn): the next
+// in the list, or (random) any other one; cur again only when it is the
+// only one on. There must be one on.
 func gmNext(s PvESettings, arenas []PvPGroup, cur int) PvPGroup {
-	i := slices.IndexFunc(arenas, func(g PvPGroup) bool { return g.ID == cur })
-	if s.DMRandom && len(arenas) > 1 {
-		j := rand.IntN(len(arenas) - 1)
-		if i >= 0 && j >= i {
-			j++
+	if s.DMRandom {
+		var others []PvPGroup
+		for _, g := range gmOn(arenas) {
+			if g.ID != cur {
+				others = append(others, g)
+			}
 		}
-		return arenas[j]
+		if len(others) > 0 {
+			return others[rand.IntN(len(others))]
+		}
 	}
-	return arenas[(i+1)%len(arenas)]
+	i := slices.IndexFunc(arenas, func(g PvPGroup) bool { return g.ID == cur })
+	for k := 1; k <= len(arenas); k++ {
+		if g := arenas[(i+k+len(arenas))%len(arenas)]; !g.Off {
+			return g
+		}
+	}
+	return arenas[0]
+}
+
+// gmOn is the arenas switched on (in the rotation).
+func gmOn(arenas []PvPGroup) []PvPGroup {
+	var out []PvPGroup
+	for _, g := range arenas {
+		if !g.Off {
+			out = append(out, g)
+		}
+	}
+	return out
 }
 
 func gmZonesOf(s PvESettings, group int) []PvPZone {
@@ -1116,15 +1138,20 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		gm.players, gm.score = map[string]*gmPlayer{}, map[string]*gmScore{}
 	}
 	arenas := gmArenas(s)
+	// none: nothing to play. With every arena switched off, a match on
+	// finishes; then the game waits for one to be switched back on.
+	none := func() bool {
+		return len(arenas) == 0 || len(gmOn(arenas)) == 0 && (gm.group == 0 || gm.phase != "match")
+	}
 	live := gm.group != 0 || len(gm.players) > 0 || len(gm.poles) > 0
-	if live && (gm.mode != s.Mode || !gameMode(s.Mode) || len(arenas) == 0) {
+	if live && (gm.mode != s.Mode || !gameMode(s.Mode) || none()) {
 		// Off, nothing to play, or another game picked: this one ends (a
 		// new one starts below, everyone joining afresh).
 		world = append(world, ctfRemovePoles(now)...)
 		gmReset()
 	}
 	gm.mode = s.Mode
-	if !gameMode(s.Mode) || len(arenas) == 0 {
+	if !gameMode(s.Mode) || none() {
 		gmArenaNow.Store(int64(gm.group))
 		gm.Unlock()
 		keepPlacedWatched(nil)

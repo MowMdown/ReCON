@@ -78,6 +78,13 @@ func TestQueueEquipChecksSlot(t *testing.T) {
 	if _, err := Queue(guid(steamA), Command{Action: "equip", Text: "PlateCarrierPouches", Target: "12x"}, now); err == nil {
 		t.Fatal("bad parent id accepted")
 	}
+	// Anything carryable goes in a player's hands; an item has no hands.
+	if _, err := Queue(guid(steamA), Command{Action: "equip", Text: "PlateCarrierHolster", Stat: "Hands", Target: "0"}, now); err != nil {
+		t.Fatalf("holster in hands: %v", err)
+	}
+	if _, err := Queue(guid(steamA), Command{Action: "equip", Text: "PlateCarrierHolster", Stat: "Hands", Target: "838914390"}, now); err == nil {
+		t.Fatal("an item's hands accepted")
+	}
 }
 
 func TestLoadItemsWithoutPos(t *testing.T) {

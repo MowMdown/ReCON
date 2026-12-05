@@ -41,6 +41,15 @@ test('slotItems magazine slot', () => {
 	assert.deepStrictEqual(c.bodyItems('Legs').map(t => t.type), ['CargoPants_Black']);
 });
 
+test('bodyItems Hands is anything carryable', () => {
+	const cat = CAT.concat([{ type: 'Animal_CanisLupus_Grey', kind: 'animal' }, { type: 'ZmbM_Soldier', kind: 'infected' }]);
+	const c = load(['players/fit.js'], { catalog: cat, catalogBy: Object.fromEntries(cat.map(i => [i.type, i])) });
+	const carry = CAT.filter(t => t.kind !== 'vehicle').map(t => t.type);
+	assert.ok(carry.length < CAT.length); // CAT has a vehicle, left out
+	assert.deepStrictEqual(c.bodyItems('Hands').map(t => t.type), carry);
+	assert.strictEqual(c.bodyItems('hands').length, carry.length);
+});
+
 test('firstFit turns when needed', () => {
 	const c = ctx();
 	const placed = [

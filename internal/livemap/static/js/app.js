@@ -218,13 +218,11 @@ function showPvE() {
 	pr.hidden = pve.mode !== 'mixed';
 	if (document.activeElement !== pr) pr.value = pve.pvpRule || 'strict';
 	document.getElementById('pveModeText').textContent = pve.mode === 'mixed' && !pve.zones.length ? 'No PvP zones yet, so it acts as PvE Only until one is drawn.' : PVE_MODE_TEXT[pve.mode] || '';
-	const dmOn = gmOn(), ctf = pve.mode === 'ctf', zonesOn = pve.mode !== 'off'; // Zones: every mode but Default; Loadouts: the games
+	const dmOn = gmOn(), ctf = pve.mode === 'ctf', zonesOn = pve.mode !== 'off'; // Zones: every mode but Default
 	document.getElementById('zonesTab').hidden = !zonesOn;
 	document.getElementById('raidTab').hidden = dmOn; // base raids aren't part of the arena games
 	if (dmOn && setTab === 'raid') showSetTab('pve');
 	document.getElementById('setPvE').classList.toggle('dm', dmOn);
-	document.getElementById('loadsTab').hidden = !dmOn;
-	if (!dmOn && setTab === 'loads') showSetTab('pve');
 	document.getElementById('setPvE').classList.toggle('off', pve.mode === 'off'); // Default: nothing acts, so only the Mode card
 	if (!zonesOn && setTab === 'zones') showSetTab('pve');
 	document.getElementById('zoneHint').textContent = dmOn ? 'Each group is an arena: its zones are the play area' + (pve.mode === 'koth' ? ' and the hill' : '') + ', and + Spawn places where players are put in.' + (ctf ? ' + Flag places a flag pole.' : '')
@@ -706,7 +704,8 @@ function showDM() {
 			r = document.createElement('div');
 			r.className = 'zstep dmarena'; r.dataset.arena = g.id;
 			r.innerHTML = '<span class="zgrip" draggable="true" title="Drag to reorder" aria-hidden="true"></span><span class="znum"></span>' +
-				'<div class="zsent"><span class="zpill"></span><span class="w dmready"></span></div><span class="dmlive" hidden>In play</span>';
+				'<div class="zsent"><span class="zpill"></span><span class="w dmready"></span></div><span class="dmlive" hidden>In play</span>' +
+				'<label class="dmon" title="In the rotation: off, it isn\'t picked next (a match on in it finishes)"><input type="checkbox" data-arenaon> On</label>';
 		}
 		if (box.children[i] !== r) box.insertBefore(r, box.children[i] || null);
 		r.querySelector('.znum').textContent = i + 1;
@@ -717,6 +716,9 @@ function showDM() {
 		r.querySelector('.dmready').textContent = (nz === 1 ? '1 zone' : nz + ' zones') + ' · ' + (ns === 1 ? '1 spawn point' : ns + ' spawn points') +
 			(ctf ? ' · ' + (nf === 1 ? '1 flag point' : nf + ' flag points') : '') + (ok ? '' : ' · not playable');
 		r.classList.toggle('off', !ok);
+		r.classList.toggle('rest', !!g.off);
+		const on = r.querySelector('[data-arenaon]');
+		if (document.activeElement !== on) on.checked = !g.off;
 	});
 	document.getElementById('dmOrderEmpty').hidden = groups.length > 0;
 	showDMStatus();
@@ -724,7 +726,8 @@ function showDM() {
 function showDMStatus() {
 	const st = dmStat, t = clock(st.left || 0), btn = document.getElementById('dmNextBtn');
 	document.querySelectorAll('#dmOrder [data-arena]').forEach(r => { r.querySelector('.dmlive').hidden = !st.group || +r.dataset.arena !== st.group; });
-	document.getElementById('dmNow').textContent = !st.group ? 'Waiting for an arena with a zone and a spawn point' + (pve.mode === 'ctf' ? ' and a flag point.' : '.')
+	const allOff = zSet().groups.length > 0 && zSet().groups.every(g => g.off);
+	document.getElementById('dmNow').textContent = !st.group ? (allOff ? 'Every arena is switched off.' : 'Waiting for an arena with a zone and a spawn point' + (pve.mode === 'ctf' ? ' and a flag point.' : '.'))
 		: st.phase === 'break' ? (st.winner ? st.winner + '. ' : '') + 'Next match in ' + t : st.name + ': ' + t + ' left';
 	btn.disabled = !st.group;
 	btn.textContent = st.phase === 'break' ? 'Start next match' : 'End match now';
@@ -751,6 +754,11 @@ async function dmEndMatch() {
 document.getElementById('setPvE').addEventListener('change', e => {
 	const t = e.target;
 	if (t.id === 'dmRandom') { savePvE({ dmRandom: t.checked }); return; }
+	if (t.dataset.arenaon !== undefined) {
+		const set = zSet(), id = +t.closest('[data-arena]').dataset.arena;
+		savePvE({ [set.gk]: set.groups.map(g => g.id === id ? { ...g, off: !t.checked } : g) });
+		return;
+	}
 	if (!t.dataset.dmnum) return;
 	const v = Number(t.value), top = Number(t.max);
 	if (!Number.isInteger(v) || v < 1 || v > top) {
@@ -878,7 +886,7 @@ function ldView(items) {
 		return SLOTS.map(([slot, label]) => {
 			const i = items.findIndex((it, j) => !used.has(j) && it.slot === slot);
 			if (i < 0) return '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">Empty</span><span class="ex">' +
-				(fit && slot !== 'Hands' ? fitBtn('add', slot, '', '') : '') + '</span></div>';
+				(fit ? fitBtn('add', slot, '', '') : '') + '</span></div>';
 			used.add(i);
 			return ldRow(items[i], String(i), label);
 		}).join('') + items.map((it, i) => used.has(i) ? '' : ldRow(it, String(i), it.slot ? slotLabel(it.slot) : 'Inventory')).join('') +
@@ -899,8 +907,8 @@ function ldView(items) {
 	const att = it.attachments || [], cargo = it.cargo || [], parent = parts.slice(0, -1).join('/');
 	let h = '<div class="ldnav"><button type="button" class="ldback" data-ldback title="Up one level">‹ Back</button><div class="crumbs">' + crumbs.join(' › ') + '</div></div>' +
 		'<div class="idet"><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div>' + props(facts) +
-		'<div class="fitrow">' + (fit && it.slot && it.slot !== 'Hands' ? fitBtn('swap', it.slot, parent, path.length > 1 ? path[path.length - 2].type : '') + ' ' : '') +
-		'<button type="button" class="fitbtn" data-ldrm="' + ldAddr + '">Remove</button></div>';
+		'<div class="fitrow">' + (fit && it.slot ? fitBtn('swap', it.slot, parent, path.length > 1 ? path[path.length - 2].type : '') + ' ' : '') +
+		'<button type="button" class="fitbtn danger" data-noicon data-ldrm="' + ldAddr + '">Remove</button></div>';
 	if (!fit) {
 		if (att.length) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + att.map((c, j) => ldRow(c, ldAddr + '/a' + j, c.slot ? slotLabel(c.slot) : 'Attached')).join('') + '</div>';
 		if (cargo.length) h += '<h5>Contents · ' + cargo.length + '</h5><div class="sub-items">' + cargo.map((c, j) => ldRow(c, ldAddr + '/c' + j, 'Cargo')).join('') + '</div>';
@@ -922,8 +930,11 @@ function ldView(items) {
 		if (g) h += gridHTML(ldAddr, g[0], g[1], cargo.map((x, j) => ({ key: String(j), type: x.type, label: ldName(x.type), name: ldName(x.type), row: x.row, col: x.col, flip: !!x.flip })), true) +
 			'<div class="fitrow">' + fitBtn('inside', '', ldAddr, it.type) + '</div>';
 		const placed = cargo.map((x, j) => [x, j]).filter(([x]) => g && x.row >= 0 && x.col >= 0), off = cargo.map((x, j) => [x, j]).filter(([x]) => !g || x.row < 0 || x.col < 0);
-		if (placed.length) h += '<div class="sub-items">' + placed.map(([x, j]) => ldRow(x, ldAddr + '/c' + j, 'Cargo')).join('') + '</div>';
-		if (off.length) h += (g ? '<h5 class="ldoff">Won\'t fit: dropped on the ground when given</h5>' : '') + '<div class="sub-items">' + off.map(([x, j]) => ldRow(x, ldAddr + '/c' + j, g ? 'Ground' : 'Cargo')).join('') + '</div>';
+		// Each with Delete, to take it out without opening it.
+		const del = (x, j, label) => '<div class="fitslot">' + ldRow(x, ldAddr + '/c' + j, label) +
+			'<button type="button" class="fitbtn danger" data-noicon data-ldrm="' + ldAddr + '/c' + j + '">Delete</button></div>';
+		if (placed.length) h += '<div class="sub-items">' + placed.map(([x, j]) => del(x, j, 'Cargo')).join('') + '</div>';
+		if (off.length) h += (g ? '<h5 class="ldoff">Won\'t fit: dropped on the ground when given</h5>' : '') + '<div class="sub-items">' + off.map(([x, j]) => del(x, j, g ? 'Ground' : 'Cargo')).join('') + '</div>';
 	}
 	return h + '</div>';
 }

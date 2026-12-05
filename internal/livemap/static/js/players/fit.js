@@ -33,8 +33,13 @@ function slotItems(parentType, slot) {
 	return catalog.filter(it => fitsSlot(it.type, slot));
 }
 
-// bodyItems is the catalog items that go in one of a player's slots (Body, Back…).
-function bodyItems(slot) { return catalog ? catalog.filter(it => fitsSlot(it.type, slot)) : []; }
+// bodyItems is the catalog items that go in one of a player's slots (Body,
+// Back…); Hands takes anything carryable.
+function bodyItems(slot) {
+	if (!catalog) return [];
+	if (String(slot).toLowerCase() === 'hands') return catalog.filter(it => it.kind !== 'vehicle' && it.kind !== 'animal' && it.kind !== 'infected');
+	return catalog.filter(it => fitsSlot(it.type, slot));
+}
 
 function cargoOf(type) {
 	const it = catalogBy[type];

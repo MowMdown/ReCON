@@ -138,8 +138,12 @@ html[data-theme]:not([data-theme="default"]) .irow, html[data-theme]:not([data-t
 @media (max-width: 760px) { .pvegrid.dm:not([hidden]) { grid-template-areas: "mode" "dmm" "dmt" "dmr" "dml"; } }
 .dmorder { display: grid; gap: 6px; }
 .dmorder:empty { display: none; }
-.dmarena { grid-template-columns: 15px 22px minmax(0, 1fr) auto; }
+.dmarena { grid-template-columns: 15px 22px minmax(0, 1fr) auto auto; }
 .dmarena.off .zsent { opacity: .6; }
+/* Switched off (out of the rotation): dimmed, still in the list. */
+.dmarena.rest .zsent, .dmarena.rest .znum { opacity: .45; }
+.dmon { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--lm-muted); cursor: pointer; white-space: nowrap; }
+.dmon input { margin: 0; }
 .dmlive { font-size: 12px; font-weight: 600; color: #a8dab5; }
 .dmlive[hidden] { display: none; }
 .dmscores { display: grid; gap: 4px; font-size: 13px; }
@@ -214,7 +218,7 @@ html[data-theme]:not([data-theme="default"]) .mapbar button.on, html[data-theme]
 html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-theme]:not([data-theme="default"]) button.on:not(.ptabs button):not(.setcond button) {
 	color: var(--color-accent) !important; border-color: var(--color-accent) !important; background: color-mix(in srgb, var(--color-accent) 12%, transparent) !important; }
 
-/* Loadouts tab (deathmatch): the list on the left, the editor on the right. */
+/* Loadouts tab: the list on the left, the editor on the right. */
 .ldpanel:not([hidden]) { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; min-height: 360px; }
 @media (max-width: 760px) { .ldpanel:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
 .ldside { display: flex; flex-direction: column; gap: 8px; }

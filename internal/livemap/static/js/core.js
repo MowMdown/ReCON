@@ -190,17 +190,18 @@ function itemDetail(path, { root, attrs = x => 'data-item="' + x.id + '"', rows,
 
 // fitBtn is a button that opens the fit picker: what (add, swap, inside),
 // the slot, and the item it goes on or in (of: its id, 0 the player; type).
+// No icon (data-noicon), so Add and Swap are the same width.
 function fitBtn(what, slot, of, type) {
-	return '<button type="button" class="fitbtn" data-fit="' + what + '" data-fit-slot="' + esc(slot || '') + '" data-fit-of="' + of + '" data-fit-type="' + esc(type || '') + '">' +
-		({ add: 'Add', swap: 'Swap', inside: 'Put inside' })[what] + '</button>';
+	return '<button type="button" class="fitbtn" data-noicon data-fit="' + what + '" data-fit-slot="' + esc(slot || '') + '" data-fit-of="' + of + '" data-fit-type="' + esc(type || '') + '">' +
+		({ add: 'Add', swap: 'Swap', inside: 'Add Item' })[what] + '</button>';
 }
 
 // fitParts is an item's slots (every one it has, filled or empty, each
-// with Add or Swap) and its inside (the grid, the list, Put inside), for a
+// with Add or Swap) and its inside (the grid, the list, Add Item), for a
 // live player's item (top: it is in one of their body slots: Swap it).
 function fitParts(it, rows, top) {
 	const c = catalogBy[it.type] || {}, att = it.attachments || [], cargo = it.cargo || [];
-	let h = top && it.slot && it.slot !== 'Hands' ? '<div class="fitrow">' + fitBtn('swap', it.slot, 0, '') + '</div>' : '';
+	let h = top && it.slot ? '<div class="fitrow">' + fitBtn('swap', it.slot, 0, '') + '</div>' : '';
 	const slots = (c.att || []).slice();
 	if (c.mags && c.mags.length) slots.unshift('magazine');
 	const used = new Set();

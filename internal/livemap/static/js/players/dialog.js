@@ -421,7 +421,7 @@ function renderInvBody(p) {
 	const canFit = !!(p && p.alive && fitReady());
 	setHTML(list, SLOTS.map(([slot, label]) => bySlot[slot] ? row(bySlot[slot])
 		: '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">' + (inv ? 'Empty' : '…') + '</span><span class="ex">' +
-			(canFit && inv && slot !== 'Hands' ? fitBtn('add', slot, 0, '') : '') + '</span></div>').join('') +
+			(canFit && inv ? fitBtn('add', slot, 0, '') : '') + '</span></div>').join('') +
 		items.filter(it => SLOT_RANK[it.slot] == null).map(row).join(''));
 	if (!inv) {
 		when.textContent = Date.now() - invAsked > 10000

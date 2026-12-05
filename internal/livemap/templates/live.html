@@ -122,7 +122,7 @@
 		</div>
 		<div class="ppane" data-ppane="spawn" hidden>
 		<div class="inl givel"><span>Loadout</span><select id="glSel" aria-label="Loadout to give"></select>
-			<button type="button" class="go" id="glBtn" onclick="giveLoadout(this)" title="Replace everything they have with this loadout">Give</button></div>
+			<button type="button" class="go" id="glBtn" onclick="giveLoadout(this)" title="Replace everything they have with this loadout">Equip</button></div>
 		<div class="form stats" id="fSpawn">
 			<div class="inl"><input id="spFind" class="grow" type="search" placeholder="Find an item by name or class" aria-label="Find an item" autocomplete="off">
 				<select id="spKind" aria-label="Kind"><option value="">All</option><option value="ammo">Ammo</option><option value="animal">Animals</option>
@@ -198,7 +198,7 @@
 			<div class="setfoot"><span class="muted" id="fitPick"></span>
 				<select id="fitAmmo" aria-label="Rounds" hidden></select>
 				<span id="fitCountBox" hidden><span>Count</span> <input id="fitCount" type="number" min="1" max="20" value="1" style="width:64px" aria-label="How many"></span>
-				<button type="button" class="go" onclick="doFit()">Put</button></div>
+				<button type="button" class="go" onclick="doFit()">Equip</button></div>
 		</div>
 		<div class="dlg-err" id="fitErr"></div>
 	</div>
@@ -281,7 +281,7 @@
 <div id="setModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Game Modes</h2></div>
-		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="loads" id="loadsTab" hidden>Loadouts</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="gas">Gas Zones</button></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="loads" id="loadsTab">Loadouts</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="gas">Gas Zones</button></div>
 		<div id="setRaid">
 		<div class="wsec first"><h3>Raid alerts <span class="muted">When part of a base is destroyed or dismantled, the owner gets a warning.</span></h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button></div>
@@ -312,7 +312,7 @@
 				<label class="pvechk"><input type="checkbox" data-punish="legs"><span>Broken legs</span><span class="muted">Both legs broken; they fall prone.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="knockout"><span>Unconscious</span><span class="muted">Knocked out; they wake up as usual.</span></label>
 				<label class="pvechk"><input type="checkbox" data-punish="ruin"><span>Ruin all gear</span><span class="muted">Everything they carry is set to Ruined.</span></label>
-				<label class="pvechk"><input type="checkbox" data-punish="drain"><span>Vampire</span><span class="muted">Blood 2501, food and water 0. Health stays.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="drain"><span>Vampire</span><span class="muted">Blood 2600, food and water 0. Health stays.</span></label>
 			</div>
 		</section>
 		<section class="pvecard pv-vic"><h3>Victim</h3>
@@ -336,7 +336,7 @@
 			<div class="pvefield"><label for="dmBreak">Break</label><span class="unit"><input id="dmBreak" type="number" min="1" max="600" step="1" data-dmnum="dmBreakSecs"><span>s</span></span><span class="muted">Between matches.</span></div>
 			<div class="pvefield"><label for="dmJoin">Join delay</label><span class="unit"><input id="dmJoin" type="number" min="1" max="60" step="1" data-dmnum="dmJoinSecs"><span>s</span></span><span class="muted">From the loadout to the teleport in.</span></div>
 		</section>
-		<section class="pvecard pv-dmr"><h3>Rotation <span class="sub">Drag to set the order. An arena needs a zone and a spawn point.</span></h3>
+		<section class="pvecard pv-dmr"><h3>Rotation <span class="sub">Drag to set the order. An arena needs a zone and a spawn point; one switched off isn't picked next.</span></h3>
 			<label class="pvechk"><input type="checkbox" id="dmRandom"><span>Randomize</span><span class="muted">A random arena each match.</span></label>
 			<div class="dmorder" id="dmOrder"></div>
 			<div class="zempty" id="dmOrderEmpty"><span class="muted">No arenas yet: add a group in the Zones tab.</span></div>

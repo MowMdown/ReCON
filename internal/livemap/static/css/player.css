@@ -215,7 +215,13 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .fitslot { display: flex; gap: 6px; align-items: center; }
 .fitslot > .irow { flex: 1; min-width: 0; }
 .fitbtn { flex: none; margin: 0; padding: 4px 10px; font-size: 12px; background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; cursor: pointer; min-height: 30px; }
+/* One width for Add, Swap, Remove and Delete (longer labels still grow). */
+.fitbtn { min-width: 68px; justify-content: center; text-align: center; }
 .fitbtn:hover { border-color: var(--lm-accent); color: var(--lm-text-hi); }
+/* Remove and Delete: red like the site's danger buttons, but with no icon,
+   so they are the same size as Swap and Add beside them. */
+.fitbtn.danger { color: var(--rc-err, #e5736b); border-color: color-mix(in srgb, var(--rc-err, #e5736b) 45%, transparent); }
+.fitbtn.danger:hover { color: var(--rc-err, #e5736b); border-color: var(--rc-err, #e5736b); background: var(--rc-err-bg, transparent); }
 .irow.none .ex .fitbtn { min-height: 0; padding: 2px 8px; }
 .fitrow { margin: 6px 0; }
 .givel { margin-bottom: 10px; }

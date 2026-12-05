@@ -902,3 +902,86 @@ func TestCaptureTheFlagCreditsTheFlagsHolder(t *testing.T) {
 		}
 	}
 }
+
+// An arena switched off stays in the list but isn't picked next, in order
+// or at random; the arena in play is left to finish its match.
+func TestGMNextSkipsOffArenas(t *testing.T) {
+	arenas := []PvPGroup{{ID: 1, Name: "A"}, {ID: 2, Name: "B", Off: true}, {ID: 3, Name: "C"}, {ID: 4, Name: "D", Off: true}}
+	s := PvESettings{Mode: pveDM}
+	for cur, want := range map[int]int{0: 1, 1: 3, 3: 1, 2: 3, 4: 1} {
+		if got := gmNext(s, arenas, cur); got.ID != want {
+			t.Errorf("after %d: got %d, want %d", cur, got.ID, want)
+		}
+	}
+	s.DMRandom = true
+	for i := 0; i < 50; i++ {
+		if got := gmNext(s, arenas, 1); got.ID != 3 {
+			t.Fatalf("random after 1: got %d, want 3 (the only other one on)", got.ID)
+		}
+		if got := gmNext(s, arenas, 2); got.ID != 1 && got.ID != 3 {
+			t.Fatalf("random after off 2: got %d", got.ID)
+		}
+	}
+	if got := gmNext(s, []PvPGroup{{ID: 1}, {ID: 2, Off: true}}, 1); got.ID != 1 {
+		t.Errorf("random with one on: got %d, want it again", got.ID)
+	}
+}
+
+func TestGMOffArenaFinishesItsMatch(t *testing.T) {
+	gmSetup(t)
+	now := time.Now()
+	a := PlayerState{SteamID: steamA, Name: "A", Alive: true, X: 1010, Z: 1000}
+	step := func(at time.Duration) {
+		t.Helper()
+		if _, err := Sync(syncReq(a), now.Add(at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setOff := func(off ...bool) {
+		pve.Lock()
+		for i := range pve.s.DMGroups {
+			pve.s.DMGroups[i].Off = off[i]
+		}
+		pve.Unlock()
+	}
+	group := func() (int, string) { gm.Lock(); defer gm.Unlock(); return gm.group, gm.phase }
+	step(0)
+	if g, ph := group(); g != 1 || ph != "match" {
+		t.Fatalf("start: %d %s", g, ph)
+	}
+	// Desert switched off mid-match: the match goes on there.
+	setOff(true, false)
+	step(time.Second)
+	if g, ph := group(); g != 1 || ph != "match" {
+		t.Fatalf("switched off in play: %d %s", g, ph)
+	}
+	gm.Lock()
+	gm.endNow = true
+	gm.Unlock()
+	step(2 * time.Second)
+	step(2*time.Second + gmDefaultBreakSecs*time.Second)
+	if g, ph := group(); g != 2 || ph != "match" {
+		t.Fatalf("next: %d %s, want Town", g, ph)
+	}
+	// Every arena off: Town finishes, then nothing starts.
+	setOff(true, true)
+	step(3*time.Second + gmDefaultBreakSecs*time.Second)
+	if g, _ := group(); g != 2 {
+		t.Fatalf("all off mid-match: %d", g)
+	}
+	gm.Lock()
+	gm.endNow = true
+	gm.Unlock()
+	end := 4*time.Second + gmDefaultBreakSecs*time.Second
+	step(end)
+	step(end + gmDefaultBreakSecs*time.Second)
+	if g, _ := group(); g != 0 {
+		t.Fatalf("all off after the break: arena %d, want none", g)
+	}
+	// One back on: it starts.
+	setOff(false, true)
+	step(end + gmDefaultBreakSecs*time.Second + time.Second)
+	if g, ph := group(); g != 1 || ph != "match" {
+		t.Fatalf("back on: %d %s", g, ph)
+	}
+}

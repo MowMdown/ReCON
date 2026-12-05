@@ -842,7 +842,12 @@ func Queue(guid string, c Command, now time.Time) (CommandStatus, error) {
 		if !ok || it.Kind == "vehicle" || it.Kind == "animal" || it.Kind == "infected" {
 			return CommandStatus{}, errors.New(c.Text + " isn't an item that can be put on a player")
 		}
-		if c.Stat != "" && !hasSlot(it.Slots, c.Stat) {
+		if strings.EqualFold(c.Stat, "hands") {
+			if strings.TrimLeft(c.Target, "0") != "" {
+				return CommandStatus{}, errors.New("only a player has hands")
+			}
+			c.Stat = "Hands" // as the mod spells it
+		} else if c.Stat != "" && !hasSlot(it.Slots, c.Stat) {
 			return CommandStatus{}, errors.New(c.Text + " doesn't go in " + c.Stat)
 		}
 		if strings.Trim(c.Target, "0123456789") != "" {
