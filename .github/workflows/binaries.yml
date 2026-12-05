@@ -1,0 +1,65 @@
+# Builds ReCON for Linux, macOS and Windows (x64 and ARM) when a v* release
+# is published, and attaches one archive per system to that release:
+#
+#   recon-<tag>-linux-amd64.tar.gz    recon-<tag>-linux-arm64.tar.gz
+#   recon-<tag>-macos-amd64.tar.gz    recon-<tag>-macos-arm64.tar.gz
+#   recon-<tag>-windows-amd64.zip     recon-<tag>-windows-arm64.zip
+#
+# Each holds the program and the @ReCON mod named in recon-mod.version. Run
+# it from the folder it's unpacked to: the database and settings go in a
+# data folder next to it (DB_PATH moves them), and @ReCON is copied there
+# for the game server. Docker is built by docker-image.yml.
+#
+# Releases whose tag doesn't start with "v" are skipped.
+
+name: Build release binaries
+
+on:
+  release:
+    types: [ published ]
+
+permissions:
+  contents: write
+
+jobs:
+  binaries:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6   # the commit the release's tag points to
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Get the bundled recon-mod
+        run: |
+          mod="$(tr -d ' \r\n' < recon-mod.version)"
+          gh release download "$mod" --repo MowMdown/ReCON-Mod --pattern ReCON-Mod.zip --dir /tmp/mod
+          unzip -q /tmp/mod/ReCON-Mod.zip -d /tmp/mod
+          test -f /tmp/mod/@ReCON/addons/ReCON.pbo
+          echo "$mod" > /tmp/mod/@ReCON/.version
+      - name: Build and attach
+        run: |
+          go mod tidy
+          version="${TAG%-release}"   # shown on every page, as in the image
+          mkdir dist
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os="${t%/*}"; arch="${t#*/}"; exe=recon; name="$os"
+            [ "$os" = windows ] && exe=recon.exe
+            [ "$os" = darwin ] && name=macos
+            dir="recon-$TAG-$name-$arch"
+            mkdir -p "dist/$dir"
+            CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+              -ldflags="-s -w -X github.com/MowMdown/ReCON/internal/web.Version=$version" \
+              -o "dist/$dir/$exe" ./cmd/recon
+            cp -r /tmp/mod/@ReCON "dist/$dir/"
+            cp LICENSE* "dist/$dir/" 2>/dev/null || true
+            if [ "$os" = windows ]; then
+              (cd dist && zip -qr "$dir.zip" "$dir")
+            else
+              tar -C dist -czf "dist/$dir.tar.gz" "$dir"
+            fi
+          done
+          gh release upload "$TAG" dist/*.tar.gz dist/*.zip --clobber

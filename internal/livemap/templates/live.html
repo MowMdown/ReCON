@@ -14,7 +14,8 @@
 <body>
 <nav>{{template "navlinks" "live"}}</nav>
 {{template "statusbar" .}}
-<div class="top"><button type="button" class="icon-btn hdrbtn" onclick="openLiveSettings()" title="Settings"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg> Settings </button><div class="worldbar"><button type="button" class="badge" id="wxBadge" hidden onclick="openWorld()" title="Change the weather and in-game time"></button><button type="button" class="badge" id="timeBadge" hidden onclick="openWorld()" title="Change the in-game time and weather"></button></div></div>
+<div class="top"><button type="button" class="icon-btn hdrbtn" onclick="openLiveSettings()" title="Game modes, zones and raid alerts"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg> Game Modes </button>
+<div class="worldbar"><button type="button" class="badge" id="wxBadge" hidden onclick="openWorld()" title="Change the weather and in-game time"></button><button type="button" class="badge" id="timeBadge" hidden onclick="openWorld()" title="Change the in-game time and weather"></button></div></div>
 <div class="live">
 	<div class="side">
 		<input id="find" type="search" placeholder="Find a player" aria-label="Find a player" autocomplete="off">
@@ -36,6 +37,7 @@
 					<button type="button" id="predBtn" onclick="togglePredators()" title="Show the bears, wolves and guard dogs">Predators</button>
 					<button type="button" id="townBtn" onclick="toggleTowns()" title="Show the map's town and place names">Towns</button>
 					<button type="button" id="gridBtn" onclick="toggleGrid()" title="Show the 1 km grid and its numbers">Grid</button>
+					<button type="button" id="zoneBtn" onclick="toggleZones()" title="Show the PvP zones" hidden>PvP Zones</button>
 					<div class="ovrow"><button type="button" id="deathBtn" onclick="toggleDeaths()" title="Show where players died">Deaths</button>
 					<select id="deathHours" aria-label="Deaths in the last" hidden><option value="1">last hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option></select></div>
 					<button type="button" id="placedBtn" class="ovhead" onclick="togglePlacedOpen()" aria-expanded="false" aria-controls="placedKinds" title="What players placed: bases, tents, storage, traps">Placed objects</button>
@@ -51,7 +53,7 @@
 				<div class="ovmenu legend" id="lgMenu" hidden data-noicon></div>
 			</div>
 			<button type="button" id="trackBtn" class="on" hidden onclick="setTrack(null)" title="Stop following"></button>
-			<button type="button" id="modeBtn" class="on" hidden onclick="setBoxMode(false)" title="Stop (Esc)"></button>
+			<button type="button" id="modeBtn" class="on" hidden onclick="modeStop()" title="Stop (Esc)"></button>
 			<button type="button" id="trailBtn" class="on" hidden onclick="clearTrail()" title="Hide the trail"></button>
 			<span class="badge pick" id="pickBanner" hidden></span>
 			<div class="mapbtns">
@@ -257,19 +259,110 @@
 
 <!-- Live map settings -->
 <div id="setModal" class="modal">
-	<div class="box" role="dialog" aria-labelledby="setTitle">
-		<div class="dlg-head"><h2 id="setTitle">Settings</h2></div>
-		<div class="wsec first"><h3>Raid alerts</h3>
-			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button>
-				<span class="muted">When a base part is destroyed or dismantled, the flag pole's owner gets a popup.</span></div>
+	<div class="box wide" role="dialog" aria-labelledby="setTitle">
+		<div class="dlg-head"><h2 id="setTitle">Game Modes</h2></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="loads" id="loadsTab" hidden>Loadouts</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="gas">Gas Zones</button></div>
+		<div id="setRaid">
+		<div class="wsec first"><h3>Raid alerts <span class="muted">When part of a base is destroyed or dismantled, the owner gets a warning.</span></h3>
+			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button></div>
 			<div class="inl"><label for="raidCool">Wait between alerts</label>
-				<input id="raidCool" class="dur" type="text" placeholder="5m" title="Seconds, or h m s such as 1m30s" autocomplete="off" spellcheck="false" onchange="saveRaidCool()">
-				<span class="muted">per flag: 1s, 1m, 1h, 1m30s, 1h5m47s</span></div>
+				<input id="raidCool" class="dur" type="text" placeholder="5m" title="Example: 1s 1m30s 1h30m30s" autocomplete="off" spellcheck="false" onchange="saveRaidCool()">
+				<span class="muted">Set a cooldown between alerts sent to the base owner. Example: 1s 1m30s 1h30m30s</span></div>
+		</div>
+		</div>
+		<div id="setPvE" class="pvegrid" hidden>
+		<section class="pvecard pv-mode"><h3>Mode</h3>
+			<div class="inl"><select id="pveMode" aria-label="Mode" onchange="savePvE()"><option value="off">Default</option><option value="pve">PvE Mode</option><option value="deathmatch">Deathmatch</option><option value="koth">King of the Hill</option><option value="ctf">Capture the Flag</option></select><select id="pveKind" aria-label="PvE mode" onchange="savePvE()" hidden><option value="strict">PvE Only</option><option value="mixed">Hybrid</option></select><select id="pvpRule" aria-label="PvP rule" onchange="savePvE()" hidden><option value="strict">Strict</option><option value="relaxed">Relaxed</option></select></div>
+			<span class="muted pvemodetext" id="pveModeText"></span>
+		</section>
+		
+		<section class="pvecard pv-alw"><h3>On PvE Kill <span class="sub">When a player outside PvP designated area kills.</span></h3>
+			<div class="pvefield"><select id="pveAlways" aria-label="On kill" onchange="savePvE()"><option value="">Nothing</option><option value="punish">Punish</option><option value="freeze">Frozen</option><option value="kick">Kick</option><option value="ban">Ban</option></select></div>
+			<span class="muted pvemodetext" id="pvePunishNone" hidden>No punishments checked, so nothing happens.</span>
+			<div class="pvesub" id="pveKickBan" hidden>
+				<div class="pvefield"><label for="pveReason">Reason</label>
+					<input id="pveReason" maxlength="200" placeholder="PvP is against server rules" autocomplete="off" onchange="savePvE()"></div>
+				<div class="pvefield" id="pveBanRow"><label for="pveBan">Duration</label>
+					<span class="unit"><input id="pveBan" type="number" min="0" max="525600" step="1" onchange="savePvE()"><span>min</span></span><span class="muted">0 = permanent</span></div>
+			</div>
+		</section>
+		<section class="pvecard pv-pun"><h3>Punishment <span class="sub">A player who kills another where PvP isn't allowed gets one punishment per kill, picked at random from the checked ones. Check only one to always give that one. Hits alone aren't punished here (see Attacker).</span></h3>
+			<div class="pvelist" id="pvePunish">
+				<label class="pvechk"><input type="checkbox" data-punish="kill"><span>Instant death</span><span class="muted">Killed on the spot.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="legs"><span>Broken legs</span><span class="muted">Both legs broken; they fall prone.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="knockout"><span>Unconscious</span><span class="muted">Knocked out; they wake up as usual.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="ruin"><span>Ruin all gear</span><span class="muted">Everything they carry is set to Ruined.</span></label>
+				<label class="pvechk"><input type="checkbox" data-punish="drain"><span>Vampire</span><span class="muted">Blood 2501, food and water 0. Health stays.</span></label>
+			</div>
+		</section>
+		<section class="pvecard pv-vic"><h3>Victim</h3>
+			<div class="pvelist">
+				<label class="pvechk stack"><input type="checkbox" data-pveflag="teleport"><span>Teleport</span><span class="muted">Send victim back to their death location when killed in PvE area by survivor.</span></label>
+			</div>
+		</section>
+		<section class="pvecard pv-att"><h3>Attacker</h3>
+			<div class="pvelist">
+				<label class="pvechk stack"><input type="checkbox" data-pveflag="hitWarnings"><span>Hit warnings</span><span class="muted">Warning message sent to survivor who attacks in PvE areas.</span></label>
+				<label class="pvechk stack"><input type="checkbox" data-pveflag="bleed"><span>Apply cuts</span><span class="muted">Survivor receives cuts for attacks on other players in PvE areas.</span></label>
+			</div>
+		</section>
+		<section class="pvecard pv-dmm"><h3>Match <span class="sub" id="dmNow"></span></h3>
+			<div class="dmscores" id="dmScores"></div>
+			<span class="muted" id="dmNoKills">No kills yet.</span>
+			<div class="inl"><button type="button" id="dmNextBtn" onclick="dmEndMatch()">End match now</button></div>
+		</section>
+		<section class="pvecard pv-dmt"><h3>Times</h3>
+			<div class="pvefield"><label for="dmMatch">Match</label><span class="unit"><input id="dmMatch" type="number" min="1" max="180" step="1" data-dmnum="dmMatchMins"><span>min</span></span></div>
+			<div class="pvefield"><label for="dmBreak">Break</label><span class="unit"><input id="dmBreak" type="number" min="1" max="600" step="1" data-dmnum="dmBreakSecs"><span>s</span></span><span class="muted">Between matches.</span></div>
+			<div class="pvefield"><label for="dmJoin">Join delay</label><span class="unit"><input id="dmJoin" type="number" min="1" max="60" step="1" data-dmnum="dmJoinSecs"><span>s</span></span><span class="muted">From the loadout to the teleport in.</span></div>
+		</section>
+		<section class="pvecard pv-dmr"><h3>Rotation <span class="sub">Drag to set the order. An arena needs a zone and a spawn point.</span></h3>
+			<label class="pvechk"><input type="checkbox" id="dmRandom"><span>Randomize</span><span class="muted">A random arena each match.</span></label>
+			<div class="dmorder" id="dmOrder"></div>
+			<div class="zempty" id="dmOrderEmpty"><span class="muted">No arenas yet: add a group in the Zones tab.</span></div>
+		</section>
+		<section class="pvecard pv-dml"><h3>Loadouts <span class="sub">Players get one at random when they join; !loadout swaps it.</span></h3>
+			<div class="inl"><span class="muted" id="dmLoads"></span><button type="button" onclick="showSetTab('loads')">Manage loadouts</button></div>
+		</section>
+		</div>
+		<div id="setZones" class="zpanel" hidden>
+			<p class="muted zhint" id="zoneHint"></p>
+			<div class="zempty" id="pveZoneEmpty"><span class="muted" id="zoneEmptyText"></span></div>
+			<div id="pveZoneGroups"></div>
+			<div class="zlist" id="pveZoneList"></div>
+			<label class="pvechk zopts" id="zoneNoticeOpt"><input type="checkbox" data-pveflag="zoneNotices"><span>Zone notices</span><span class="muted">A popup when a player enters a zone, and when they leave its buffer. With no buffer, 10 s apart at most.</span></label>
+		</div>
+		<div id="setGas" class="zpanel" hidden>
+			<p class="muted zhint">Gas zones ReCON places. They're kept and placed again after a server restart. One tied to an arena (or in a group tied to one) is up only while that arena is played.</p>
+			<div class="zempty" id="gasEmpty"><span class="muted">No gas zones yet: + Place gas zone, then click its center and its edge on the map.</span></div>
+			<div id="gasGroups"></div>
+			<div class="zlist" id="gasList"></div>
+			<label class="pvechk wide zopts"><input type="checkbox" id="gasStockOff"><span>Disable Static Gas Zones</span><span class="muted">- to disable dynamic gas zones, edit the server mission files</span></label>
+		</div>
+		<div id="setLoads" class="ldpanel" hidden>
+			<div class="ldside">
+				<div class="ldlist" id="ldList"></div>
+				<div class="zempty" id="ldEmpty"><span class="muted">No loadouts yet.</span></div>
+				<button type="button" onclick="ldNew()">+ New loadout</button>
+				<div class="ldcopy"><span class="muted">Copy what an online player wears and carries into the loadout picked:</span>
+					<div class="inl"><select id="ldPlayer" class="grow" aria-label="Player to copy"></select><button type="button" id="ldCopyBtn" onclick="ldCopy()">Copy</button></div></div>
+				<span class="muted ldfile" id="ldFile"></span>
+			</div>
+			<div class="ldmain">
+				<div class="ldnone muted" id="ldNone">Pick a loadout, or make a new one.</div>
+				<div id="ldEdit" hidden>
+					<div class="ldhead"><label class="ldnum">#<input id="ldSlot" type="number" min="1" max="99" step="1" aria-label="Loadout number"></label>
+						<input id="ldName" class="grow" maxlength="40" placeholder="Name, e.g. Sniper" aria-label="Loadout name" autocomplete="off">
+						<span class="muted" id="ldCount"></span></div>
+					<div class="ldtree" id="ldTree"></div>
+				</div>
+			</div>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
-		<div class="dfoot"><span></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
+		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><span class="zfoot" id="gasFoot" hidden><button type="button" onclick="startGas()" title="Click the center on the map, then the edge">+ Place gas zone</button><button type="button" onclick="addGasGroup()">+ Add group</button></span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
 	</div>
 </div>
+
 
 <script src="/live/static/live.js"></script>
 </body>

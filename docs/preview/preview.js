@@ -406,7 +406,7 @@
 
 	var routes = [
 		['GET', /^\/health$/, function () { return json({ ok: true }); }],
-		['GET', /^\/api\/status$/, function () { return json({ ok: true, rcon: 'connected' }); }],
+		['GET', /^\/api\/status$/, function () { return json({ ok: true, rcon: 'connected', modConnected: true, version: 'preview', mod: '1.0.9' }); }],
 
 		['GET', /^\/api\/players$/, function () {
 			var on = online();

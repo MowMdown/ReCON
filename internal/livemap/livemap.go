@@ -72,6 +72,10 @@ type Host struct {
 	// DataDir is ReCON's data folder; a picture of a map in its maps
 	// folder (maps/chernarusplus.jpg) is drawn under the Live Map's grid.
 	DataDir string
+	// Kick and Ban are PvE mode's kick and ban (a ban reaches an offline
+	// player too; minutes 0 is permanent).
+	Kick func(guid, reason string) error
+	Ban  func(guid, name string, minutes int, reason string) error
 }
 
 // Start adds the Live Map page and recon-mod's API to ReCON. Call it once,
@@ -80,6 +84,10 @@ func Start(h Host) error {
 	if h.DB == nil || h.RCONPassword == nil || h.AddRoute == nil || h.Page == nil {
 		return errors.New("recon-mod: ReCON didn't give the Live Map its database, RCON password, routes or pages")
 	}
+	// The database first: the settings below are read from it (this used to
+	// be set later, by openKills, so they were never read and the first save
+	// in Settings wrote the defaults over them, PvP zones included).
+	db = h.DB
 	// Inventories saved at death and last known ones are the mod's files
 	// now (recon-mod 1.0.7): ReCON's old tables go.
 	if _, err := h.DB.Exec(`DROP TABLE IF EXISTS inventory_saves; DROP TABLE IF EXISTS last_inventory`); err != nil {
@@ -92,6 +100,7 @@ func Start(h Host) error {
 		return fmt.Errorf("recon-mod: creating its live_map_state table: %w", err)
 	}
 	loadSettings()
+	loadPvE()
 	if err := openActivity(h.DB); err != nil {
 		return fmt.Errorf("recon-mod: creating its activity tables: %w", err)
 	}
@@ -102,6 +111,7 @@ func Start(h Host) error {
 		return fmt.Errorf("recon-mod: creating its mod_kills table: %w", err)
 	}
 	keySource, saveSteamID = h.RCONPassword, h.SaveSteamID
+	pve.kick, pve.ban = h.Kick, h.Ban
 	dataDir = h.DataDir
 
 	page, err := fs.Sub(templateFiles, "templates")
@@ -126,6 +136,14 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/mod/map/{world}/calibration", calibration(h.DataDir))     // maps/<world>/calibration.json: {"points"}
 	h.AddRoute("POST /api/mod/map/{world}/calibration", setCalibration(h.DataDir)) // {"points"}: set them (none: not calibrated)
 	h.AddRoute("POST /api/mod/sync", handleModSync)                                // the mod's player data in, commands out
+	h.AddRoute("GET /api/mod/gas", handleGasZones)                                 // the gas zones placed from the Live Map
+	h.AddRoute("POST /api/mod/gas", handleGasAdd)                                  // {x, z, radius}: place one (kept, placed again after a restart)
+	h.AddRoute("DELETE /api/mod/gas/{tag}", handleGasRemove)                       // remove one
+	h.AddRoute("PATCH /api/mod/gas/{tag}", handleGasEdit)                          // {name?, radius?, offset?}: rename, resize, raise or lower one
+	h.AddRoute("POST /api/mod/gas/settings", handleGasSettings)                    // {stockOff}: remove DayZ's static gas zones
+	h.AddRoute("POST /api/mod/gas/groups", handleGasGroupAdd)                      // {name, arena}: a gas group
+	h.AddRoute("PATCH /api/mod/gas/groups/{id}", handleGasGroupEdit)               // {name?, arena?}: rename it or tie it to an arena
+	h.AddRoute("DELETE /api/mod/gas/groups/{id}", handleGasGroupRemove)            // remove it (its zones stay, in no group)
 	h.AddRoute("GET /api/mod/vehicles", handleModVehicles)                         // every vehicle on the server
 	h.AddRoute("GET /api/mod/eventspots", handleModEventSpots)                     // every place an event can spawn, and which are up
 	h.AddRoute("POST /api/mod/players/{guid}/lookup/{what}", handleModLookupAsk)   // ask the mod for a file of theirs: itemhistory | deathsave ({"save"}) | lastinventory
@@ -148,6 +166,14 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/mod/cleanup/{id}", handleModCleanup)             // a cleanup's status and what its search found
 	h.AddRoute("GET /api/mod/settings", handleModSettings)                // server-wide settings: {"raidAlerts"}
 	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
+	h.AddRoute("GET /api/mod/pve", handlePvE)                             // PvE mode's settings
+	h.AddRoute("POST /api/mod/pve", handlePvESet)                         // replace them
+	h.AddRoute("GET /api/mod/gm", handleGM)                               // the deathmatch in play
+	h.AddRoute("POST /api/mod/gm/next", handleGMNext)                     // end the match (or the break) now
+	h.AddRoute("GET /api/mod/loadouts", handleLoadouts)                   // deathmatch's loadouts (loadouts.json)
+	h.AddRoute("PUT /api/mod/loadouts/{slot}", handleLoadoutSave)         // save one ({name, items, from})
+	h.AddRoute("DELETE /api/mod/loadouts/{slot}", handleLoadoutDelete)    // remove one
+	h.AddRoute("POST /api/mod/loadouts/{slot}/copy", handleLoadoutCopy)   // an online player's inventory as that slot ({guid, name})
 	if h.AddNavLink != nil {
 		h.AddNavLink("live", "Live Map", "/live")
 	}

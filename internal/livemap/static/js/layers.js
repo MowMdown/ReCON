@@ -76,8 +76,12 @@ function legendHTML() {
 			row(spotSVG('#7a7a7a', false), 'Inactive')])) +
 		sec('Gas zones', [
 			row(bioSVG(GAS_STATIC), 'Static'),
-			row(bioSVG(eventCat('gas')[2]), 'Dynamic, active'),
-			row(bioSVG(GAS_OFF), 'Dynamic, inactive')]));
+			row(bioSVG(eventCat('gas')[2]), 'Dynamic'),
+			row(bioSVG(GAS_PLACED), 'Placed'),
+			row(bioSVG(GAS_OFF), 'Inactive')]) +
+		sec('Zones', [
+			row(SKULL_SVG, 'Active'),
+			row(skullSVG(ZONE_OFF), 'Inactive')]));
 }
 
 // ---- Players and grid layers, fine grid ----
@@ -298,6 +302,17 @@ async function loadEvents() {
 	drawEvents();
 }
 
+// skullSVG marks a PvP zone (app.js drawZones): red in Hybrid mode, where
+// zones count; gray (ZONE_OFF) in the other modes, where they don't.
+const ZONE_OFF = '#7a7a7a';
+function skullSVG(fill) {
+	return '<svg width="18" height="18" viewBox="-10 -10 20 20" style="filter: drop-shadow(0 0 1px #000)">' +
+		'<path d="M0-8.5C-5.2-8.5-7.8-4.8-7.8-1c0 2.7 1.3 4.5 3.2 5.4V8h9.2V4.4C6.5 3.5 7.8 1.7 7.8-1 7.8-4.8 5.2-8.5 0-8.5Z" fill="' + fill + '" stroke="#111" stroke-width=".9"/>' +
+		'<circle cx="-3.1" cy="-.6" r="2.1" fill="#111"/><circle cx="3.1" cy="-.6" r="2.1" fill="#111"/><path d="M0 2.1-1.1 4h2.2Z" fill="#111"/>' +
+		'<path d="M-2.3 5.6V8M0 5.6V8M2.3 5.6V8" stroke="#111" stroke-width=".9"/></svg>';
+}
+const SKULL_SVG = skullSVG('#e53935');
+
 function bioSVG(c) {
 	const lobes = [0, 120, 240].map(r => '<g transform="rotate(' + r + ')"><circle cy="-3.7" r="4.3" fill="#fff"/><circle cy="-4.9" r="3.1" fill="#000"/></g>').join('');
 	return '<svg width="20" height="20" viewBox="-10 -10 20 20"><defs><mask id="bioM" maskUnits="userSpaceOnUse" x="-10" y="-10" width="20" height="20">' + lobes +
@@ -310,7 +325,17 @@ function spotSVG(c, on) {
 		'<path d="M0 ' + (-h) + ' L' + h + ' 0 L0 ' + h + ' L' + (-h) + ' 0 Z" fill="' + c + '" stroke="#111" stroke-width="1.2"/></svg>';
 }
 
-const GAS_STATIC = '#ea4335', GAS_OFF = '#9aa0a6';
+const GAS_STATIC = '#ea4335', GAS_OFF = '#9aa0a6', GAS_PLACED = '#ff9f43'; // placed: ReCON's own (Gas Zones tab)
+// gasList: ReCON's placed gas zones (app.js loadGas), here so it exists before anything draws.
+let gasList = [];
+// gasUp: whether placed gas zone tag is on the server now: from the event
+// spots (live, every second) while the Events layer loads them, else from
+// gasList (loaded now and then).
+function gasUp(tag) {
+	if (eventsWanted()) return eventSpots.some(e => e.tag === tag);
+	const z = gasList.find(x => x.tag === tag);
+	return !!(z && z.up);
+}
 
 function eventCat(k) { return EVENT_CATS.find(c => c[0] === k) || EVENT_CATS[EVENT_CATS.length - 1]; }
 
@@ -341,11 +366,17 @@ function drawEvents() {
 // Gas zones: red when static, the category's color while a dynamic one is
 // up, gray (at its last known size) while down.
 function shownSpots() {
-	return eventSpots.filter(e => eventCatOn[e.category] && (e.on ? eventStateOn.active : eventStateOn.inactive)).map(e => {
+	// While editing zones, ReCON's gas zones are drawn by the edit layer
+	// (draggable) instead: this pane sits above it and would take the drag.
+	// A placed one the server doesn't have now (its arena isn't played) is
+	// shown inactive.
+	const down = zEditAll ? [] : gasList.filter(z => !gasUp(z.tag)).map(z => ({ id: 'gas-' + z.tag, name: z.name || 'Gas zone', category: 'gas', x: z.x, z: z.z, radius: z.radius, on: false, tag: z.tag }));
+	const named = Object.fromEntries(gasList.map(z => [z.tag, z.name]));
+	return eventSpots.concat(down).filter(e => eventCatOn[e.category] && (e.on ? eventStateOn.active : eventStateOn.inactive) && !(e.tag && zEditAll)).map(e => {
 		const gas = e.category === 'gas' && !e.hot, [, , c0] = eventCat(e.category);
-		const c = gas ? (e.static ? GAS_STATIC : e.on ? c0 : GAS_OFF) : e.on ? c0 : '#7a7a7a';
+		const c = gas ? (!e.on ? GAS_OFF : e.tag ? GAS_PLACED : e.static ? GAS_STATIC : c0) : e.on ? c0 : '#7a7a7a';
 		return { e, c, html: gas ? bioSVG(c) : spotSVG(c, e.on), radius: (e.on || gas) && e.radius > 0 ? e.radius : 0,
-			tip: esc(gas ? (e.static ? 'Static gas zone' : e.on ? 'Gas zone' : 'Gas zone (inactive)') : e.name) + ' · ' + grid(e.x, e.z) };
+			tip: esc(gas ? (e.tag ? (named[e.tag] || 'Gas zone') + (e.on ? ' (placed)' : ' (placed, inactive)') : e.static ? 'Static gas zone' : e.on ? 'Gas zone' : 'Gas zone (inactive)') : e.name) + ' · ' + grid(e.x, e.z) };
 	});
 }
 

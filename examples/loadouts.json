@@ -1,0 +1,28 @@
+{
+	"1": {
+		"name": "M4",
+		"items": [
+			{ "type": "TShirt_Black", "slot": "Body", "cargo": [{ "type": "BandageDressing" }, { "type": "Mag_STANAG_30Rnd", "quantity": 30, "quantityMax": 30 }] },
+			{ "type": "Jeans_Blue", "slot": "Legs" },
+			{ "type": "AthleticShoes_Black", "slot": "Feet" },
+			{ "type": "M4A1", "slot": "Hands", "attachments": [
+				{ "type": "M4_RISHndgrd" },
+				{ "type": "M4_OEBttstck" },
+				{ "type": "Mag_STANAG_30Rnd", "slot": "magazine", "quantity": 30, "quantityMax": 30 }
+			] }
+		]
+	},
+	"2": {
+		"name": "AKM",
+		"items": [
+			{ "type": "TShirt_Black", "slot": "Body", "cargo": [{ "type": "BandageDressing" }, { "type": "Mag_AKM_30Rnd", "quantity": 30, "quantityMax": 30 }] },
+			{ "type": "Jeans_Blue", "slot": "Legs" },
+			{ "type": "AthleticShoes_Black", "slot": "Feet" },
+			{ "type": "AKM", "slot": "Hands", "attachments": [
+				{ "type": "AK_WoodBttstck" },
+				{ "type": "AK_WoodHndgrd" },
+				{ "type": "Mag_AKM_30Rnd", "slot": "magazine", "quantity": 30, "quantityMax": 30 }
+			] }
+		]
+	}
+}

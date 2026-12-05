@@ -25,7 +25,7 @@ func TestModSyncOverHTTP(t *testing.T) {
 		json.Unmarshal(rec.Body.Bytes(), &out)
 		return rec.Code, out
 	}
-	sync := `{"v":1,"mod":"1.0.7","key":"%s","world":"chernarusplus","year":2026,"month":11,"day":20,"hour":14,"minute":5,
+	sync := `{"v":1,"mod":"1.0.9","key":"%s","world":"chernarusplus","year":2026,"month":11,"day":20,"hour":14,"minute":5,
 		"players":[{"steamId":"76561198000000001","name":"bob","x":7500.5,"y":10,"z":7600,"alive":true,"health":100,"unconscious":false}],
 		"events":[],"results":[]}`
 	if code, out := post("/api/mod/sync", strings.Replace(sync, "%s", "wrong", 1)); code != http.StatusForbidden || out["ok"] != false || out["error"] == "" {
@@ -130,7 +130,7 @@ func TestSyncFlagsAndBadJSON(t *testing.T) {
 		json.Unmarshal(rec.Body.Bytes(), &out)
 		return rec.Code, out
 	}
-	code, out := post(`{"v":1,"mod":"1.0.7","key":"secret","world":"enoch","weather":{"timeFrozen":1},
+	code, out := post(`{"v":1,"mod":"1.0.9","key":"secret","world":"enoch","weather":{"timeFrozen":1},
 		"players":[{"steamId":"76561198000000001","name":"a","alive":1,"unconscious":0,"restrained":false}],
 		"results":[{"id":1,"ok":1,"error":""}]}`)
 	if code != 200 || out["ok"] != true {
@@ -139,7 +139,7 @@ func TestSyncFlagsAndBadJSON(t *testing.T) {
 	if p, ok := PlayerOf(battlEyeGUID(76561198000000001), time.Now()); !ok || !bool(p.Alive) || bool(p.Unconscious) {
 		t.Errorf("player %+v", p)
 	}
-	code, out = post(`{"v":1,"mod":"1.0.7","key":"secret","players":[{"alive":"maybe"}]}`)
+	code, out = post(`{"v":1,"mod":"1.0.9","key":"secret","players":[{"alive":"maybe"}]}`)
 	if code != http.StatusBadRequest || !strings.Contains(out["error"].(string), "couldn't read") {
 		t.Errorf("bad JSON: %d %v", code, out)
 	}
@@ -203,5 +203,37 @@ func TestBundleServesETag(t *testing.T) {
 	h(rec, req)
 	if rec.Code != 304 {
 		t.Errorf("repeat with the ETag: %d, want 304", rec.Code)
+	}
+}
+
+// Start reads the saved settings: PvP zones and raid alerts survive a
+// restart (a fresh process, where db isn't set yet).
+func TestStartLoadsSavedSettings(t *testing.T) {
+	setup(t)
+	openTestDB(t)
+	if err := openMapState(db); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO live_map_state (key, value) VALUES ('pve', '{"mode":"mixed","zones":[{"id":1,"name":"Tisy","x":1000,"z":1000,"radius":100,"buffer":10}]}'), ('raidAlerts', '1')`); err != nil {
+		t.Fatal(err)
+	}
+	d := db
+	db = nil
+	raidAlerts.Store(false)
+	pve.Lock()
+	pve.s = PvESettings{}
+	pve.Unlock()
+	t.Cleanup(func() { db = d })
+	mux := http.NewServeMux()
+	if err := Start(Host{DB: d, RCONPassword: func() string { return "" }, AddRoute: func(p string, h http.HandlerFunc) { mux.HandleFunc(p, h) },
+		AddNavLink: func(key, label, href string) {}, AddQuiet: func(func(*http.Request) bool) {},
+		Page: func(fs.FS, string) http.HandlerFunc { return func(http.ResponseWriter, *http.Request) {} }}); err != nil {
+		t.Fatal(err)
+	}
+	if s := PvE(); s.Mode != pveMixed || len(s.Zones) != 1 || s.Zones[0].Name != "Tisy" || s.Zones[0].Buffer != 10 {
+		t.Errorf("PvE after a restart: %+v", s)
+	}
+	if !RaidAlerts() {
+		t.Error("raid alerts were lost on restart")
 	}
 }

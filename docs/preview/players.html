@@ -40,8 +40,8 @@ th.drag-over-right { box-shadow: inset -3px 0 0 #8ab4f8; }
 .tablewrap.pin tr > .act:last-child { position: sticky; right: 0; background: #111; text-align: right; }
 td.act button:last-child { margin-right: 0; }
  
-.statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 16px; padding: 4px 10px; font-size: 12px; color: #aaa; background: var(--color-bg, #111); border-top: 1px solid #222; }
-.statusbar .sts { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.statusbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; display: flex; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; justify-content: space-between; align-items: center; gap: 2px 16px; padding: 4px 10px; font-size: 12px; color: #aaa; background: var(--color-bg, #111); border-top: 1px solid #222; }
+.statusbar .sts { display: flex; flex-wrap: nowrap; gap: 2px 8px; }
 .statusbar .sep { color: #555; }
 body { padding-bottom: 32px; }
  
@@ -54,6 +54,18 @@ html[data-theme]:not([data-theme="default"]) .verline { color: var(--color-neutr
 .st.connected { color: #81c995; }
 .st.retrying { color: #fdd663; }
 .st.unavailable { color: #f28b82; }
+ 
+.statusbar b.st::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+ 
+@media (max-width: 760px) {
+	.statusbar .sts b.st { font-size: 0; }
+	.statusbar .sts b.st::before { margin-right: 0; vertical-align: 0; }
+	.statusbar .verline { display: none; }
+}
+ 
+@media (max-width: 600px), (max-height: 500px) {
+	body:has(.modal[style*="flex"]) .statusbar { display: none; }
+}
  
 .box.importbox { width: min(560px, 95vw); max-height: 88vh; display: flex; flex-direction: column; box-sizing: border-box; }
 .importbox h2 { margin: 0 0 6px; }
@@ -204,9 +216,8 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 .dfoot button { margin: 0; }
 @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-.dlg.chat { width: min(720px, 94vw); }
-#chatLog { height: min(260px, 45vh); }
-@media (max-width: 600px), (max-height: 500px) { #chatLog { flex: 1; height: auto; min-height: 0; } }
+ 
+@media (max-width: 600px), (max-height: 500px) { .dlg.details .dpanes { flex: 1; height: auto; min-height: 0; } }
 
  
 .callout.good { background: #15241a; border: 1px solid #2b5c37; }
@@ -343,7 +354,7 @@ function pageMsg(id, text, kind) {
 		<col style="width: 300px">
 		<col style="width: 160px">
 		<col>
-		<col class="act" style="width: 221px">
+		<col class="act" style="width: 84px">
 	</colgroup>
 	<thead>
 		<tr><th>ID</th><th>Player</th><th>IP</th><th>GUID</th><th>Ping</th><th>Last Message</th><th class="act">Actions</th></tr>
@@ -440,7 +451,7 @@ function pageMsg(id, text, kind) {
 				<div class="hint">What this player can do with the chat commands in game. The role is stored with their GUID, so it stays when they change name. New players are Players. Clicking a role saves it.</div>
 				<div class="roles" id="roles" role="radiogroup" aria-label="Role"></div>
 				<div id="permState"></div>
-				<p class="ownernote">This page is the server owner: its Kick and Ban buttons work on everyone, including Admins.</p>
+				<p class="ownernote">This page is the server owner: its Ban button works on everyone, including Admins.</p>
 			</div>
 			<div class="dpane" data-pane="danger">
 				<div class="callout bad" id="detDanger"></div>
@@ -827,22 +838,6 @@ document.addEventListener('keydown', (e) => {
 });
 </script>
 
-
-<div id="chatModal" class="modal">
-	<div class="box dlg chat" role="dialog" aria-labelledby="chatTitle">
-		<div class="dlg-head">
-			<h2 id="chatTitle">Message</h2>
-			<span id="chatSub" class="sub"></span>
-			<button type="button" class="close" onclick="closeChat()">Close</button>
-		</div>
-		<div id="chatLog" class="log" aria-live="polite"></div>
-		<form id="chatForm" class="cmdrow" autocomplete="off">
-			<input id="chatInput" type="text" aria-label="Private message">
-			<button type="submit">Send</button>
-		</form>
-		<div id="chatErr" class="dlg-err"></div>
-	</div>
-</div>
 <script>
 let current = null;
 let action = null;
@@ -936,8 +931,6 @@ async function refresh() {
 				'<td>' + p.ping + '</td>' +
 				lastMessageCell(p) +
 				'<td class="act">' +
-					'<button data-id="' + p.id + '" data-guid="' + g + '" data-action="message" data-name="' + n + '" onclick="handleActionClick(this)">Message</button>' +
-					'<button data-id="' + p.id + '" data-action="kick" data-name="' + n + '" onclick="handleActionClick(this)">Kick</button>' +
 					'<button data-guid="' + g + '" onclick="openDetails(this.getAttribute(\'data-guid\'))">Details</button>' +
 				'</td>' +
 			'</tr>';
@@ -1031,17 +1024,6 @@ function fmtLastSeen(unix) {
 		' - ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
-function handleActionClick(btn) {
-	let id = parseInt(btn.getAttribute('data-id'), 10);
-	let a = btn.getAttribute('data-action');
-	let name = btn.getAttribute('data-name');
-	if (a === 'message') {
-		openChat(id, btn.getAttribute('data-guid'), name);
-		return;
-	}
-	openModal(id, a, name);
-}
-
 
 
 function banText(b) {
@@ -1125,92 +1107,6 @@ function chatTime(iso) {
 
 
 
-let chat = null;      
-let chatTimer = null;
-let chatKey = '';     
-
-async function loadChat() {
-	if (!chat) return;
-	let guid = chat.guid;
-	try {
-		let d = await (await fetch('/api/players/' + encodeURIComponent(guid) + '/chat', { cache: 'no-store' })).json();
-		if (!chat || chat.guid !== guid || !d.ok) return;
-		let msgs = d.messages || [];
-		let last = msgs[msgs.length - 1];
-		let key = msgs.length + '|' + (last ? last.time + last.line : '');
-		if (key === chatKey) return;
-		let log = document.getElementById('chatLog');
-		let stick = chatKey === '' || nearBottom(log);
-		chatKey = key;
-		log.textContent = '';
-		if (!msgs.length) {
-			log.appendChild(emptyLine('No chat from ' + chat.name + ' yet.'));
-		}
-		for (let m of msgs) {
-			log.appendChild(logLine(m.time, m.direction === 'out' ? 'out' : 'in', m.line));
-		}
-		if (stick) log.scrollTop = log.scrollHeight;
-	} catch (e) {
-		
-	}
-}
-
-function openChat(id, guid, name) {
-	chat = { id: id, guid: guid, name: name };
-	chatKey = '';
-	document.getElementById('chatTitle').textContent = 'Message ' + name;
-	document.getElementById('chatSub').textContent = 'Player #' + id;
-	document.getElementById('chatLog').textContent = '';
-	document.getElementById('chatErr').textContent = '';
-	let input = document.getElementById('chatInput');
-	input.value = '';
-	input.placeholder = 'Private message to ' + name;
-	document.getElementById('chatModal').style.display = 'flex';
-	loadChat();
-	clearInterval(chatTimer);
-	chatTimer = setInterval(loadChat, 2000);
-	input.focus();
-}
-
-function closeChat() {
-	document.getElementById('chatModal').style.display = 'none';
-	clearInterval(chatTimer);
-	chatTimer = null;
-	chat = null;
-}
-
-document.getElementById('chatForm').onsubmit = async (e) => {
-	e.preventDefault();
-	if (!chat) return;
-	let input = document.getElementById('chatInput');
-	let err = document.getElementById('chatErr');
-	let msg = input.value.trim();
-	if (!msg) return;
-	err.textContent = '';
-	try {
-		let r = await fetch('/api/players/' + encodeURIComponent(chat.guid) + '/chat', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ message: msg })
-		});
-		let d = await r.json();
-		if (!d.ok) {
-			err.textContent = d.error || 'Message not sent';
-			return;
-		}
-		input.value = '';
-		let log = document.getElementById('chatLog');
-		log.scrollTop = log.scrollHeight;
-		loadChat();
-	} catch (e2) {
-		err.textContent = 'ReCON could not be reached; the message was not sent.';
-	}
-};
-
-
-
-
-
 let det = null;          
 let detTab = 'overview'; 
 let noteSaved = '';      
@@ -1276,7 +1172,7 @@ function noteChanged() {
 	return !!det && document.getElementById('noteInput').value !== noteSaved;
 }
 
-async function openDetails(guid) {
+async function openDetails(guid, stepping) {
 	
 	if (noteChanged() && !(await saveNote())) return;
 	det = null;
@@ -1297,7 +1193,8 @@ async function openDetails(guid) {
 	noteSaved = '';
 	updateNoteBar('');
 	document.getElementById('detailsModal').style.display = 'flex';
-	showDetTab(detTab === 'chat' || detTab === 'notes' ? 'overview' : detTab);
+	
+	showDetTab(!stepping && (detTab === 'chat' || detTab === 'notes') ? 'overview' : detTab);
 	loadDetails(guid);
 }
 
@@ -1314,7 +1211,7 @@ function stepDetails(dir) {
 	if (!list.length) return;
 	let i = list.indexOf(String(detOpenGuid || '').toLowerCase());
 	let next = i < 0 ? 0 : (i + dir + list.length) % list.length;
-	openDetails(list[next]);
+	openDetails(list[next], true);
 }
 
 
@@ -2019,7 +1916,6 @@ document.addEventListener('keydown', (e) => {
 	if (e.key !== 'Escape') return;
 	if (document.getElementById('delModal').style.display === 'flex') closeDelete();
 	else if (document.getElementById('modal').style.display === 'flex') closeModal();
-	else if (document.getElementById('chatModal').style.display === 'flex') closeChat();
 	else if (document.getElementById('detailsModal').style.display === 'flex') closeDetails();
 });
 

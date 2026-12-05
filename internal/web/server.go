@@ -4,6 +4,7 @@
 package web
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -28,8 +29,9 @@ import (
 // .../internal/web.Version=v3.0.25-dev); "dev" in a build without it.
 var Version = "dev"
 
-// Serve serves every route (routes) until the listener fails.
-func Serve(addr string) error {
+// Serve serves every route (routes) until the listener fails, or until ctx
+// ends (ReCON stopping), which it takes as a clean stop (nil).
+func Serve(ctx context.Context, addr string) error {
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           logWebRequests(buildWebRoutes()),
@@ -37,7 +39,21 @@ func Serve(addr string) error {
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      120 * time.Second, // generous: kickall can take a while
 	}
-	return srv.ListenAndServe()
+	// Until ctx ends (ReCON is stopping): then no new requests, and those
+	// in flight get a few seconds to finish.
+	done := make(chan error, 1)
+	go func() { done <- srv.ListenAndServe() }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+	}
+	quit, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(quit); err != nil {
+		log.Printf("web: stopping: %v", err)
+	}
+	return nil
 }
 
 // buildWebRoutes registers every route. Patterns use Go 1.22 method and {wildcard}

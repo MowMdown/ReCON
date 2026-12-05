@@ -41,7 +41,7 @@ img.flag { display: inline-block; width: 16px; height: 12px; margin-right: 7px; 
 .detnav { margin-left: auto; display: flex; gap: 6px; }
 .detnav button { margin: 0; }
 
-/* The Kick/Ban dialog can open on top of the Details dialog. */
+/* The Ban dialog can open on top of the Details dialog. */
 #modal { z-index: 20; }
 
 /* Details dialog */
@@ -129,9 +129,8 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 .dfoot button { margin: 0; }
 @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-.dlg.chat { width: min(720px, 94vw); }
-#chatLog { height: min(260px, 45vh); }
-@media (max-width: 600px), (max-height: 500px) { #chatLog { flex: 1; height: auto; min-height: 0; } }
+/* Details fills narrow or short screens: its tabs take the room, Ban and Close sit at the bottom. */
+@media (max-width: 600px), (max-height: 500px) { .dlg.details .dpanes { flex: 1; height: auto; min-height: 0; } }
 
 /* Steam Profile tab */
 .callout.good { background: #15241a; border: 1px solid #2b5c37; }
@@ -177,7 +176,7 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 		<col style="width: 300px">
 		<col style="width: 160px">
 		<col>
-		<col class="act" style="width: 221px">
+		<col class="act" style="width: 84px">
 	</colgroup>
 	<thead>
 		<tr><th>ID</th><th>Player</th><th>IP</th><th>GUID</th><th>Ping</th><th>Last Message</th><th class="act">Actions</th></tr>
@@ -274,7 +273,7 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 				<div class="hint">What this player can do with the chat commands in game. The role is stored with their GUID, so it stays when they change name. New players are Players. Clicking a role saves it.</div>
 				<div class="roles" id="roles" role="radiogroup" aria-label="Role"></div>
 				<div id="permState"></div>
-				<p class="ownernote">This page is the server owner: its Kick and Ban buttons work on everyone, including Admins.</p>
+				<p class="ownernote">This page is the server owner: its Ban button works on everyone, including Admins.</p>
 			</div>
 			<div class="dpane" data-pane="danger">
 				<div class="callout bad" id="detDanger"></div>
@@ -285,7 +284,7 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 	</div>
 </div>
 
-<!-- Kick / Ban dialog (online players and Details). Laid out like the Bans
+<!-- Ban dialog (from Details). Laid out like the Bans
      page's Ban Player dialog, so banning looks the same everywhere. -->
 <div id="modal" class="modal">
 	<div class="box">
@@ -331,22 +330,6 @@ html[data-theme]:not([data-theme="default"]) #detIPs tr.iprow.open td { backgrou
 
 {{template "console" .}}
 
-<!-- Message dialog: one player's chat and the private messages sent to them -->
-<div id="chatModal" class="modal">
-	<div class="box dlg chat" role="dialog" aria-labelledby="chatTitle">
-		<div class="dlg-head">
-			<h2 id="chatTitle">Message</h2>
-			<span id="chatSub" class="sub"></span>
-			<button type="button" class="close" onclick="closeChat()">Close</button>
-		</div>
-		<div id="chatLog" class="log" aria-live="polite"></div>
-		<form id="chatForm" class="cmdrow" autocomplete="off">
-			<input id="chatInput" type="text" aria-label="Private message">
-			<button type="submit">Send</button>
-		</form>
-		<div id="chatErr" class="dlg-err"></div>
-	</div>
-</div>
 <script>
 let current = null;
 let action = null;
@@ -440,8 +423,6 @@ async function refresh() {
 				'<td>' + p.ping + '</td>' +
 				lastMessageCell(p) +
 				'<td class="act">' +
-					'<button data-id="' + p.id + '" data-guid="' + g + '" data-action="message" data-name="' + n + '" onclick="handleActionClick(this)">Message</button>' +
-					'<button data-id="' + p.id + '" data-action="kick" data-name="' + n + '" onclick="handleActionClick(this)">Kick</button>' +
 					'<button data-guid="' + g + '" onclick="openDetails(this.getAttribute(\'data-guid\'))">Details</button>' +
 				'</td>' +
 			'</tr>';
@@ -535,17 +516,6 @@ function fmtLastSeen(unix) {
 		' - ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
-function handleActionClick(btn) {
-	let id = parseInt(btn.getAttribute('data-id'), 10);
-	let a = btn.getAttribute('data-action');
-	let name = btn.getAttribute('data-name');
-	if (a === 'message') {
-		openChat(id, btn.getAttribute('data-guid'), name);
-		return;
-	}
-	openModal(id, a, name);
-}
-
 // banText is a ban's status: "-", "Banned (Perm)", or "Banned (2d 4h left)"
 // for a timed ban ("Banned" if the time left isn't known yet).
 function banText(b) {
@@ -626,92 +596,6 @@ function chatTime(iso) {
 }
 
 // ---------------------------------------------------------------------------
-// Message dialog: one player's conversation
-// ---------------------------------------------------------------------------
-
-let chat = null;      // {id, guid, name} of the player the dialog is open for
-let chatTimer = null;
-let chatKey = '';     // what the log shows now, to skip redrawing an unchanged history
-
-async function loadChat() {
-	if (!chat) return;
-	let guid = chat.guid;
-	try {
-		let d = await (await fetch('/api/players/' + encodeURIComponent(guid) + '/chat', { cache: 'no-store' })).json();
-		if (!chat || chat.guid !== guid || !d.ok) return;
-		let msgs = d.messages || [];
-		let last = msgs[msgs.length - 1];
-		let key = msgs.length + '|' + (last ? last.time + last.line : '');
-		if (key === chatKey) return;
-		let log = document.getElementById('chatLog');
-		let stick = chatKey === '' || nearBottom(log);
-		chatKey = key;
-		log.textContent = '';
-		if (!msgs.length) {
-			log.appendChild(emptyLine('No chat from ' + chat.name + ' yet.'));
-		}
-		for (let m of msgs) {
-			log.appendChild(logLine(m.time, m.direction === 'out' ? 'out' : 'in', m.line));
-		}
-		if (stick) log.scrollTop = log.scrollHeight;
-	} catch (e) {
-		// keep showing what we have; the next poll tries again
-	}
-}
-
-function openChat(id, guid, name) {
-	chat = { id: id, guid: guid, name: name };
-	chatKey = '';
-	document.getElementById('chatTitle').textContent = 'Message ' + name;
-	document.getElementById('chatSub').textContent = 'Player #' + id;
-	document.getElementById('chatLog').textContent = '';
-	document.getElementById('chatErr').textContent = '';
-	let input = document.getElementById('chatInput');
-	input.value = '';
-	input.placeholder = 'Private message to ' + name;
-	document.getElementById('chatModal').style.display = 'flex';
-	loadChat();
-	clearInterval(chatTimer);
-	chatTimer = setInterval(loadChat, 2000);
-	input.focus();
-}
-
-function closeChat() {
-	document.getElementById('chatModal').style.display = 'none';
-	clearInterval(chatTimer);
-	chatTimer = null;
-	chat = null;
-}
-
-document.getElementById('chatForm').onsubmit = async (e) => {
-	e.preventDefault();
-	if (!chat) return;
-	let input = document.getElementById('chatInput');
-	let err = document.getElementById('chatErr');
-	let msg = input.value.trim();
-	if (!msg) return;
-	err.textContent = '';
-	try {
-		let r = await fetch('/api/players/' + encodeURIComponent(chat.guid) + '/chat', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ message: msg })
-		});
-		let d = await r.json();
-		if (!d.ok) {
-			err.textContent = d.error || 'Message not sent';
-			return;
-		}
-		input.value = '';
-		let log = document.getElementById('chatLog');
-		log.scrollTop = log.scrollHeight;
-		loadChat();
-	} catch (e2) {
-		err.textContent = 'ReCON could not be reached; the message was not sent.';
-	}
-};
-
-// ---------------------------------------------------------------------------
 // Details dialog
 // ---------------------------------------------------------------------------
 
@@ -780,7 +664,7 @@ function noteChanged() {
 	return !!det && document.getElementById('noteInput').value !== noteSaved;
 }
 
-async function openDetails(guid) {
+async function openDetails(guid, stepping) {
 	// Opening another player (an IP link) saves this player's note first.
 	if (noteChanged() && !(await saveNote())) return;
 	det = null;
@@ -801,7 +685,8 @@ async function openDetails(guid) {
 	noteSaved = '';
 	updateNoteBar('');
 	document.getElementById('detailsModal').style.display = 'flex';
-	showDetTab(detTab === 'chat' || detTab === 'notes' ? 'overview' : detTab);
+	// A fresh open starts Chat and Notes on Overview; Prev and Next keep every tab.
+	showDetTab(!stepping && (detTab === 'chat' || detTab === 'notes') ? 'overview' : detTab);
 	loadDetails(guid);
 }
 
@@ -818,7 +703,7 @@ function stepDetails(dir) {
 	if (!list.length) return;
 	let i = list.indexOf(String(detOpenGuid || '').toLowerCase());
 	let next = i < 0 ? 0 : (i + dir + list.length) % list.length;
-	openDetails(list[next]);
+	openDetails(list[next], true);
 }
 
 // closeDetails saves a changed note, then closes. If the save fails the
@@ -1523,7 +1408,6 @@ document.addEventListener('keydown', (e) => {
 	if (e.key !== 'Escape') return;
 	if (document.getElementById('delModal').style.display === 'flex') closeDelete();
 	else if (document.getElementById('modal').style.display === 'flex') closeModal();
-	else if (document.getElementById('chatModal').style.display === 'flex') closeChat();
 	else if (document.getElementById('detailsModal').style.display === 'flex') closeDetails();
 });
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MowMdown/ReCON/internal/battleye"
+	"github.com/MowMdown/ReCON/internal/game"
 	"github.com/MowMdown/ReCON/internal/livemap"
 )
 
@@ -117,4 +118,63 @@ func answerEquip(p battleye.Player, message string) bool {
 	}
 	chatSay(p, false, fillTemplate(ask.set.Msgs["equipped"], map[string]string{"count": strconv.Itoa(n)}))
 	return true
+}
+
+// Deathmatch's loadouts (livemap's gamemode.go), as package vars so tests can
+// stand in for them.
+var (
+	dmOn       = livemap.DMOn
+	dmSlots    = livemap.DMLoadoutSlots
+	dmEquipNow = func(guid, slot string) (int, error) { return livemap.DMEquip(guid, slot, time.Now()) }
+)
+
+// runLoadoutCommand is !loadout list and !loadout <number>: no confirm, the
+// gear is swapped at once (deathmatch only: inGameMode).
+func runLoadoutCommand(p battleye.Player, set chatSetting, args []string) {
+	if len(args) == 0 || strings.EqualFold(args[0], "list") {
+		// 5 a line, "1: Rifle | 2: SMG"; the first line in the message, the
+		// rest a few seconds apart, as !players.
+		slots := dmSlots()
+		for i, s := range slots {
+			if n, name, ok := strings.Cut(s, " "); ok {
+				slots[i] = n + ": " + name
+			}
+		}
+		rows := []string{"none yet"}
+		if len(slots) > 0 {
+			rows = nil
+			for i := 0; i < len(slots); i += 5 {
+				rows = append(rows, strings.Join(slots[i:min(i+5, len(slots))], " | "))
+			}
+		}
+		if chatSay(p, false, fillTemplate(set.Msgs["list"], map[string]string{"loadouts": rows[0]})) {
+			markUsed("loadout")
+		}
+		if len(rows) > 1 {
+			go func() {
+				for _, l := range rows[1:] {
+					time.Sleep(playersLinePause)
+					asker, ok := game.PlayerByGUID(p.GUID)
+					if !ok {
+						return
+					}
+					chatSay(asker, false, l)
+				}
+			}()
+		}
+		return
+	}
+	slot := strings.TrimPrefix(args[0], "#")
+	vals := map[string]string{"loadout": slot}
+	if _, err := dmEquipNow(p.GUID, slot); err != nil {
+		if errors.Is(err, livemap.ErrNoDMSlot) {
+			chatSay(p, false, fillTemplate(set.Msgs["none"], vals))
+		} else {
+			chatSay(p, false, "Loadout not equipped: "+err.Error())
+		}
+		return
+	}
+	if chatSay(p, false, fillTemplate(set.Msgs["equipped"], vals)) {
+		markUsed("loadout")
+	}
 }
