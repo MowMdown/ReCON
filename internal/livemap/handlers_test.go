@@ -131,7 +131,8 @@ func TestSyncFlagsAndBadJSON(t *testing.T) {
 		return rec.Code, out
 	}
 	code, out := post(`{"v":1,"mod":"1.1.0","key":"secret","world":"enoch","weather":{"timeFrozen":1},
-		"players":[{"steamId":"76561198000000001","name":"a","alive":1,"unconscious":0,"restrained":false}],
+		"players":[{"steamId":"76561198000000001","name":"a","alive":1,"unconscious":0,"restrained":false,
+			"inventory":[{"id":5,"type":"Apple","slot":"","row":0,"col":1,"flip":1,"attachments":[],"cargo":[]}]}],
 		"results":[{"id":1,"ok":1,"error":""}]}`)
 	if code != 200 || out["ok"] != true {
 		t.Fatalf("1/0 flags: %d %v", code, out)

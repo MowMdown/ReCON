@@ -201,7 +201,7 @@ type Item struct {
 	Slot        string  `json:"slot"` // "" in cargo; "Hands" for the item in hand
 	Row         int     `json:"row"`  // in cargo; -1 when attached
 	Col         int     `json:"col"`
-	Flip        bool    `json:"flip"`           // in cargo: turned (width and height swapped)
+	Flip        Flag    `json:"flip"`           // in cargo: turned (width and height swapped)
 	Ammo        string  `json:"ammo,omitempty"` // giving it: the rounds a magazine (or internal magazine) is filled with
 	Quantity    float64 `json:"quantity"`
 	QuantityMax float64 `json:"quantityMax"` // 0: it has no quantity
