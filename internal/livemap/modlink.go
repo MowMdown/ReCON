@@ -435,9 +435,6 @@ func takeCatalog(req SyncRequest) {
 			state.catalogTypes[it.Type] = it
 		}
 		log.Printf("recon-mod: got the list of %d items the server can spawn", len(state.catalog))
-		if err := saveFitRules(state.catalog, state.slots); err != nil {
-			log.Printf("recon-mod: couldn't save the fit rules: %v", err)
-		}
 	}
 }
 
@@ -461,27 +458,20 @@ func Catalog(now time.Time) (items []CatalogItem, complete bool) {
 	return state.catalog, true
 }
 
-// CatalogForPage is Catalog with the slots' names, for the browser: while
-// the mod isn't connected it's the copy saved when it last sent them (live
-// false), if there is one.
+// CatalogForPage is Catalog with the slots' names, for the browser. It is
+// kept in memory, like the loot tiers: while the mod isn't connected it's the
+// list it last sent (live false), until ReCON restarts or the mod reconnects.
 func CatalogForPage(now time.Time) (items []CatalogItem, slots []SlotName, complete, live bool) {
 	state.Lock()
-	if connected(now) {
-		defer state.Unlock()
-		if state.catalogTypes == nil {
-			return []CatalogItem{}, []SlotName{}, false, true
-		}
-		if state.slots == nil {
-			return state.catalog, []SlotName{}, true, true
-		}
-		return state.catalog, state.slots, true, true
+	defer state.Unlock()
+	live = connected(now)
+	if state.catalogTypes == nil {
+		return []CatalogItem{}, []SlotName{}, false, live
 	}
-	state.Unlock()
-	items, slots, ok := loadFitRules()
-	if !ok {
-		return []CatalogItem{}, []SlotName{}, false, false
+	if state.slots == nil {
+		return state.catalog, []SlotName{}, true, live
 	}
-	return items, slots, true, false
+	return state.catalog, state.slots, true, live
 }
 
 // Vehicles is every vehicle on the server as the mod last sent them, and

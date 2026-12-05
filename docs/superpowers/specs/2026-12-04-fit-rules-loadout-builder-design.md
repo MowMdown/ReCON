@@ -112,9 +112,9 @@ column 4, so it must stand 1×3.
 
 - Stored with the catalog (`CatalogItem` gains the fields); served by
   `GET /api/mod/items` as now, so the browser has them wherever it has the
-  catalog. Also saved to `fitrules.json` in the data folder each time a full
-  catalog arrives, and loaded at start, so the rules are there before the
-  mod connects (and the later offline tool writes the same file).
+  catalog. Kept in memory only, like the loot tiers: while the mod is away
+  the page gets the list it last sent (`live` false); nothing until it first
+  sends one after ReCON starts. (No `fitrules.json`: dropped 2026-12-05.)
 - One browser helper answers "what fits here":
   - attachment slot S of item P: items whose `slots` contain S (any case)
     and S is in P's `att`; and for a weapon's magazine slot, only items in

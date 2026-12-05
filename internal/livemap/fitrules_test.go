@@ -23,9 +23,6 @@ var fitSlots = []SlotName{{Name: "VestHolster", Label: "Holster"}, {Name: "weapo
 func fitSetup(t *testing.T) {
 	t.Helper()
 	setup(t)
-	old := dataDir
-	dataDir = t.TempDir()
-	t.Cleanup(func() { dataDir = old })
 }
 
 // fitConnect connects player A and sends the whole fit catalog.
@@ -38,23 +35,6 @@ func fitConnect(t *testing.T, now time.Time) {
 	}
 	if _, complete := Catalog(now); !complete {
 		t.Fatal("catalog not complete")
-	}
-}
-
-func TestFitRulesRoundTrip(t *testing.T) {
-	fitSetup(t)
-	if err := saveFitRules(fitCatalog, fitSlots); err != nil {
-		t.Fatal(err)
-	}
-	items, slots, ok := loadFitRules()
-	if !ok || len(items) != len(fitCatalog) {
-		t.Fatalf("ok %v, %d items", ok, len(items))
-	}
-	if items[0].Mags[0] != "Mag_STANAG_30Rnd" || items[3].Cargo[0] != 5 || items[3].Cargo[1] != 3 {
-		t.Fatalf("items %+v", items)
-	}
-	if len(slots) != 2 || slots[0].Label != "Holster" {
-		t.Fatalf("slots %+v", slots)
 	}
 }
 
@@ -113,7 +93,7 @@ func TestLoadItemsWithoutPos(t *testing.T) {
 	}
 }
 
-func TestModItemsServesSavedRules(t *testing.T) {
+func TestModItemsKeepsRulesInMemory(t *testing.T) {
 	fitSetup(t)
 	now := time.Now()
 	fitConnect(t, now)
@@ -132,8 +112,10 @@ func TestModItemsServesSavedRules(t *testing.T) {
 	if !d.Complete || !d.Live || len(d.Items) != 4 || len(d.Slots) != 2 {
 		t.Fatalf("live: %+v", d)
 	}
-	// The mod goes away: the copy saved when the list came in.
-	reset()
+	// The mod goes away: the list it last sent, from memory.
+	state.Lock()
+	state.lastSync = now.Add(-time.Minute)
+	state.Unlock()
 	rec = httptest.NewRecorder()
 	handleModItems(rec, httptest.NewRequest("GET", "/api/mod/items", nil))
 	d = struct {
@@ -146,7 +128,7 @@ func TestModItemsServesSavedRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !d.Complete || d.Live || len(d.Items) != 4 || !strings.HasPrefix(d.Items[0].Type, "M4A1") && d.Items[0].Type != "Mag_STANAG_30Rnd" {
-		t.Fatalf("saved: %+v", d)
+		t.Fatalf("kept: %+v", d)
 	}
 }
 
@@ -183,5 +165,15 @@ func TestGiveLoadoutQueuesRestore(t *testing.T) {
 	state.Unlock()
 	if c.Action != "restore" || !c.Clear || len(c.Items) != 1 || c.Items[0].Type != "M4A1" {
 		t.Fatalf("command %+v", c)
+	}
+}
+
+func TestModItemsEmptyAfterRestart(t *testing.T) {
+	fitSetup(t)
+	fitConnect(t, time.Now())
+	reset() // ReCON restarted: nothing until the mod sends the list again
+	items, _, complete, live := CatalogForPage(time.Now())
+	if complete || live || len(items) != 0 {
+		t.Fatalf("after restart: complete %v live %v, %d items", complete, live, len(items))
 	}
 }
