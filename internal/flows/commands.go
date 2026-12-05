@@ -385,15 +385,20 @@ func listOnlineStaff() []battleye.Player {
 	return out
 }
 
-// coolingDown reports whether a command is still in its server-wide cooldown.
-func coolingDown(cmd string, s chatSetting) bool {
+// coolingDown is how many seconds are left of a command's server-wide
+// cooldown (0: it can be used), rounded up.
+func coolingDown(cmd string, s chatSetting) int {
 	secs, _ := parseDur(s.Cool)
 	if secs <= 0 {
-		return false
+		return 0
 	}
 	chatState.Lock()
 	defer chatState.Unlock()
-	return time.Since(chatState.lastUsed[cmd]) < time.Duration(secs)*time.Second
+	left := time.Duration(secs)*time.Second - time.Since(chatState.lastUsed[cmd])
+	if left <= 0 {
+		return 0
+	}
+	return int((left + time.Second - 1) / time.Second)
 }
 
 func markUsed(cmd string) {
@@ -404,8 +409,8 @@ func markUsed(cmd string) {
 
 // handleChatCommand runs a built-in command typed by p (whose role is role).
 // Only a command that works gets a reply or does anything: an unknown
-// command, one turned off or cooling down, one the player may not use, or
-// one missing what it needs is dropped without a word. The chat line itself
+// command, one turned off, one the player may not use, or one missing what
+// it needs is dropped without a word. One cooling down says how long is left. The chat line itself
 // is already in the player's history, so nothing more is logged.
 func handleChatCommand(p battleye.Player, role int, text string) {
 	text = strings.TrimSpace(text)
@@ -431,7 +436,9 @@ func handleChatCommand(p battleye.Player, role int, text string) {
 	rest := strings.TrimSpace(text[len(fields[0]):])
 	args := fields[1:]
 	name := battleye.BareName(p.Name)
-	if cmd != "vote" && coolingDown(cmd, set) {
+	if left := coolingDown(cmd, set); cmd != "vote" && left > 0 {
+		// Said, or it looks as if ReCON stopped listening.
+		chatSay(p, false, "!"+cmd+" can be used again in "+fmtDur(left))
 		return
 	}
 	switch cmd {
@@ -574,7 +581,11 @@ func chatVoteCommand(p battleye.Player, set chatSetting, rest string) {
 		return
 	}
 	topic := strings.TrimSpace(strings.TrimRight(rest, "?"))
-	if topic == "" || coolingDown("vote", set) {
+	if topic == "" {
+		return
+	}
+	if left := coolingDown("vote", set); left > 0 {
+		chatSay(p, false, "!vote can be used again in "+fmtDur(left))
 		return
 	}
 	chatState.Lock()

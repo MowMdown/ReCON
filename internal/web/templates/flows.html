@@ -536,7 +536,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 			<h3>Built-in chat commands</h3>
 			<p>Players type these in game chat. <b>Chat commands</b> (next to Import) has four tabs: <b>Player</b> for the commands everyone can use, <b>Vehicle</b> for the Vehicles role's, <b>Game Modes</b> for the ones that work only in the Live Map's Deathmatch, King of the Hill and Capture the Flag (such as <code>!loadout</code>), and <b>Staff</b> for Mods and Admins. There you turn each on or off, set its cooldown and change the wording and order of what ReCON sends.</p>
 			<ul>
-				<li>A cooldown is server-wide: after anyone uses the command, it's ignored for everyone until the time is up. 0 means none. Times are seconds, or h m s such as <code>1m30s</code>.</li>
+				<li>A cooldown is server-wide: after anyone uses the command, anyone who tries it is told how long is left until the time is up. 0 means none. Times are seconds, or h m s such as <code>1m30s</code>.</li>
 				<li>Words in braces such as <code>{player_name}</code> are filled in when the message is sent.</li>
 				<li>Who may use the Vehicle and Staff commands is set on the Players page: <b>Details</b>, <b>Permissions</b>. Roles: Player &lt; Vehicles &lt; Mod &lt; Admin, each with everything below it.</li>
 			</ul>
@@ -560,7 +560,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 				<li>A player's code is the last 6 characters of their GUID (they can type <code>!code</code>); their number is in <code>!players</code>.</li>
 				<li>Mods can kick, ban and warn Players and Vehicles players. Admins can also kick, ban and warn Mods. Nobody can kick, ban or warn an Admin from chat; the Kick and Ban buttons on these pages work on everyone.</li>
 				<li>Every mod and admin online is told about each kick, ban and warning. <b>Announce</b> also tells everyone.</li>
-				<li>Only a command that works gets an answer. Anything else (a typo, a cooldown, no permission) is ignored; the line is still in the player's chat history. The vehicle commands also say why they couldn't spawn one (no recon-mod, a name it doesn't have, an error in <code>vehicles.json</code>).</li>
+				<li>Only a command that works gets an answer. Anything else (a typo, no permission) is ignored; the line is still in the player's chat history. A command cooling down says how long is left. The vehicle commands also say why they couldn't spawn one (no recon-mod, a name it doesn't have, an error in <code>vehicles.json</code>).</li>
 			</ul>
 		</div>
 

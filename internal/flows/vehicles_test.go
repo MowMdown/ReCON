@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MowMdown/ReCON/internal/battleye"
 	"github.com/MowMdown/ReCON/internal/livemap"
@@ -169,4 +170,29 @@ func TestRemoveCommand(t *testing.T) {
 	typ(RolePlayer, "!remove")
 	eq(t, "player", vt.said)
 	eq(t, "player removed", vt.spawned)
+}
+
+// A command cooling down tells the player how long is left instead of
+// nothing; another command isn't held up by it.
+func TestCommandCoolingDownSaysSo(t *testing.T) {
+	vt, typ := newVehicleTest(t)
+	vt.file = livemap.VehicleFile{"car": {"ada": {"white": "OffroadHatchback_White"}}, "truck": {"m3s": {"default": "Truck_01_Covered"}}}
+	chatState.Lock()
+	s := chatState.settings["car"]
+	s.Cool = "5m"
+	chatState.settings["car"] = s
+	chatState.lastUsed = map[string]time.Time{}
+	chatState.Unlock()
+	typ(roleMod, "!car ada white")
+	eq(t, "first spawn", vt.spawned, test.GUID1+"|OffroadHatchback_White")
+	chatState.Lock()
+	chatState.lastUsed["car"] = time.Now().Add(-30 * time.Second)
+	chatState.Unlock()
+	typ(roleMod, "!car ada white")
+	eq(t, "cooling down: nothing spawned", vt.spawned)
+	eq(t, "cooling down", vt.said, "!car can be used again in 4m 30s")
+	typ(roleMod, "!car")
+	eq(t, "cooling down, list", vt.said, "!car can be used again in 4m 30s")
+	typ(roleMod, "!truck m3s")
+	eq(t, "truck not held up", vt.spawned, test.GUID1+"|Truck_01_Covered")
 }
