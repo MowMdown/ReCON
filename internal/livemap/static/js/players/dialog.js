@@ -207,6 +207,9 @@ function renderPlayer() {
 		: 'Offline' + (o && o.lastSeen ? ' · Last seen: ' + shortSpan((Date.now() - o.lastSeen * 1000) / 1000) + ' ago' : '') + (o ? ' · ' + activeText(o.played) + ' active' : '');
 	// Offline: what ReCON keeps, without the actions that need them online.
 	document.querySelector('#pModal .pbox').classList.toggle('offline', !p);
+	// Stats and Spawn Item need them online: their tabs are hidden, and one open moves to Inventory.
+	for (const t of ['stats', 'spawn']) document.querySelector('#pTabs [data-ptab="' + t + '"]').hidden = !p;
+	if (!p && (pTab === 'stats' || pTab === 'spawn')) showPTab('inventory');
 	const spawnBtn = document.querySelector('#fSpawn .setfoot button.go');
 	spawnBtn.disabled = !p;
 	spawnBtn.title = p ? '' : 'They aren\'t on the server now';
