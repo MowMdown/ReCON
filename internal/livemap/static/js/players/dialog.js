@@ -440,7 +440,7 @@ function renderInvBody(p) {
 		return;
 	}
 	invRoot = path[0].id;
-	setHTML(det, itemDetail(path, { rows: invRows, setCond: true, fit: canFit }));
+	setHTML(det, itemDetail(path, { rows: invRows, setCond: true, fit: !!(inv && fitReady()), edit: canFit }));
 }
 
 // fitAction opens the picker for a fit button (add, swap, inside) and
