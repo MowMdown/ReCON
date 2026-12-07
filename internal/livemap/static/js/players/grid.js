@@ -77,19 +77,31 @@ function enableGridDrag(root, onDrop) {
 	};
 	const end = () => {
 		clearHint();
+		if (d) clearTimeout(d.hold);
 		if (d) { d.el.classList.remove('dragging'); document.removeEventListener('keydown', onKey); }
 		d = null;
 	};
 
 	root.addEventListener('pointerdown', e => {
 		if (e.button > 0) return;
-		// An item outside the grid (a row in the won't-fit list) dragged in,
-		// with a mouse or pen only: on touch the list must still scroll.
+		// An item outside the grid (a row in the won't-fit list) dragged in.
+		// On touch a long press picks it up; moving sooner scrolls the list.
 		const src = e.target.closest('[data-cgsrc]');
-		if (src && root.contains(src) && e.pointerType !== 'touch') {
+		if (src && root.contains(src)) {
+			const touch = e.pointerType === 'touch';
 			d = { el: src, grid: null, from: src.dataset.cgsrc, key: src.dataset.gi, type: src.dataset.type, flip: false, startX: e.clientX, startY: e.clientY,
-				grabR: 0, grabC: 0, moved: false, touch: e.pointerType === 'touch', id: e.pointerId, outside: true };
-			src.setPointerCapture(e.pointerId);
+				lastX: e.clientX, lastY: e.clientY, grabR: 0, grabC: 0, moved: false, touch, id: e.pointerId, outside: true, held: !touch };
+			if (touch) {
+				const mine = d;
+				d.hold = setTimeout(() => {
+					if (d !== mine) return;
+					d.held = d.moved = true;
+					src.classList.add('dragging');
+					try { src.setPointerCapture(d.id); } catch (err) { /* lifted already */ }
+					if (navigator.vibrate) navigator.vibrate(15);
+					show(d.lastX, d.lastY);
+				}, 450);
+			} else src.setPointerCapture(e.pointerId);
 			return;
 		}
 		const el = e.target.closest('.cgrid[data-edit] .cgitem');
@@ -104,6 +116,7 @@ function enableGridDrag(root, onDrop) {
 	root.addEventListener('pointermove', e => {
 		if (!d || e.pointerId !== d.id) return;
 		d.lastX = e.clientX; d.lastY = e.clientY;
+		if (d.outside && !d.held) { if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= 8) end(); return; } // scrolling, not holding
 		if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 6) return;
 		if (!d.moved) { d.moved = true; d.el.classList.add('dragging'); document.addEventListener('keydown', onKey); }
 		show(e.clientX, e.clientY);
@@ -133,6 +146,10 @@ function enableGridDrag(root, onDrop) {
 	});
 	root.addEventListener('click', e => { if (root._gridDragged) { root._gridDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
 	root.addEventListener('pointerdown', () => { root._gridDragged = false; }, true);
+	// Once a row is held, the finger drags it instead of scrolling the list,
+	// and the long press doesn't open the browser's menu.
+	root.addEventListener('touchmove', e => { if (d && d.outside && d.touch && d.held) e.preventDefault(); }, { passive: false });
+	root.addEventListener('contextmenu', e => { if (d && d.outside && d.touch) e.preventDefault(); });
 	root.addEventListener('pointercancel', () => { if (d && d.el.classList.contains('unplaced')) unplace(d.el, false); end(); });
 }
 
