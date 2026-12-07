@@ -64,7 +64,7 @@ function doFit() {
 	if (!fp.sel) { document.getElementById('fitErr').textContent = 'Pick an item.'; return; }
 	const ammo = document.getElementById('fitAmmo'), n = parseInt(document.getElementById('fitCount').value, 10);
 	if (!document.getElementById('fitCountBox').hidden && !(n >= 1 && n <= 20)) { document.getElementById('fitErr').textContent = '1 to 20 at a time.'; return; }
-	closeFit({ type: fp.sel, ammo: ammo.hidden ? '' : ammo.value, count: document.getElementById('fitCountBox').hidden ? 1 : n });
+	closeFit({ type: fp.sel, ammo: ammo.hidden ? '' : ammo.value, count: document.getElementById('fitCountBox').hidden ? 1 : n, battery: true }); // a device that takes only a 9V gets one; Filled with changes it
 }
 
 document.getElementById('fitFind').addEventListener('input', renderFit);

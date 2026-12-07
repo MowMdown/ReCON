@@ -102,11 +102,23 @@ function fitReady() { return !!catalog && catalog.some(it => it.slots || it.att 
 
 // newItem is a loadout item of type in slot ("" inside), its rounds (ammo,
 // else the first it takes) set for a magazine or internal magazine.
-function newItem(type, slot, ammo) {
+function newItem(type, slot, ammo, battery) {
 	const it = { type, slot: slot || '', row: -1, col: -1, flip: false, attachments: [], cargo: [] };
 	const r = roundsFor(type);
 	if (r.length) it.ammo = ammo && r.includes(ammo) ? ammo : r[0];
+	const b = battery ? batteryFor(type) : null;
+	if (b) it.attachments.push(newItem(b.type, b.slot));
 	return it;
+}
+
+// batteryFor is the battery an item (flashlight, NVGs, GPS, radio…) comes
+// with when its battery slot takes only one kind (the 9V): {type, slot}, else
+// null. Car batteries, spark plugs and the like sit in other slots.
+function batteryFor(type) {
+	const p = catalogBy[type], slot = p && (p.att || []).find(s => String(s).toLowerCase() === 'batteryd');
+	if (!slot) return null;
+	const o = slotItems(type, slot);
+	return o.length === 1 ? { type: o[0].type, slot } : null;
 }
 
 // cargoPlaced is a loadout container's placed cargo as canPlace takes it.
@@ -120,12 +132,12 @@ function cargoPlaced(cargo) {
 // addInside puts count copies of type in container, each where the game
 // would (firstFit); a copy that fits nowhere is kept unplaced (row -1: given
 // on the ground). It returns how many didn't fit.
-function addInside(container, type, ammo, count) {
+function addInside(container, type, ammo, count, battery) {
 	const g = cargoOf(container.type) || [0, 0];
 	container.cargo = container.cargo || [];
 	let left = 0;
 	for (let i = 0; i < count; i++) {
-		const it = newItem(type, '', ammo), at = firstFit(g[0], g[1], cargoPlaced(container.cargo), type);
+		const it = newItem(type, '', ammo, battery), at = firstFit(g[0], g[1], cargoPlaced(container.cargo), type);
 		if (at) Object.assign(it, at); else left++;
 		container.cargo.push(it);
 	}

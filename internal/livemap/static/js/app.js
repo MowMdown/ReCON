@@ -904,6 +904,13 @@ function ldView(items) {
 		facts.push([ldMag(it) ? 'Filled with' : 'Loaded with', rounds.length > 1 ? '<select data-ldammo aria-label="Rounds">' +
 			rounds.map(t => '<option value="' + esc(t) + '"' + (t === cur ? ' selected' : '') + '>' + nm(t) + '</option>').join('') + '</select>' : nm(cur)]);
 	}
+	// An item that takes only a 9V: Filled with it (the default) or Nothing, like a magazine's rounds.
+	const bat = fit ? batteryFor(it.type) : null;
+	if (bat) {
+		const has = (it.attachments || []).some(x => String(x.slot).toLowerCase() === 'batteryd');
+		facts.push(['Filled with', '<select data-ldbat aria-label="Filled with"><option value="1"' + (has ? ' selected' : '') + '>' + esc(ldName(bat.type)) + '</option>' +
+			'<option value=""' + (has ? '' : ' selected') + '>Nothing</option></select>']);
+	}
 	const att = it.attachments || [], cargo = it.cargo || [], parent = parts.slice(0, -1).join('/');
 	let h = '<div class="ldnav"><button type="button" class="ldback" data-ldback title="Up one level">‹ Back</button><div class="crumbs">' + crumbs.join(' › ') + '</div></div>' +
 		'<div class="idet"><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div>' + props(facts) +
@@ -960,8 +967,8 @@ async function ldFitAction(b) {
 	ldEdit(all => {
 		const parent = of === '' ? null : (ldPath(all, of) || []).pop();
 		if (of !== '' && !parent) return false;
-		if (what === 'inside') { addInside(parent, r.type, r.ammo, r.count); return; }
-		const list = parent ? (parent.attachments = parent.attachments || []) : all, it = newItem(r.type, slot, r.ammo);
+		if (what === 'inside') { addInside(parent, r.type, r.ammo, r.count, r.battery); return; }
+		const list = parent ? (parent.attachments = parent.attachments || []) : all, it = newItem(r.type, slot, r.ammo, r.battery);
 		const j = list.findIndex(x => String(x.slot).toLowerCase() === slot.toLowerCase());
 		if (j >= 0) list[j] = it; else list.push(it); // a swap keeps its place, so addresses stay put
 	});
@@ -1055,6 +1062,16 @@ document.getElementById('ldSlot').addEventListener('change', e => { const l = ld
 document.getElementById('ldName').addEventListener('change', e => { const l = ldCur(); if (l) ldSave({ ...l, name: e.target.value.trim() }); });
 enableGridDrag(document.getElementById('ldTree'), ldGridDrop);
 document.getElementById('ldTree').addEventListener('change', e => {
+	if (e.target.matches('[data-ldbat]')) {
+		const addr = ldAddr, on = e.target.value === '1';
+		ldEdit(all => {
+			const it = (ldPath(all, addr) || []).pop(), b = it && batteryFor(it.type);
+			if (!b) return false;
+			it.attachments = (it.attachments || []).filter(x => String(x.slot).toLowerCase() !== b.slot.toLowerCase());
+			if (on) it.attachments.push(newItem(b.type, b.slot));
+		});
+		return;
+	}
 	if (!e.target.matches('[data-ldammo]')) return;
 	const addr = ldAddr, v = e.target.value;
 	ldEdit(all => { const it = (ldPath(all, addr) || []).pop(); if (!it) return false; it.ammo = v; });

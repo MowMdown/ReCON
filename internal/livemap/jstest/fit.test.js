@@ -19,6 +19,7 @@ const CAT = [
 	{ type: 'ImprovisedSuppressor', name: 'Plastic Bottle Suppressor', kind: 'item', slots: ['suppressorImpro'], size: [3, 1] },
 	{ type: 'CargoPants_Black', name: 'Cargo Pants', kind: 'clothing', slots: ['Legs'], cargo: [5, 4], size: [4, 3] },
 	{ type: 'Battery9V', name: '9V Battery', kind: 'item', slots: ['BatteryD'], size: [1, 1] },
+	{ type: 'NVGoggles', name: 'NV Goggles', kind: 'clothing', slots: ['Eyewear'], att: ['BatteryD'], size: [2, 2] },
 	{ type: 'OffroadHatchback', name: 'Ada 4x4', kind: 'vehicle' },
 ];
 
@@ -122,4 +123,13 @@ test('addInside places each copy where the game would, leftovers unplaced', () =
 	assert.strictEqual(c.addInside(box, 'ImprovisedSuppressor', '', 1), 0); // turned into the last column
 	assert.deepStrictEqual([box.cargo[3].row, box.cargo[3].col, box.cargo[3].flip], [0, 4, true]);
 	assert.strictEqual(box.cargo[3].slot, '');
+});
+
+test('newItem equips the only battery a slot takes, when asked', () => {
+	const c = ctx();
+	const on = c.newItem('NVGoggles', 'Eyewear', '', true);
+	assert.strictEqual(on.attachments.map(a => a.type + '/' + a.slot).join(), 'Battery9V/BatteryD');
+	assert.strictEqual(c.newItem('NVGoggles', 'Eyewear', '', false).attachments.length, 0);
+	assert.strictEqual(c.newItem('M4A1', 'Shoulder', '', true).attachments.length, 0); // no battery slot
+	assert.strictEqual(c.batteryFor('TShirt_Black'), null);
 });
