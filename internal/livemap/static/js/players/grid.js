@@ -36,7 +36,8 @@ function gridPlaced(grid) {
 }
 
 // enableGridDrag lets the editable grids under root be rearranged: drag an
-// item to move it (green where it fits, red where it doesn't); Space while
+// item to move it, or drag in one from outside the grid ([data-cgsrc]: the
+// key of the grid it belongs to, with data-gi and data-type) (green where it fits, red where it doesn't); Space while
 // dragging turns it. On touch a tap turns it in place: if it fits it is
 // saved, else it stays red and unplaced until dragged to a spot where it
 // fits or tapped again to turn it back. onDrop({gi, from, grid, row, col,
@@ -81,8 +82,20 @@ function enableGridDrag(root, onDrop) {
 	};
 
 	root.addEventListener('pointerdown', e => {
+		if (e.button > 0) return;
+		// An item outside the grid (a row in the won't-fit list) dragged in:
+		// with a mouse from anywhere on its row, on touch from its grip (so
+		// the list still scrolls).
+		const src = e.target.closest('[data-cgsrc]');
+		if (src && root.contains(src) && (e.pointerType === 'mouse' || e.target.closest('.cggrip'))) {
+			d = { el: src, grid: null, from: src.dataset.cgsrc, key: src.dataset.gi, type: src.dataset.type, flip: false, startX: e.clientX, startY: e.clientY,
+				grabR: 0, grabC: 0, moved: false, touch: e.pointerType === 'touch', id: e.pointerId, outside: true };
+			src.setPointerCapture(e.pointerId);
+			if (e.pointerType !== 'mouse') e.preventDefault();
+			return;
+		}
 		const el = e.target.closest('.cgrid[data-edit] .cgitem');
-		if (!el || !root.contains(el) || e.button > 0) return;
+		if (!el || !root.contains(el)) return;
 		const grid = el.closest('.cgrid'), c = cellAt(grid, e.clientX, e.clientY);
 		d = { el, grid, key: el.dataset.gi, type: el.dataset.type, flip: el.dataset.f === '1', startX: e.clientX, startY: e.clientY,
 			grabR: Math.max(0, c.row - +el.dataset.r), grabC: Math.max(0, c.col - +el.dataset.c), moved: false, touch: e.pointerType === 'touch', id: e.pointerId };
@@ -102,12 +115,13 @@ function enableGridDrag(root, onDrop) {
 		const el = d.el;
 		if (d.moved) {
 			const a = d.at;
-			if (a && a.ok) { el.classList.remove('unplaced'); onDrop({ gi: d.key, from: d.grid.dataset.grid, grid: a.grid.dataset.grid, row: a.row, col: a.col, flip: a.flip }); }
+			if (d.outside) root._gridDragged = true; // the click that follows doesn't open the row
+			if (a && a.ok) { el.classList.remove('unplaced'); onDrop({ gi: d.key, from: d.outside ? d.from : d.grid.dataset.grid, grid: a.grid.dataset.grid, row: a.row, col: a.col, flip: a.flip }); }
 			else if (el.classList.contains('unplaced')) unplace(el, false); // dropped nowhere: back as it was
 			end();
 			return;
 		}
-		if (d.touch) {
+		if (d.touch && !d.outside) {
 			// A tap: turn it where it stands, or turn an unplaced one back.
 			if (el.classList.contains('unplaced')) unplace(el, false);
 			else {
@@ -119,6 +133,8 @@ function enableGridDrag(root, onDrop) {
 		}
 		end();
 	});
+	root.addEventListener('click', e => { if (root._gridDragged) { root._gridDragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
+	root.addEventListener('pointerdown', () => { root._gridDragged = false; }, true);
 	root.addEventListener('pointercancel', () => { if (d && d.el.classList.contains('unplaced')) unplace(d.el, false); end(); });
 }
 
