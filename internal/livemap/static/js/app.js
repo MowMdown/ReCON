@@ -904,12 +904,12 @@ function ldView(items) {
 		facts.push([ldMag(it) ? 'Filled with' : 'Loaded with', rounds.length > 1 ? '<select data-ldammo aria-label="Rounds">' +
 			rounds.map(t => '<option value="' + esc(t) + '"' + (t === cur ? ' selected' : '') + '>' + nm(t) + '</option>').join('') + '</select>' : nm(cur)]);
 	}
-	// An item that takes only a 9V: Equip with it or Leave Empty (a dropdown, like a magazine's rounds).
+	// An item that takes only a 9V: Filled with it (the default) or Nothing, like a magazine's rounds.
 	const bat = fit ? batteryFor(it.type) : null;
 	if (bat) {
 		const has = (it.attachments || []).some(x => String(x.slot).toLowerCase() === 'batteryd');
-		facts.push(['Battery', '<select data-ldbat aria-label="Battery"><option value="1"' + (has ? ' selected' : '') + '>Equip with ' + esc(ldName(bat.type)) + '</option>' +
-			'<option value=""' + (has ? '' : ' selected') + '>Leave Empty</option></select>']);
+		facts.push(['Filled with', '<select data-ldbat aria-label="Filled with"><option value="1"' + (has ? ' selected' : '') + '>' + esc(ldName(bat.type)) + '</option>' +
+			'<option value=""' + (has ? '' : ' selected') + '>Nothing</option></select>']);
 	}
 	const att = it.attachments || [], cargo = it.cargo || [], parent = parts.slice(0, -1).join('/');
 	let h = '<div class="ldnav"><button type="button" class="ldback" data-ldback title="Up one level">‹ Back</button><div class="crumbs">' + crumbs.join(' › ') + '</div></div>' +
