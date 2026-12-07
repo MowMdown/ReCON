@@ -934,7 +934,7 @@ function ldView(items) {
 		const del = (x, j, label) => '<div class="fitslot">' + ldRow(x, ldAddr + '/c' + j, label) +
 			'<button type="button" class="fitbtn danger" data-noicon data-ldrm="' + ldAddr + '/c' + j + '">Delete</button></div>';
 		if (placed.length) h += '<div class="sub-items">' + placed.map(([x, j]) => del(x, j, 'Cargo')).join('') + '</div>';
-		if (off.length) h += (g ? '<h5 class="ldoff">Won\'t fit: dropped on the ground when given</h5>' : '') + '<div class="sub-items">' + off.map(([x, j]) => del(x, j, g ? 'Ground' : 'Cargo')).join('') + '</div>';
+		if (off.length) h += (g ? '<h5 class="ldoff">Won\'t fit: dropped on the ground when given</h5><div class="fitrow"><button type="button" class="fitbtn" data-noicon data-ldpack="' + ldAddr + '" title="Place these in free squares, repacking the grid if that fits more">Fit Items</button></div>' : '') + '<div class="sub-items">' + off.map(([x, j]) => del(x, j, g ? 'Ground' : 'Cargo')).join('') + '</div>';
 	}
 	return h + '</div>';
 }
@@ -977,6 +977,18 @@ function ldRemove(addr) {
 		list.splice(j, 1);
 	});
 	if (ldAddr === addr || ldAddr.startsWith(addr + '/')) ldAddr = up;
+}
+
+// ldPack fits the container at addr's ground items into its grid (packCargo),
+// saving only if any moved in; else it says none fit.
+function ldPack(addr) {
+	ldEdit(all => {
+		const it = (ldPath(all, addr) || []).pop();
+		if (!it) return false;
+		if (packCargo(it) > 0) return;
+		document.getElementById('setErr').textContent = 'No room: none of these fit, even repacked.';
+		return false;
+	});
 }
 
 // ldGridDrop saves an item dragged (or turned) in a container's grid; grid
@@ -1052,6 +1064,8 @@ document.getElementById('ldTree').addEventListener('click', e => {
 	if (fb) { ldFitAction(fb); return; }
 	const rm = e.target.closest('[data-ldrm]');
 	if (rm) { ldRemove(rm.dataset.ldrm); return; }
+	const pk = e.target.closest('[data-ldpack]');
+	if (pk) { ldPack(pk.dataset.ldpack); return; }
 	if (e.target.closest('.cgrid, select')) return;
 	if (e.target.closest('[data-ldback]')) ldAddr = ldAddr.includes('/') ? ldAddr.slice(0, ldAddr.lastIndexOf('/')) : '';
 	else { const r = e.target.closest('[data-la]'); if (!r) return; ldAddr = r.dataset.la; }

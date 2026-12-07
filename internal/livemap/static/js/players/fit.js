@@ -131,3 +131,28 @@ function addInside(container, type, ammo, count) {
 	}
 	return left;
 }
+
+// packCargo places a container's unplaced cargo (given on the ground) in its
+// grid, biggest first. It tries two ways, keeping what is placed and filling
+// the gaps, or repacking everything; it keeps whichever places more (the
+// first on a tie, so a hand-made layout survives). It returns how many more
+// items are placed than before.
+function packCargo(container) {
+	const g = cargoOf(container.type), cargo = container.cargo || [];
+	if (!g) return 0;
+	const area = x => { const [w, h] = sizeOf(x.type, false); return w * h; };
+	const fill = keep => {
+		const at = cargo.map(x => keep && x.row >= 0 && x.col >= 0 ? { row: x.row, col: x.col, flip: !!x.flip } : null);
+		const order = cargo.map((x, i) => i).filter(i => !at[i]).sort((a, b) => area(cargo[b]) - area(cargo[a]) || a - b);
+		for (const i of order) {
+			const placed = [];
+			at.forEach((p, j) => { if (p) { const [w, h] = sizeOf(cargo[j].type, p.flip); placed.push({ key: String(j), row: p.row, col: p.col, w, h }); } });
+			at[i] = firstFit(g[0], g[1], placed, cargo[i].type);
+		}
+		return at;
+	};
+	const n = a => a.filter(Boolean).length, before = cargo.filter(x => x.row >= 0 && x.col >= 0).length;
+	const gaps = fill(true), fresh = fill(false), best = n(fresh) > n(gaps) ? fresh : gaps;
+	cargo.forEach((x, i) => Object.assign(x, best[i] || { row: -1, col: -1, flip: false }));
+	return n(best) - before;
+}
