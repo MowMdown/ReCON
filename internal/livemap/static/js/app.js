@@ -960,8 +960,8 @@ async function ldFitAction(b) {
 	ldEdit(all => {
 		const parent = of === '' ? null : (ldPath(all, of) || []).pop();
 		if (of !== '' && !parent) return false;
-		if (what === 'inside') { addInside(parent, r.type, r.ammo, r.count); return; }
-		const list = parent ? (parent.attachments = parent.attachments || []) : all, it = newItem(r.type, slot, r.ammo);
+		if (what === 'inside') { addInside(parent, r.type, r.ammo, r.count, r.battery); return; }
+		const list = parent ? (parent.attachments = parent.attachments || []) : all, it = newItem(r.type, slot, r.ammo, r.battery);
 		const j = list.findIndex(x => String(x.slot).toLowerCase() === slot.toLowerCase());
 		if (j >= 0) list[j] = it; else list.push(it); // a swap keeps its place, so addresses stay put
 	});

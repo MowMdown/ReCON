@@ -50,6 +50,14 @@ function renderFitPick() {
 	sel.hidden = r.length < 2;
 	const h = r.map(t => '<option value="' + esc(t) + '">' + esc(catalogBy[t] ? fullName(catalogBy[t]) : t) + '</option>').join('');
 	if (sel._h !== h) { sel.innerHTML = h; sel._h = h; }
+	// A battery choice for items that take only a 9V: Equip is the default
+	// (kept while the pick stays on the same item).
+	const b = it && fp.rounds ? batteryFor(it.type) : null, bs = document.getElementById('fitBattery');
+	bs.hidden = !b;
+	if (b) {
+		const bh = '<option value="1">Equip with ' + esc(catalogBy[b.type] ? fullName(catalogBy[b.type]) : b.type) + '</option><option value="">Leave Empty</option>';
+		if (bs._h !== bh) { bs.innerHTML = bh; bs._h = bh; bs.value = '1'; }
+	}
 }
 
 function pickFitRow(t) {
@@ -64,7 +72,7 @@ function doFit() {
 	if (!fp.sel) { document.getElementById('fitErr').textContent = 'Pick an item.'; return; }
 	const ammo = document.getElementById('fitAmmo'), n = parseInt(document.getElementById('fitCount').value, 10);
 	if (!document.getElementById('fitCountBox').hidden && !(n >= 1 && n <= 20)) { document.getElementById('fitErr').textContent = '1 to 20 at a time.'; return; }
-	closeFit({ type: fp.sel, ammo: ammo.hidden ? '' : ammo.value, count: document.getElementById('fitCountBox').hidden ? 1 : n });
+	closeFit({ type: fp.sel, ammo: ammo.hidden ? '' : ammo.value, count: document.getElementById('fitCountBox').hidden ? 1 : n, battery: !document.getElementById('fitBattery').hidden && document.getElementById('fitBattery').value === '1' });
 }
 
 document.getElementById('fitFind').addEventListener('input', renderFit);
