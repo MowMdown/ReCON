@@ -12,7 +12,7 @@ function openPlayer(guid) {
 	detail = null;
 	invSel = null;
 	invAsked = Date.now();
-	showPTab(pTab);
+	showPTab(!byGuid[guid] && (pTab === 'stats' || pTab === 'spawn') ? 'inventory' : pTab); // offline: no Stats or Spawn Item
 	document.getElementById('pErr').textContent = '';
 	document.getElementById('pModal').style.display = 'flex';
 	const p = byGuid[guid];
