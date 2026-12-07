@@ -29,5 +29,7 @@ function renderHistory(slots) {
 	};
 	const known = SLOTS.filter(([s]) => s !== 'Hands');
 	const other = slots.map(s => s.slot).filter(s => s !== 'Hands' && SLOT_RANK[s] == null);
-	setHTML(document.getElementById('histList'), known.map(([s, l]) => row(s, l)).join('') + other.map(s => row(s, slotLabel(s))).join(''));
+	// The item in the right hand is the Hands slot; the left hand has its own slot from the mod.
+	const right = by.Hands ? row('Hands', 'Right Hand') : '';
+	setHTML(document.getElementById('histList'), known.map(([s, l]) => row(s, l)).join('') + other.map(s => row(s, slotLabel(s))).join('') + right);
 }
