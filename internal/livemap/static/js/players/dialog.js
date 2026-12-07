@@ -399,9 +399,13 @@ function askLastInv(g) {
 	}).catch(e => { mine.err = e.message; }).finally(() => { if (selGuid === g) renderInv(byGuid[g]); });
 }
 
+let catAsked = false; // the item list is being fetched for the inventory
+
 function renderInvBody(p) {
 	invRoot = null;
 	const list = document.getElementById('iList'), det = document.getElementById('iDet'), when = document.getElementById('invWhen');
+	// The item list gives the grids their sizes; fetched once, then redrawn.
+	if (!catalog && !catAsked) { catAsked = true; fetchCatalog().finally(() => { catAsked = false; if (catalog && selGuid) renderInv(byGuid[selGuid]); }); }
 	// Offline: their last known inventory, from the mod's file.
 	if (!p && selGuid) askLastInv(selGuid);
 	const live = p && detail && detail.inventory, cached = !p && lastInv && lastInv.guid === selGuid ? lastInv : null;
