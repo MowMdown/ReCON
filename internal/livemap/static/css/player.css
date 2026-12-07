@@ -228,7 +228,6 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .givel select { flex: 1 1 auto; min-width: 0; }
 .ldhint { margin: 8px 2px; font-size: 12.5px; }
 h5.ldoff { color: #f28b82; }
-/* A won't-fit row drags into its container's grid (on touch by its grip). */
+/* A won't-fit row drags into its container's grid (mouse or pen). */
 .fitslot[data-cgsrc] { cursor: grab; }
 .fitslot[data-cgsrc].dragging { opacity: .45; cursor: grabbing; }
-.cggrip { color: var(--lm-muted); padding: 0 2px; touch-action: none; user-select: none; }

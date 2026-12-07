@@ -939,7 +939,7 @@ function ldView(items) {
 		const placed = cargo.map((x, j) => [x, j]).filter(([x]) => g && x.row >= 0 && x.col >= 0), off = cargo.map((x, j) => [x, j]).filter(([x]) => !g || x.row < 0 || x.col < 0);
 		// Each with Delete, to take it out without opening it.
 		const del = (x, j, label) => '<div class="fitslot"' + (g && label === 'Ground' ? ' data-cgsrc="' + ldAddr + '" data-gi="' + j + '" data-type="' + esc(x.type) + '" title="Drag into the grid to place it"' : '') + '>' +
-			(g && label === 'Ground' ? '<span class="cggrip" aria-hidden="true">⠿</span>' : '') + ldRow(x, ldAddr + '/c' + j, label) +
+			ldRow(x, ldAddr + '/c' + j, label) +
 			'<button type="button" class="fitbtn danger" data-noicon data-ldrm="' + ldAddr + '/c' + j + '">Delete</button></div>';
 		if (placed.length) h += '<div class="sub-items">' + placed.map(([x, j]) => del(x, j, 'Cargo')).join('') + '</div>';
 		if (off.length) h += (g ? '<h5 class="ldoff">Won\'t fit: dropped on the ground when given</h5><div class="fitrow"><button type="button" class="fitbtn" data-noicon data-ldpack="' + ldAddr + '" title="Place these in free squares, repacking the grid if that fits more">Fit Items</button></div>' : '') + '<div class="sub-items">' + off.map(([x, j]) => del(x, j, g ? 'Ground' : 'Cargo')).join('') + '</div>';

@@ -83,15 +83,13 @@ function enableGridDrag(root, onDrop) {
 
 	root.addEventListener('pointerdown', e => {
 		if (e.button > 0) return;
-		// An item outside the grid (a row in the won't-fit list) dragged in:
-		// with a mouse from anywhere on its row, on touch from its grip (so
-		// the list still scrolls).
+		// An item outside the grid (a row in the won't-fit list) dragged in,
+		// with a mouse or pen only: on touch the list must still scroll.
 		const src = e.target.closest('[data-cgsrc]');
-		if (src && root.contains(src) && (e.pointerType === 'mouse' || e.target.closest('.cggrip'))) {
+		if (src && root.contains(src) && e.pointerType !== 'touch') {
 			d = { el: src, grid: null, from: src.dataset.cgsrc, key: src.dataset.gi, type: src.dataset.type, flip: false, startX: e.clientX, startY: e.clientY,
 				grabR: 0, grabC: 0, moved: false, touch: e.pointerType === 'touch', id: e.pointerId, outside: true };
 			src.setPointerCapture(e.pointerId);
-			if (e.pointerType !== 'mouse') e.preventDefault();
 			return;
 		}
 		const el = e.target.closest('.cgrid[data-edit] .cgitem');
