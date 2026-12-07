@@ -904,6 +904,13 @@ function ldView(items) {
 		facts.push([ldMag(it) ? 'Filled with' : 'Loaded with', rounds.length > 1 ? '<select data-ldammo aria-label="Rounds">' +
 			rounds.map(t => '<option value="' + esc(t) + '"' + (t === cur ? ' selected' : '') + '>' + nm(t) + '</option>').join('') + '</select>' : nm(cur)]);
 	}
+	// An item that takes only a 9V: Equip with it or Leave Empty (a dropdown, like a magazine's rounds).
+	const bat = fit ? batteryFor(it.type) : null;
+	if (bat) {
+		const has = (it.attachments || []).some(x => String(x.slot).toLowerCase() === 'batteryd');
+		facts.push(['Battery', '<select data-ldbat aria-label="Battery"><option value="1"' + (has ? ' selected' : '') + '>Equip with ' + esc(ldName(bat.type)) + '</option>' +
+			'<option value=""' + (has ? '' : ' selected') + '>Leave Empty</option></select>']);
+	}
 	const att = it.attachments || [], cargo = it.cargo || [], parent = parts.slice(0, -1).join('/');
 	let h = '<div class="ldnav"><button type="button" class="ldback" data-ldback title="Up one level">‹ Back</button><div class="crumbs">' + crumbs.join(' › ') + '</div></div>' +
 		'<div class="idet"><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div>' + props(facts) +
@@ -1043,6 +1050,16 @@ document.getElementById('ldSlot').addEventListener('change', e => { const l = ld
 document.getElementById('ldName').addEventListener('change', e => { const l = ldCur(); if (l) ldSave({ ...l, name: e.target.value.trim() }); });
 enableGridDrag(document.getElementById('ldTree'), ldGridDrop);
 document.getElementById('ldTree').addEventListener('change', e => {
+	if (e.target.matches('[data-ldbat]')) {
+		const addr = ldAddr, on = e.target.value === '1';
+		ldEdit(all => {
+			const it = (ldPath(all, addr) || []).pop(), b = it && batteryFor(it.type);
+			if (!b) return false;
+			it.attachments = (it.attachments || []).filter(x => String(x.slot).toLowerCase() !== b.slot.toLowerCase());
+			if (on) it.attachments.push(newItem(b.type, b.slot));
+		});
+		return;
+	}
 	if (!e.target.matches('[data-ldammo]')) return;
 	const addr = ldAddr, v = e.target.value;
 	ldEdit(all => { const it = (ldPath(all, addr) || []).pop(); if (!it) return false; it.ammo = v; });
