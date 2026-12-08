@@ -86,12 +86,12 @@ function drawMiniGrid() {
 	if (!miniMap) return;
 	miniGrid.clearLayers();
 	const span = miniSpan(), b = miniMap.getBounds(), step = miniStep(span), major = step < 100 ? 100 : 1000;
+	const ms = size || 15360;
 	const line = (pts, g) => L.polyline(pts, { color: g % major ? '#232a24' : '#3a463c', weight: 1, interactive: false }).addTo(miniGrid);
 	if (gridOn) {
 		for (let g = Math.ceil(b.getWest() / step) * step; g <= b.getEast(); g += step) line([[b.getSouth(), g], [b.getNorth(), g]], g);
-		for (let g = Math.ceil(b.getSouth() / step) * step; g <= b.getNorth(); g += step) line([[g, b.getWest()], [g, b.getEast()]], g);
+		for (const g of gridZs(b.getSouth(), b.getNorth(), step)) line([[g, b.getWest()], [g, b.getEast()]], g - gridZ0());
 	}
-	const ms = size || 15360;
 	L.rectangle([[0, 0], [ms, ms]], { color: '#4a5a4d', weight: 1, fill: false, interactive: false }).addTo(miniGrid);
 	miniHud();
 }

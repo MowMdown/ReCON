@@ -419,10 +419,8 @@ function setWorld(w, s) {
 	gridLayer.clearLayers();
 	loadPicture();
 	const line = { className: 'gridline', weight: 1, interactive: false };
-	for (let g = 0; g <= size; g += 1000) {
-		L.polyline([[0, g], [size, g]], line).addTo(gridLayer);
-		L.polyline([[g, 0], [g, size]], line).addTo(gridLayer);
-	}
+	for (let g = 0; g <= size; g += 1000) L.polyline([[0, g], [size, g]], line).addTo(gridLayer);
+	for (const g of gridZs(0, size, 1000)) L.polyline([[g, 0], [g, size]], line).addTo(gridLayer);
 	L.polyline([[0, 0], [0, size], [size, size], [size, 0], [0, 0]], { className: 'gridedge', weight: 1, interactive: false }).addTo(gridLayer);
 	if (newWorld) map.invalidateSize({ pan: false });
 	mapChanged(newWorld); // Fit on the first map and a new one, never otherwise
@@ -439,5 +437,5 @@ function drawLabels() {
 	const west = Math.max(0, b.getWest()), east = Math.min(size, b.getEast());
 	const south = Math.max(0, b.getSouth()), north = Math.min(size, b.getNorth());
 	for (let g = Math.ceil(west / 1000) * 1000; g <= east; g += 1000) label([b.getSouth(), g], pad(g / 100, 3), [-3, 24]);
-	for (let g = Math.ceil(south / 1000) * 1000; g <= north; g += 1000) label([g, b.getWest()], pad(g / 100, 3), [-4, 20]);
+	for (const g of gridZs(south, north, 1000)) label([g, b.getWest()], pad(Math.abs(g - gridZ0()) / 100, 3), [-4, 20]);
 }
