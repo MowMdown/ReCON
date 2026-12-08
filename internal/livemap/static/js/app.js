@@ -1219,6 +1219,7 @@ zoomBand();
 drawPlayersToggle();
 
 drawGridToggle();
+fetchIcons();
 
 drawPlaced(); loadPlaced();
 

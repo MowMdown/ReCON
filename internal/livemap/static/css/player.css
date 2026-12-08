@@ -205,6 +205,13 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .cgitem { position: relative; margin: 1px; background: #4a4c55; border: 1px solid #6a6d7a; border-radius: 3px; color: var(--lm-text-hi);
 	font-size: 10.5px; line-height: 1.15; padding: 2px 3px; overflow: hidden; z-index: 1; min-width: 0; min-height: 0; }
 .cgitem span { display: block; overflow: hidden; word-break: break-word; }
+/* With an icon (grid.js iconHTML): the icon instead of the label, which stays for screen readers. */
+.cgitem.hasicon { background: #2f3138; border-color: #555a66; padding: 0; }
+.cgitem.hasicon span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cgicon { position: absolute; left: 50%; top: 50%; width: calc(var(--iw) * var(--cgt) - 8px); height: calc(var(--ih) * var(--cgt) - 8px);
+	transform: translate(-50%, -50%); background: var(--lm-text-hi); pointer-events: none;
+	-webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.cgitem[data-f="1"]:not(.unplaced) .cgicon, .cgitem.unplaced:not([data-f="1"]) .cgicon { transform: translate(-50%, -50%) rotate(90deg); }
 .cgrid[data-edit] .cgitem { cursor: grab; touch-action: none; } /* empty tiles still scroll a wide grid */
 .cgitem.dragging { opacity: .45; }
 .cgitem.unplaced { background: #6b2b2b; border-color: #f28b82; }

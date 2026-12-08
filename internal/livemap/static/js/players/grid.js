@@ -1,10 +1,38 @@
 // ---- Cargo grids: what is inside an item, drawn as the game's tiles ----
 
+// itemIcons is each item class's (lowercase) icon, from the data folder's
+// icons/ (pbotool icons writes them from the game's files; ReCON doesn't ship
+// them): null until loaded, and while there are none.
+let itemIcons = null, iconVer = '', iconsAsked = false;
+
+// fetchIcons loads the icon list once, and adds icons to the grids already drawn.
+function fetchIcons() {
+	if (iconsAsked) return;
+	iconsAsked = true;
+	api('GET', '/api/mod/icons').then(d => {
+		itemIcons = d.classes || {};
+		iconVer = d.version || '';
+		document.querySelectorAll('.cgitem:not(.hasicon)').forEach(el => {
+			const icon = iconHTML(el.dataset.type);
+			if (icon) { el.insertAdjacentHTML('afterbegin', icon); el.classList.add('hasicon'); }
+		});
+	}).catch(() => { });
+}
+
+// iconHTML is an item's icon, drawn upright over its unturned size (CSS turns
+// it with the item), or '' when it has none.
+function iconHTML(type) {
+	const name = itemIcons && itemIcons[String(type).toLowerCase()];
+	if (!name) return '';
+	const [w, h] = sizeOf(type, false);
+	return '<i class="cgicon" style="--i:url(/api/mod/icon/' + encodeURIComponent(name) + '.png?v=' + encodeURIComponent(iconVer) + ');--iw:' + w + ';--ih:' + h + '"></i>';
+}
+
 // gridHTML is a container's inside: cols × rows tiles, each item a gray
 // block over the tiles it covers (turned: width and height swapped; past the
-// edge: cut off), labeled with its name and size. items: [{key, type, label,
-// name (full, for hover), row, col, flip}]. edit lets items be dragged
-// (enableGridDrag).
+// edge: cut off), showing its icon when there is one (iconHTML), else its
+// name and size. items: [{key, type, label, name (full, for hover), row, col,
+// flip}]. edit lets items be dragged (enableGridDrag).
 function gridHTML(key, cols, rows, items, edit) {
 	let h = '<div class="cgridbox"><div class="cgrid" data-grid="' + esc(key) + '" data-cols="' + cols + '" data-rows="' + rows + '"' + (edit ? ' data-edit="1"' : '') +
 		' style="grid-template-columns:repeat(' + cols + ', var(--cgt));grid-template-rows:repeat(' + rows + ', var(--cgt))">';
@@ -12,8 +40,9 @@ function gridHTML(key, cols, rows, items, edit) {
 		if (it.row < 0 || it.col < 0 || it.row >= rows || it.col >= cols) continue;
 		const [w, hh] = sizeOf(it.type, it.flip);
 		const sw = Math.min(w, cols - it.col), sh = Math.min(hh, rows - it.row);
-		h += '<div class="cgitem" data-gi="' + esc(it.key) + '" data-type="' + esc(it.type) + '" data-r="' + it.row + '" data-c="' + it.col + '" data-f="' + (it.flip ? 1 : 0) + '"' +
-			' style="grid-row:' + (it.row + 1) + ' / span ' + sh + ';grid-column:' + (it.col + 1) + ' / span ' + sw + '" title="' + esc(it.name || it.label) + '">' +
+		const icon = iconHTML(it.type);
+		h += '<div class="cgitem' + (icon ? ' hasicon' : '') + '" data-gi="' + esc(it.key) + '" data-type="' + esc(it.type) + '" data-r="' + it.row + '" data-c="' + it.col + '" data-f="' + (it.flip ? 1 : 0) + '"' +
+			' style="grid-row:' + (it.row + 1) + ' / span ' + sh + ';grid-column:' + (it.col + 1) + ' / span ' + sw + '" title="' + esc(it.name || it.label) + '">' + icon +
 			'<span>' + esc(it.label) + ' ' + w + '×' + hh + '</span></div>';
 	}
 	return h + '</div></div>';

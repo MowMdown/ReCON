@@ -135,6 +135,8 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/mod/map/{world}/tile/{level}/{file}", mapTile(h.DataDir)) // one of them: maps/<world>/<level>/<column>_<row>.jpg
 	h.AddRoute("GET /api/mod/map/{world}/calibration", calibration(h.DataDir))     // maps/<world>/calibration.json: {"points"}
 	h.AddRoute("POST /api/mod/map/{world}/calibration", setCalibration(h.DataDir)) // {"points"}: set them (none: not calibrated)
+	h.AddRoute("GET /api/mod/icons", iconList(h.DataDir))                          // icons/icons.json: each item class's icon, 404 when there are none
+	h.AddRoute("GET /api/mod/icon/{file}", iconImage(h.DataDir))                   // one icon: icons/<name>.png
 	h.AddRoute("POST /api/mod/sync", handleModSync)                                // the mod's player data in, commands out
 	h.AddRoute("GET /api/mod/gas", handleGasZones)                                 // the gas zones placed from the Live Map
 	h.AddRoute("POST /api/mod/gas", handleGasAdd)                                  // {x, z, radius}: place one (kept, placed again after a restart)

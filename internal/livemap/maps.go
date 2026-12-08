@@ -320,3 +320,67 @@ func mapImage(dataDir string) http.HandlerFunc {
 		http.NotFound(w, r)
 	}
 }
+
+// Item icons: pbotool icons writes the game's inventory icons to the data
+// folder's icons/ as <name>.png, with icons.json ({"classes": {"<item class,
+// lowercase>": "<name>"}}). They come from the game's files, so ReCON doesn't
+// ship them: without the folder, items stay labeled blocks.
+
+var iconFile = regexp.MustCompile(`^[a-z0-9_]{1,64}\.png$`)
+
+// iconList answers GET /api/mod/icons: {"classes", "version"} (version: for
+// the icons' URLs), 404 when there are no icons.
+func iconList(dataDir string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if dataDir == "" {
+			http.NotFound(w, r)
+			return
+		}
+		p := filepath.Join(dataDir, "icons", "icons.json")
+		b, err := os.ReadFile(p)
+		st, err2 := os.Stat(p)
+		if err != nil || err2 != nil {
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				logBadFile(p, err)
+			}
+			http.NotFound(w, r)
+			return
+		}
+		var list struct {
+			Classes map[string]string `json:"classes"`
+		}
+		if err := json.Unmarshal(b, &list); err != nil {
+			logBadFile(p, err)
+			http.NotFound(w, r)
+			return
+		}
+		classes := make(map[string]string, len(list.Classes))
+		for c, name := range list.Classes {
+			if iconFile.MatchString(name + ".png") {
+				classes[strings.ToLower(c)] = name
+			}
+		}
+		fileOK(p)
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-cache")
+		json.NewEncoder(w).Encode(map[string]any{"classes": classes, "version": strconv.FormatInt(st.ModTime().Unix(), 36)})
+	}
+}
+
+// iconImage serves one icon, GET /api/mod/icon/{file} (<name>.png).
+func iconImage(dataDir string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		file := r.PathValue("file")
+		if dataDir == "" || !iconFile.MatchString(file) {
+			http.NotFound(w, r)
+			return
+		}
+		p := filepath.Join(dataDir, "icons", file)
+		if st, err := os.Stat(p); err != nil || st.IsDir() {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=604800, immutable") // the page adds ?v=<version>
+		http.ServeFile(w, r, p)
+	}
+}

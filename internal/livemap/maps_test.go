@@ -90,6 +90,50 @@ func TestMapTiles(t *testing.T) {
 	}
 }
 
+// Item icons are served from the data folder's icons/ when pbotool put them
+// there; without them the list is 404 and the page keeps its labeled blocks.
+func TestIcons(t *testing.T) {
+	dir := t.TempDir()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/mod/icons", iconList(dir))
+	mux.HandleFunc("GET /api/mod/icon/{file}", iconImage(dir))
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		return w
+	}
+	if c := get("/api/mod/icons").Code; c != 404 {
+		t.Fatalf("no icons folder: %d, want 404", c)
+	}
+	icons := filepath.Join(dir, "icons")
+	os.MkdirAll(icons, 0o755)
+	os.WriteFile(filepath.Join(icons, "icons.json"), []byte(`{"classes":{"BandageDressing":"medicalbandage","Apple":"../food"}}`), 0o644)
+	os.WriteFile(filepath.Join(icons, "medicalbandage.png"), []byte("png bandage"), 0o644)
+	os.WriteFile(filepath.Join(icons, "notes.txt"), []byte("x"), 0o644)
+
+	w := get("/api/mod/icons")
+	body := w.Body.String()
+	if w.Code != 200 || !strings.Contains(body, `"bandagedressing":"medicalbandage"`) || !strings.Contains(body, `"version":"`) {
+		t.Fatalf("list: %d %s", w.Code, body)
+	}
+	if strings.Contains(body, "apple") {
+		t.Errorf("list kept a bad icon name: %s", body)
+	}
+	if w := get("/api/mod/icon/medicalbandage.png?v=1"); w.Code != 200 || w.Body.String() != "png bandage" {
+		t.Errorf("an icon: %d %q", w.Code, w.Body)
+	}
+	for _, bad := range []string{
+		"/api/mod/icon/food.png",  // not there
+		"/api/mod/icon/notes.txt", // not an icon
+		"/api/mod/icon/..%2Fplayers.db",
+		"/api/mod/icon/Medicalbandage.png",
+	} {
+		if c := get(bad).Code; c != 404 {
+			t.Errorf("%s: %d, want 404", bad, c)
+		}
+	}
+}
+
 func TestCalibration(t *testing.T) {
 	dir := t.TempDir()
 	mux := http.NewServeMux()
