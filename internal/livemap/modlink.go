@@ -30,7 +30,7 @@ import (
 const Protocol = 1
 
 // MinMod is the oldest recon-mod this ReCON takes syncs from.
-const MinMod = "1.1.0"
+const MinMod = "1.1.2"
 
 // modAtLeast says whether the mod's version v is at least want (both
 // "1.0.3"; a version with a suffix, "1.0.3-dev", counts as its numbers).
