@@ -1128,6 +1128,9 @@ function showSetTab(t) {
 	document.getElementById('setGas').hidden = t !== 'gas';
 	document.getElementById('gasFoot').hidden = t !== 'gas';
 	if (t === 'gas') loadGas();
+	document.getElementById('setNotices').hidden = t !== 'notices';
+	document.getElementById('ntFoot').hidden = t !== 'notices';
+	if (t === 'notices') loadNotices();
 }
 document.getElementById('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-stab]'); if (b) showSetTab(b.dataset.stab); });
 
@@ -1143,7 +1146,7 @@ function pveModeOf() {
 function openLiveSettings(tab) {
 	document.getElementById('setErr').textContent = '';
 	showRaid(); loadRaid(); showPvE(); loadPvE();
-	const has = { pve: true, raid: !gmOn(), zones: pve.mode !== 'off', loads: gmOn(), gas: true };
+	const has = { pve: true, raid: !gmOn(), zones: pve.mode !== 'off', loads: gmOn(), gas: true, notices: true };
 	showSetTab(has[tab] ? tab : 'pve');
 	if (gmOn()) loadDM();
 	document.getElementById('setModal').style.display = 'flex';
@@ -1456,3 +1459,59 @@ async function placeGas(at, radius) {
 	const n = document.querySelector('#gasList [data-gas="' + tag + '"] [data-gasf="name"], #gasGroups [data-gas="' + tag + '"] [data-gasf="name"]');
 	if (n) { n.focus(); n.select(); }
 }
+
+// ---- Notices: each popup's header and body (empty: its default) ----
+
+let ntDefs = null, ntTab = '';
+
+async function loadNotices() {
+	try { showNotices(await api('GET', '/api/mod/notices')); }
+	catch (e) { document.getElementById('setErr').textContent = e.message; }
+}
+
+// showNotices draws the list once, then only fills in the values.
+function showNotices(d) {
+	const list = document.getElementById('ntList');
+	if (!ntDefs) {
+		ntDefs = d.defs;
+		const groups = [...new Set(ntDefs.map(n => n.group))];
+		ntTab = ntTab || groups[0];
+		setHTML(document.getElementById('ntTabs'), groups.map(g => '<button type="button" role="tab" data-ntab="' + esc(g) + '">' + esc(g) + '</button>').join(''));
+		setHTML(list, groups.map(g => '<section class="pvecard" data-ngroup="' + esc(g) + '">' + ntDefs.filter(n => n.group === g).map(n =>
+			'<div class="ntrow" data-nt="' + esc(n.key) + '"><label>' + esc(n.label) + (n.vars ? ' <span class="sub">' + esc(n.vars) + '</span>' : '') + '</label>' +
+			'<input data-ntf="title" maxlength="64" placeholder="' + esc(n.title) + '" aria-label="' + esc(g + ': ' + n.label + ' header') + '">' +
+			'<input data-ntf="text" maxlength="256" placeholder="' + esc(n.text) + '" aria-label="' + esc(g + ': ' + n.label + ' message') + '"></div>').join('') + '</section>').join(''));
+	}
+	showNoticeTab(ntTab);
+	list.querySelectorAll('[data-nt]').forEach(r => {
+		const v = d.set[r.dataset.nt] || {};
+		r.querySelectorAll('[data-ntf]').forEach(i => { if (i !== document.activeElement) i.value = v[i.dataset.ntf] || ''; });
+	});
+}
+
+// toggleNoticeValues shows or hides what each {value} fills in.
+function toggleNoticeValues() {
+	const v = document.getElementById('ntVals'), b = document.getElementById('ntValsBtn');
+	v.hidden = !v.hidden;
+	b.classList.toggle('on', !v.hidden);
+	b.setAttribute('aria-expanded', !v.hidden);
+}
+
+// showNoticeTab shows one group's notices.
+function showNoticeTab(g) {
+	ntTab = g;
+	document.querySelectorAll('#ntTabs [data-ntab]').forEach(b => { const on = b.dataset.ntab === g; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+	document.querySelectorAll('#ntList [data-ngroup]').forEach(c => { c.hidden = c.dataset.ngroup !== g; });
+}
+document.getElementById('ntTabs').addEventListener('click', e => { const b = e.target.closest('[data-ntab]'); if (b) showNoticeTab(b.dataset.ntab); });
+
+document.getElementById('ntList').addEventListener('change', async e => {
+	const r = e.target.closest('[data-nt]');
+	if (!r) return;
+	const err = document.getElementById('setErr');
+	err.textContent = '';
+	const v = {};
+	r.querySelectorAll('[data-ntf]').forEach(i => { v[i.dataset.ntf] = i.value.trim(); });
+	try { showNotices(await api('POST', '/api/mod/notices', { [r.dataset.nt]: v })); }
+	catch (x) { err.textContent = x.message; }
+});

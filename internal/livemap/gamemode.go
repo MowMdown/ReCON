@@ -638,7 +638,7 @@ func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
 		}
 		return 0
 	}
-	type notice struct{ guid, text string }
+	type notice struct{ guid, key string }
 	var out []notice
 	pve.Lock()
 	for g, area := range pve.inZone {
@@ -669,15 +669,16 @@ func pveZoneNotices(s PvESettings, players map[string]Player, now time.Time) {
 		pve.noticeAt[g] = now
 		if area == 0 {
 			delete(pve.inZone, g)
-			out = append(out, notice{g, "Leaving PvP Zone"})
+			out = append(out, notice{g, "zoneLeave"})
 			continue
 		}
 		pve.inZone[g] = area
-		out = append(out, notice{g, "Entering PvP Zone"})
+		out = append(out, notice{g, "zoneEnter"})
 	}
 	pve.Unlock()
 	for _, n := range out {
-		pveTell(n.guid, pveWarnTitle, n.text, 6, now)
+		title, text := noticeFor(n.key)
+		pveTell(n.guid, title, text, 6, now)
 	}
 }
 
@@ -694,7 +695,8 @@ func pveHit(s PvESettings, attacker string, fatal bool, now time.Time) {
 	}
 	pve.Unlock()
 	if warn {
-		pveTell(attacker, pveWarnTitle, "No Killing Allowed", 5, now)
+		title, text := noticeFor("hitWarn")
+		pveTell(attacker, title, text, 5, now)
 	}
 	if cut {
 		// At 15 cuts the mod has nowhere to cut and says so; once one is
@@ -721,11 +723,6 @@ func pveKill(s PvESettings, killer, victim string, e Event, players map[string]P
 	pve.Unlock()
 }
 
-// pvePunishText is the "Punished" popup's text for each punishment (kick
-// and ban show their reason instead).
-var pvePunishText = map[string]string{"kill": "Instant Death", "legs": "Broken Legs", "knockout": "Unconscious", "freeze": "Frozen",
-	"ruin": "Gear Ruined", "drain": "Stats Drained"}
-
 // pvePunish does punishment p to the killer (a kick or ban in the background).
 // Only a ban reaches one who is dead or offline; the rest are skipped.
 func pvePunish(s PvESettings, p, killer, name string, players map[string]Player, now time.Time) {
@@ -747,8 +744,9 @@ func pvePunish(s PvESettings, p, killer, name string, players map[string]Player,
 		log.Printf("pve: %s isn't online and alive; %s skipped", killer, p)
 		return
 	}
-	if text := pvePunishText[p]; text != "" {
-		pveTell(killer, pvePunishTitle, text, 8, now)
+	if _, ok := noticeByKey["punish_"+p]; ok { // kick and ban show their reason instead
+		title, text := noticeFor("punish_" + p)
+		pveTell(killer, title, text, 8, now)
 	}
 	switch p {
 	case "kill":
@@ -850,7 +848,8 @@ func pveRespawns(players map[string]Player, now time.Time) {
 	}
 	pve.Unlock()
 	for _, g := range tell {
-		pveTell(g, pveTeleportTitle, "Returning you in 5...", 5, now)
+		title, text := noticeFor("teleportBack")
+		pveTell(g, title, text, 5, now)
 	}
 	for i, c := range send {
 		pveQueue(to[i], Command{Action: "teleport", X: c.x, Y: c.y, Z: c.z}, now)
@@ -917,19 +916,20 @@ type ctfPole struct {
 
 var gm struct {
 	sync.Mutex
-	group   int       // the arena in play (0: none)
-	phase   string    // "match" or "break"
-	ends    time.Time // when the match or the break ends
-	endNow  bool      // an admin ended the match (or the break) early
-	players map[string]*gmPlayer
-	score   map[string]*gmScore
-	winner  string          // the last match's result
-	spUsed  map[DMSpawn]int // how often each of the arena's spawn points was used this match (gmSpawnAt)
-	mode    string          // the game in play (deathmatch, koth or ctf)
-	tick    time.Time       // the last sync of this match (king of the hill counts from it)
-	poles   []*ctfPole      // capture the flag: this match's flag poles
-	stale   map[int]bool    // flag poles left from before, being removed: not this match's
-	capture string          // capture the flag: the match's result once a flag is up
+	group    int       // the arena in play (0: none)
+	phase    string    // "match" or "break"
+	ends     time.Time // when the match or the break ends
+	endNow   bool      // an admin ended the match (or the break) early
+	players  map[string]*gmPlayer
+	score    map[string]*gmScore
+	winner   string          // the last match's result
+	spUsed   map[DMSpawn]int // how often each of the arena's spawn points was used this match (gmSpawnAt)
+	mode     string          // the game in play (deathmatch, koth or ctf)
+	tick     time.Time       // the last sync of this match (king of the hill counts from it)
+	poles    []*ctfPole      // capture the flag: this match's flag poles
+	stale    map[int]bool    // flag poles left from before, being removed: not this match's
+	capture  string          // capture the flag: the match's result once a flag is up
+	capTitle string          // and its header
 	// Capture the flag: who was last seen holding each flag item (by the
 	// item's id, which it keeps on the pole), and when each player's
 	// inventory was last asked for and read.
@@ -1115,7 +1115,7 @@ func gmReset() {
 	clear(gm.players)
 	clear(gm.score)
 	gm.spUsed = nil
-	gm.tick, gm.poles, gm.capture = time.Time{}, nil, ""
+	gm.tick, gm.poles, gm.capture, gm.capTitle = time.Time{}, nil, "", ""
 	gm.flagOwner, gm.invAsked, gm.invSeen = nil, nil, nil
 }
 
@@ -1129,8 +1129,9 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 	}
 	var out []send
 	var world []Command // flag poles to spawn or remove
-	title := gmTitles[s.Mode]
-	tell := func(g, text string, secs float64) {
+	game := gmTitles[s.Mode]
+	tell := func(g, key string, secs float64, vars ...string) {
+		title, text := gmNotice(s.Mode, key, vars...)
 		out = append(out, send{g, Command{Action: "message", Title: title, Text: text, Seconds: secs}})
 	}
 	gm.Lock()
@@ -1172,7 +1173,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 	wait := func(guid string, p *gmPlayer) {
 		give(guid, p)
 		p.inAt, p.leftAt = now.Add(time.Duration(s.DMJoinSecs)*time.Second), time.Time{}
-		tell(guid, "Teleporting you to game area", float64(s.DMJoinSecs))
+		tell(guid, "gmJoin", float64(s.DMJoinSecs))
 	}
 	// putIn sends a player to a spawn point in the arena now.
 	putIn := func(guid string, p *gmPlayer) {
@@ -1188,7 +1189,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		g, gm.group, gm.phase, gm.ends, gm.endNow = next, next.ID, "match", now.Add(time.Duration(s.DMMatchMins)*time.Minute), false
 		clear(gm.score)
 		gm.spUsed = nil // fresh counts for the new arena
-		gm.tick, gm.capture = time.Time{}, ""
+		gm.tick, gm.capture, gm.capTitle = time.Time{}, "", ""
 		gm.flagOwner, gm.invAsked, gm.invSeen = map[int]string{}, map[string]time.Time{}, map[string]time.Time{}
 		if s.Mode == pveCTF {
 			world = append(world, ctfRemovePoles(now)...)
@@ -1198,13 +1199,13 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 				gm.poles = append(gm.poles, &ctfPole{x: f.X, z: f.Z, at: now})
 			}
 		}
-		log.Printf("%s: match on in %s", strings.ToLower(title), next.Name)
+		log.Printf("%s: match on in %s", strings.ToLower(game), next.Name)
 		for guid, pl := range players {
 			p := gm.players[guid]
 			if p == nil {
 				continue
 			}
-			tell(guid, "Match on: "+next.Name, 6)
+			tell(guid, "gmMatch", 6, "{arena}", next.Name)
 			if !bool(pl.Alive) {
 				continue // put in when they respawn
 			}
@@ -1217,7 +1218,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		if who, pole, up := ctfCheck(players, now); up {
 			if who != "" {
 				name := players[who].Name
-				gm.capture = "Winner: " + name + " raised the flag at " + pole
+				gm.capTitle, gm.capture = gmNotice(s.Mode, "ctfWinner", "{name}", name, "{flag}", pole)
 				sc := gm.score[who]
 				if sc == nil {
 					sc = &gmScore{}
@@ -1225,7 +1226,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 				}
 				sc.Name, sc.Flags, sc.first = name, sc.Flags+1, now
 			} else {
-				gm.capture = "Match over: a flag went up at " + pole + ", but nobody was near it"
+				gm.capTitle, gm.capture = gmNotice(s.Mode, "ctfNobody", "{flag}", pole)
 			}
 			gm.endNow = true
 		}
@@ -1236,13 +1237,14 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		gm.players = map[string]*gmPlayer{} // everyone joins afresh
 		startMatch(gmNext(s, arenas, 0))
 	case gm.phase == "match" && (gm.endNow || !now.Before(gm.ends)):
-		gm.winner = gm.capture
-		if gm.winner == "" {
-			gm.winner = gmResult(s.Mode)
+		winTitle, winner := gm.capTitle, gm.capture
+		if winner == "" {
+			winTitle, winner = gmResult(s.Mode)
 		}
-		log.Printf("%s: %s: %s", strings.ToLower(title), g.Name, gm.winner)
+		gm.winner = winner
+		log.Printf("%s: %s: %s", strings.ToLower(game), g.Name, gm.winner)
 		for guid := range players {
-			tell(guid, gm.winner, 10)
+			out = append(out, send{guid, Command{Action: "message", Title: winTitle, Text: winner, Seconds: 10}})
 		}
 		world = append(world, ctfRemovePoles(now)...) // the poles go with the match
 		gm.phase, gm.ends, gm.endNow = "break", now.Add(time.Duration(s.DMBreakSecs)*time.Second), false
@@ -1273,7 +1275,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			vs.Deaths++
 			if s.Mode == pveDM {
 				ks.first = now
-				tell(k, "Kills: "+strconv.Itoa(ks.Kills), 4)
+				tell(k, "dmKills", 4, "{kills}", strconv.Itoa(ks.Kills))
 			}
 		}
 	}
@@ -1327,7 +1329,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		if s.Mode == pveKOTH {
 			// The hill is free to leave: only the time on it counts.
 			if in && !p.onHill {
-				tell(guid, "Entering KotH Zone", 4)
+				tell(guid, "kothEnter", 4)
 			}
 			p.onHill = in
 			if in && dt > 0 {
@@ -1340,7 +1342,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 				sc.Name, sc.first = pl.Name, now
 				sc.Secs += dt
 				if m := int(sc.Secs) / 60; m > before {
-					tell(guid, "On the hill: "+gmClock(sc.Secs), 4)
+					tell(guid, "kothHeld", 4, "{time}", gmClock(sc.Secs))
 				}
 			}
 			continue
@@ -1348,7 +1350,7 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 		if in {
 			if !p.leftAt.IsZero() {
 				p.leftAt = time.Time{}
-				tell(guid, "Back in the arena", 4)
+				tell(guid, "arenaBack", 4)
 			}
 			continue
 		}
@@ -1364,13 +1366,13 @@ func runGM(players map[string]Player, events []Event, now time.Time) {
 			x, z := gmEdge(zones[i], p.exitX, p.exitZ)
 			out = append(out, send{guid, gmTeleport(zones, x, z)})
 			p.leftAt, p.landAt = time.Time{}, now.Add(gmLandWait)
-			tell(guid, "Returned to the arena", 4)
+			tell(guid, "arenaReturned", 4)
 			continue
 		}
 		if now.Sub(p.warned) >= pveNoticeEvery {
 			p.warned = now
 			left := int(math.Ceil((gmLeaveCountdown - now.Sub(p.leftAt)).Seconds()))
-			tell(guid, "Leaving the arena: back in "+strconv.Itoa(left)+" s or you're returned", 6)
+			tell(guid, "arenaLeaving", 6, "{secs}", strconv.Itoa(left))
 		}
 	}
 	if s.Mode == pveCTF && gm.phase == "match" {
@@ -1579,10 +1581,10 @@ func gmClock(secs float64) string {
 // Deathmatch: the most kills, a tie to whoever got there first. King of the
 // hill: the longest on the hill, then the most kills; still even, they share
 // the win. Capture the flag: nobody put a flag up.
-func gmResult(mode string) string {
+func gmResult(mode string) (title, text string) {
 	switch mode {
 	case pveCTF:
-		return "Match over: no flag went up"
+		return gmNotice(mode, "ctfNone")
 	case pveKOTH:
 		var best []*gmScore
 		for _, sc := range gm.score {
@@ -1601,18 +1603,17 @@ func gmResult(mode string) string {
 			}
 		}
 		if len(best) == 0 {
-			return "Match over: nobody held the hill"
+			return gmNotice(mode, "kothNone")
 		}
 		names := make([]string, len(best))
 		for i, sc := range best {
 			names[i] = sc.Name
 		}
 		sort.Strings(names)
-		who := "Winner: " + names[0]
 		if n := len(names); n > 1 {
-			who = "Winners: " + strings.Join(names[:n-1], ", ") + " and " + names[n-1]
+			return gmNotice(mode, "kothWinners", "{names}", strings.Join(names[:n-1], ", ")+" and "+names[n-1], "{time}", gmClock(best[0].Secs))
 		}
-		return who + " with " + gmClock(best[0].Secs) + " on the hill"
+		return gmNotice(mode, "kothWinner", "{name}", names[0], "{time}", gmClock(best[0].Secs))
 	}
 	var best *gmScore
 	for _, sc := range gm.score {
@@ -1621,13 +1622,18 @@ func gmResult(mode string) string {
 		}
 	}
 	if best == nil {
-		return "Match over: no kills"
+		return gmNotice(mode, "dmNone")
 	}
 	k := " kills"
 	if best.Kills == 1 {
 		k = " kill"
 	}
-	return "Winner: " + best.Name + " with " + strconv.Itoa(best.Kills) + k
+	return gmNotice(mode, "dmWinner", "{name}", best.Name, "{kills}", strconv.Itoa(best.Kills)+k)
+}
+
+// gmNotice is an arena game's notice key, its {game} filled in.
+func gmNotice(mode, key string, vars ...string) (title, text string) {
+	return noticeFor(key, append([]string{gameVar, gmTitles[mode]}, vars...)...)
 }
 
 // DMOn says whether one of the arena games (deathmatch, king of the hill

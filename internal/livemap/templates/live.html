@@ -281,7 +281,7 @@
 <div id="setModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Game Modes</h2></div>
-		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="loads" id="loadsTab">Loadouts</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="gas">Gas Zones</button></div>
+		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="loads" id="loadsTab">Loadouts</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="gas">Gas Zones</button><button type="button" role="tab" data-stab="notices">Notices</button></div>
 		<div id="setRaid">
 		<div class="wsec first"><h3>Raid alerts <span class="muted">When part of a base is destroyed or dismantled, the owner gets a warning.</span></h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button></div>
@@ -378,8 +378,19 @@
 				</div>
 			</div>
 		</div>
+		<div id="setNotices" class="ntgrid" hidden><dl class="ntvals" id="ntVals" hidden>
+			<dt>{game}</dt><dd>The game: Deathmatch, King of the Hill or Capture the Flag</dd>
+			<dt>{arena}</dt><dd>The arena's name</dd>
+			<dt>{name}</dt><dd>The player's name</dd>
+			<dt>{names}</dt><dd>Tied winners: "Ann, Bob and Cid"</dd>
+			<dt>{kills}</dt><dd>Kill count: "3"; in Winner, "3 kills"</dd>
+			<dt>{time}</dt><dd>Time on the hill, minutes:seconds</dd>
+			<dt>{flag}</dt><dd>Which flag pole: "flag 2"</dd>
+			<dt>{secs}</dt><dd>Seconds left before they're returned</dd>
+			<dt>Empty box</dt><dd>Uses the default shown in gray</dd>
+		</dl><div class="ptabs ntabs" id="ntTabs" role="tablist"></div><div id="ntList"></div></div>
 		<div class="dlg-err" id="setErr"></div>
-		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><span class="zfoot" id="gasFoot" hidden><button type="button" onclick="startGas()" title="Click the center on the map, then the edge">+ Place gas zone</button><button type="button" onclick="addGasGroup()">+ Add group</button></span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
+		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><span class="zfoot" id="ntFoot" hidden><button type="button" id="ntValsBtn" onclick="toggleNoticeValues()" aria-expanded="false" aria-controls="ntVals" title="What each {value} fills in">Values</button></span><span class="zfoot" id="gasFoot" hidden><button type="button" onclick="startGas()" title="Click the center on the map, then the edge">+ Place gas zone</button><button type="button" onclick="addGasGroup()">+ Add group</button></span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
 	</div>
 </div>
 

@@ -101,6 +101,7 @@ func Start(h Host) error {
 	}
 	loadSettings()
 	loadPvE()
+	loadNotices()
 	if err := openActivity(h.DB); err != nil {
 		return fmt.Errorf("recon-mod: creating its activity tables: %w", err)
 	}
@@ -170,6 +171,8 @@ func Start(h Host) error {
 	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
 	h.AddRoute("GET /api/mod/pve", handlePvE)                             // PvE mode's settings
 	h.AddRoute("POST /api/mod/pve", handlePvESet)                         // replace them
+	h.AddRoute("GET /api/mod/notices", handleNotices)                     // the players' popups: each kind, and what's set
+	h.AddRoute("POST /api/mod/notices", handleNoticesSet)                 // change some
 	h.AddRoute("GET /api/mod/gm", handleGM)                               // the deathmatch in play
 	h.AddRoute("POST /api/mod/gm/next", handleGMNext)                     // end the match (or the break) now
 	h.AddRoute("GET /api/mod/loadouts", handleLoadouts)                   // deathmatch's loadouts (loadouts.json)

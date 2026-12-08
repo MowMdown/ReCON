@@ -248,3 +248,15 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 .ldnav .crumbs { color: var(--lm-muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .ldnav .crumbs a { color: var(--lm-accent); cursor: pointer; }
 #setModal .ldback { margin: 0; padding: 3px 10px; font-size: 12.5px; }
+
+/* Notices tab: a row per popup, its header and body */
+.ntgrid:not([hidden]) { display: grid; gap: 12px; }
+.ntvals:not([hidden]) { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; padding: 10px 14px; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 8px; font-size: 12.5px; }
+.ntvals dt { font-family: ui-monospace, monospace; color: var(--lm-text); }
+.ntvals dd { margin: 0; color: var(--lm-muted); }
+.ntabs { margin: 0; }
+.ntrow { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(0, 1fr) minmax(0, 2.2fr); gap: 8px; align-items: center; }
+.ntrow label { font-size: 12.5px; color: var(--lm-text); }
+.ntrow label .sub { display: block; }
+@media (max-width: 760px) { .ntrow { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .ntrow label { grid-column: 1 / -1; } }
+.ntrow label .sub { color: var(--lm-muted); font-size: 11px; }

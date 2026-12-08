@@ -853,7 +853,7 @@ func TestKingOfTheHillTies(t *testing.T) {
 		for i := range c.scores {
 			gm.score[strconv.Itoa(i)] = &c.scores[i]
 		}
-		if got := gmResult(pveKOTH); got != c.want {
+		if _, got := gmResult(pveKOTH); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.scores, got, c.want)
 		}
 	}
