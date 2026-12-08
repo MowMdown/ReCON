@@ -31,7 +31,7 @@ ReCON is a web admin panel for DayZ servers, built on BattlEye RCON. It runs in 
 
 ### Requirements
 
-- Docker with Docker Compose
+- Docker with Docker Compose, or a download for Linux, macOS or Windows (see [Without Docker](#without-docker))
 - A DayZ server with BattlEye RCON turned on: `RConPassword` and `RConPort` set in `BEServer_x64.cfg`
 - ReCON doesn't have to run on the same machine as the game server. It only needs to reach the RCON UDP port.
 
@@ -88,9 +88,23 @@ Then open `http://<host>:8080` (it goes to the Players page).
 
 Run one ReCON container per game server. Copy the service and give each copy its own service and container name, `RCON_PORT`, password, data folder and host port. Each container keeps its own database.
 
+### Without Docker
+
+Each release has a download per system: `recon-<version>-linux-amd64.tar.gz`, `-linux-arm64`, `-macos-amd64` (Intel), `-macos-arm64` (Apple silicon), `-windows-amd64.zip` and `-windows-arm64.zip`. Unpack it and run `recon` (`recon.exe` on Windows) with the same settings as in [Configuration](#2-configuration), set as environment variables:
+
+```bash
+RCON_HOST=192.168.1.10 RCON_PORT=2305 RCON_PASSWORD=secret ./recon
+```
+
+```powershell
+$env:RCON_HOST="192.168.1.10"; $env:RCON_PORT="2305"; $env:RCON_PASSWORD="secret"; .\recon.exe
+```
+
+The database and settings go in a `data` folder next to the program (`DB_PATH` moves them), and the bundled `@ReCON` is copied there for the game server. To update, unpack the new download over the old one; `data` is kept. On macOS, if it's blocked as from an unidentified developer, run `xattr -d com.apple.quarantine recon` once.
+
 ### With recon-mod
 
-[ReCON-Mod](https://github.com/MowMdown/ReCON-Mod) is a DayZ server-side mod that sends ReCON every player's live state (position, health, stats) every second and runs actions on them and on the weather and time. ReCON shows it on the [Live Map](#live-map-live) page. Install the mod on the game server (see its README); ReCON needs recon-mod 1.0.5 or later and refuses an older one. The ReCON image carries the recon-mod it needs and puts it in its data folder as `@ReCON` on start (on Unraid, for example `/mnt/user/appdata/recon/<server>/@ReCON`), replacing it whenever a ReCON update needs a newer one: copy that folder to the game server. ReCON needs nothing more, but for the map's terrain put its pictures in the data folder's `maps` folder (see [Map pictures](#map-pictures)).
+[ReCON-Mod](https://github.com/MowMdown/ReCON-Mod) is a DayZ server-side mod that sends ReCON every player's live state (position, health, stats) every second and runs actions on them and on the weather and time. ReCON shows it on the [Live Map](#live-map-live) page. Install the mod on the game server (see its README); ReCON needs recon-mod 1.1.2 or later and refuses an older one. The ReCON image (and each download) carries the recon-mod it needs and puts it in its data folder as `@ReCON` on start (on Unraid, for example `/mnt/user/appdata/recon/<server>/@ReCON`), replacing it whenever a ReCON update needs a newer one: copy that folder to the game server. ReCON needs nothing more, but for the map's terrain put its pictures in the data folder's `maps` folder (see [Map pictures](#map-pictures)).
 
 The old image tags `:mod` and `:testing-mod` (and `:v1.2.0-mod`) were the same as `:latest` and `:testing` and stopped updating at v3.0.0: every image has the Live Map, so pull `:latest` (releases) or `:testing` (pre-releases).
 
@@ -237,6 +251,10 @@ A page for troubleshooting. No menu item links to it: type `/developer` after th
 
 
 ### Live Map: `/live`
+
+![Live Map](docs/screenshots/live-map.png)
+
+<sub>Map picture: NASA GSFC, MODIS Land Rapid Response Team (Jeff Schmaltz), 1 May 2018. Public domain; it stands in for the game's map.</sub>
 
 It shows what [recon-mod](#with-recon-mod) sends; without the mod running on the game server it says "No Connection to DayZ Server" (the map and its picture still show).
 
@@ -493,7 +511,7 @@ Players type these in game chat. They start with `!` because DayZ drops chat mes
 - Mods can kick, ban and warn Players and Vehicles players. Admins can also kick, ban and warn Mods. Nobody can kick, ban or warn an Admin from chat. The web GUI's buttons act as the server owner and work on everyone.
 - Every mod and admin online is told about each kick, ban and warning. With **Announce** on, everyone is told.
 - **Warnings:** each `!warning` is sent to the player with its reason and adds one to their warnings. Warnings are counted per visit: they start again at 0 when the player leaves. The warning that reaches the threshold (**Warnings until**, 2 by default, 1 or more) is followed 5 seconds later by a kick or a permanent ban with that warning's reason, whichever the **Kick / Ban** setting next to it says at that moment, and the count starts again.
-- Only a command that works gets a reply. A typo, a cooldown or a missing permission is silently ignored, though the line still appears in the player's chat history. The vehicle commands are the exception: they say why they couldn't spawn one.
+- Only a command that works gets a reply. A typo or a missing permission is silently ignored, though the line still appears in the player's chat history. Exceptions: a command cooling down tells the player how long is left, and the vehicle commands say why they couldn't spawn one.
 - **Vehicles** (`!car olga black`) come from the map's `maps/<map>/vehicles.json` in ReCON's data folder: category (`car`, `truck`, `boat`, `vehicle`), then a short name, then colors, each naming a class:
 
   ```json
@@ -502,7 +520,7 @@ Players type these in game chat. They start with `!` because DayZ drops chat mes
 
   No color picks `default`, or a random color if there's none. Case never matters. The first time recon-mod connects on a map with no file, ReCON writes one from the server's vehicles: colors grouped by display name, the name's first word as the short name, `boat` and `truck` by class name, DayZ's own five cars under `car`, and everything else under `vehicle`. ReCON never changes the file after that; edit it to rename, move or add vehicles, and the next command uses it. The **Chat commands** dialog lists vehicles on the server that the file doesn't have yet. Without recon-mod, no file is made, `!help` doesn't list these commands, and typing one answers that recon-mod isn't running.
 
-**Chat commands** on the Flows page (a tab for everyone's commands and one for Mods & Admins) turns each command on or off, sets its cooldown and edits the wording of everything ReCON sends. Cooldowns are server-wide: once anyone uses a command, it's ignored for everyone until the time is up.
+**Chat commands** on the Flows page (a tab for everyone's commands and one for Mods & Admins) turns each command on or off, sets its cooldown and edits the wording of everything ReCON sends. Cooldowns are server-wide: once anyone uses a command, anyone who tries it is told how long is left until the time is up.
 
 | Chat command settings | Role |
 | :---: | :---: |

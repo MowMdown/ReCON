@@ -277,6 +277,7 @@ window.RECON_PREVIEW_DATA = {
 			"length": false,
 			"warn": false,
 			"needsMod": true,
+			"offIn": "deathmatch",
 			"help": "!car \u003cname\u003e [color] spawns that car in front of you. !car alone lists the names.",
 			"fields": [
 				{
@@ -307,6 +308,7 @@ window.RECON_PREVIEW_DATA = {
 			"length": false,
 			"warn": false,
 			"needsMod": true,
+			"offIn": "deathmatch",
 			"help": "!truck \u003cname\u003e [color] spawns that truck in front of you. !truck alone lists the names.",
 			"fields": [
 				{
@@ -337,6 +339,7 @@ window.RECON_PREVIEW_DATA = {
 			"length": false,
 			"warn": false,
 			"needsMod": true,
+			"offIn": "deathmatch",
 			"help": "!boat \u003cname\u003e [color] spawns that boat in front of you. !boat alone lists the names.",
 			"fields": [
 				{
@@ -367,6 +370,7 @@ window.RECON_PREVIEW_DATA = {
 			"length": false,
 			"warn": false,
 			"needsMod": true,
+			"offIn": "deathmatch",
 			"help": "!vehicle \u003cname\u003e [color] spawns that vehicle (bikes, ATVs, helicopters and the rest) in front of you. !vehicle alone lists the names.",
 			"fields": [
 				{
@@ -450,6 +454,43 @@ window.RECON_PREVIEW_DATA = {
 			]
 		},
 		{
+			"cmd": "loadout",
+			"role": 0,
+			"cool": "0",
+			"announce": false,
+			"length": false,
+			"warn": false,
+			"needsMod": true,
+			"gameMode": "deathmatch",
+			"help": "Deathmatch: !loadout list shows the loadouts. !loadout \u003cnumber\u003e swaps your gear for that one, kept for your respawns.",
+			"fields": [
+				{
+					"key": "list",
+					"label": "The list (to the player)",
+					"def": "Loadouts: {loadouts}. Type !loadout \u003cnumber\u003e",
+					"ph": [
+						"loadouts"
+					]
+				},
+				{
+					"key": "equipped",
+					"label": "Equipped (to the player)",
+					"def": "Loadout {loadout} equipped",
+					"ph": [
+						"loadout"
+					]
+				},
+				{
+					"key": "none",
+					"label": "No such loadout (to the player)",
+					"def": "No loadout {loadout}. Type !loadout list",
+					"ph": [
+						"loadout"
+					]
+				}
+			]
+		},
+		{
 			"cmd": "remove",
 			"role": 3,
 			"cool": "0",
@@ -457,6 +498,7 @@ window.RECON_PREVIEW_DATA = {
 			"length": false,
 			"warn": false,
 			"needsMod": true,
+			"offIn": "deathmatch",
 			"help": "!remove removes the vehicle your last !car, !truck, !boat or !vehicle spawned (anyone in it gets out first).",
 			"fields": [
 				{
@@ -537,6 +579,15 @@ window.RECON_PREVIEW_DATA = {
 			"msgs": {
 				"announce": "{target_name} has been kicked",
 				"staff": "{target_name} has been kicked by {player_name}: {reason}"
+			}
+		},
+		"loadout": {
+			"on": true,
+			"cool": "0",
+			"msgs": {
+				"equipped": "Loadout {loadout} equipped",
+				"list": "Loadouts: {loadouts}. Type !loadout \u003cnumber\u003e",
+				"none": "No loadout {loadout}. Type !loadout list"
 			}
 		},
 		"players": {

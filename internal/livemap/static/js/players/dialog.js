@@ -12,7 +12,7 @@ function openPlayer(guid) {
 	detail = null;
 	invSel = null;
 	invAsked = Date.now();
-	showPTab(pTab);
+	showPTab(!byGuid[guid] && (pTab === 'stats' || pTab === 'spawn') ? 'inventory' : pTab); // offline: no Stats or Spawn Item
 	document.getElementById('pErr').textContent = '';
 	document.getElementById('pModal').style.display = 'flex';
 	const p = byGuid[guid];
@@ -207,6 +207,9 @@ function renderPlayer() {
 		: 'Offline' + (o && o.lastSeen ? ' · Last seen: ' + shortSpan((Date.now() - o.lastSeen * 1000) / 1000) + ' ago' : '') + (o ? ' · ' + activeText(o.played) + ' active' : '');
 	// Offline: what ReCON keeps, without the actions that need them online.
 	document.querySelector('#pModal .pbox').classList.toggle('offline', !p);
+	// Stats and Spawn Item need them online: their tabs are hidden, and one open moves to Inventory.
+	for (const t of ['stats', 'spawn']) document.querySelector('#pTabs [data-ptab="' + t + '"]').hidden = !p;
+	if (!p && (pTab === 'stats' || pTab === 'spawn')) showPTab('inventory');
 	const spawnBtn = document.querySelector('#fSpawn .setfoot button.go');
 	spawnBtn.disabled = !p;
 	spawnBtn.title = p ? '' : 'They aren\'t on the server now';
@@ -399,9 +402,13 @@ function askLastInv(g) {
 	}).catch(e => { mine.err = e.message; }).finally(() => { if (selGuid === g) renderInv(byGuid[g]); });
 }
 
+let catAsked = false; // the item list is being fetched for the inventory
+
 function renderInvBody(p) {
 	invRoot = null;
 	const list = document.getElementById('iList'), det = document.getElementById('iDet'), when = document.getElementById('invWhen');
+	// The item list gives the grids their sizes; fetched once, then redrawn.
+	if (!catalog && !catAsked) { catAsked = true; fetchCatalog().finally(() => { catAsked = false; if (catalog && selGuid) renderInv(byGuid[selGuid]); }); }
 	// Offline: their last known inventory, from the mod's file.
 	if (!p && selGuid) askLastInv(selGuid);
 	const live = p && detail && detail.inventory, cached = !p && lastInv && lastInv.guid === selGuid ? lastInv : null;
@@ -418,8 +425,10 @@ function renderInvBody(p) {
 	const bySlot = {};
 	for (const it of items) bySlot[it.slot] = it;
 	const row = it => { const n = countIn(it); return itemRow(it, slotLabel(it.slot), n ? itemsText(n) : qty(it), it.id === invSel); };
+	const canFit = !!(p && p.alive && fitReady());
 	setHTML(list, SLOTS.map(([slot, label]) => bySlot[slot] ? row(bySlot[slot])
-		: '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">' + (inv ? 'Empty' : '…') + '</span><span class="ex"></span></div>').join('') +
+		: '<div class="irow none"><span class="sl">' + label + '</span><span class="nm">' + (inv ? 'Empty' : '…') + '</span><span class="ex">' +
+			(canFit && inv ? fitBtn('add', slot, 0, '') : '') + '</span></div>').join('') +
 		items.filter(it => SLOT_RANK[it.slot] == null).map(row).join(''));
 	if (!inv) {
 		when.textContent = Date.now() - invAsked > 10000
@@ -438,10 +447,24 @@ function renderInvBody(p) {
 		return;
 	}
 	invRoot = path[0].id;
-	setHTML(det, itemDetail(path, { rows: invRows, setCond: true }));
+	setHTML(det, itemDetail(path, { rows: invRows, setCond: true, fit: !!(inv && fitReady()), edit: canFit }));
+}
+
+// fitAction opens the picker for a fit button (add, swap, inside) and
+// puts what is picked on the player.
+async function fitAction(b) {
+	const what = b.dataset.fit, slot = b.dataset.fitSlot, of = b.dataset.fitOf, type = b.dataset.fitType, g = selGuid;
+	const items = what === 'inside' ? insideItems(type) : of === '0' ? bodyItems(slot) : slotItems(type, slot);
+	const where = what === 'inside' ? 'inside ' + fullName(catalogBy[type] || { type }) : (of === '0' ? (SLOT_LABEL[slot] || slotName(slot)) : slotName(slot) + ' of ' + fullName(catalogBy[type] || { type }));
+	const r = await openFitPicker({ title: (what === 'swap' ? 'Swap ' : 'Add ') + where, items, rounds: true, count: what === 'inside' });
+	if (!r || g !== selGuid) return;
+	for (let i = 0; i < r.count; i++)
+		if (!await act('equip', { text: r.type, stat: what === 'inside' ? '' : slot, target: of, ammo: r.ammo })) break;
 }
 
 document.getElementById('pModal').addEventListener('click', e => {
+	const fb = e.target.closest('[data-fit]');
+	if (fb) { fitAction(fb); return; }
 	const c = e.target.closest('[data-cond]');
 	if (c) { act('condition', { text: c.dataset.condItem, value: +c.dataset.cond }); return; }
 	const p = picked(e, 'iList');
@@ -467,7 +490,8 @@ function cmdText(c) {
 			const found = detail && detail.inventory && findItem(detail.inventory.items || [], +c.text);
 			return 'Set ' + (found ? esc(itemName(found)) : 'an item') + ' to ' + (CONDITION[c.value] ? CONDITION[c.value][0].toLowerCase() : c.value);
 		}
-		case 'spawn': return 'Spawn ' + (c.value > 1 ? c.value + ' × ' : '') + esc(catalogBy[c.text] ? catName(catalogBy[c.text]) : c.text) + (c.stat === 'hands' ? ' in their hands' : c.stat === 'inventory' ? ' in their inventory' : '');
+		case 'equip': return 'Put ' + esc(catalogBy[c.text] ? fullName(catalogBy[c.text]) : c.text) + (c.stat ? ' in ' + esc(slotName(c.stat)) : ' inside');
+		case 'spawn': return 'Spawn ' + (c.value > 1 ? c.value + ' × ' : '') + esc(catalogBy[c.text] ? fullName(catalogBy[c.text]) : c.text) + (c.stat === 'hands' ? ' in their hands' : c.stat === 'inventory' ? ' in their inventory' : '');
 		case 'weather': return (STAT_TEXT[c.stat] || esc(c.stat))[0].toUpperCase() + (STAT_TEXT[c.stat] || esc(c.stat)).slice(1) + ' → ' +
 			(c.stat === 'windSpeed' ? c.value + ' m/s' : c.stat === 'windDir' ? compass(c.value) + ' ' + c.value + '°' : Math.round(c.value * 100) + '%');
 		case 'weatherMode': return 'Weather follows ' + ({ world: "the map's rules", forecast: "only what's set", static: 'nothing (frozen)' })[c.text];
@@ -485,7 +509,7 @@ function cmdText(c) {
 		case 'deleteVehicle': return 'Delete a vehicle';
 		case 'restore': return 'Restore saved items';
 		case 'removeEntity': return 'Remove ' + esc(c.stat ? item(c.stat) : 'an object');
-		case 'spawnAt': return 'Spawn ' + (c.value > 1 ? c.value + ' × ' : '') + esc(catalogBy[c.text] ? catName(catalogBy[c.text]) : c.text) + ' at ' + Math.round(c.x) + ', ' + Math.round(c.z);
+		case 'spawnAt': return 'Spawn ' + (c.value > 1 ? c.value + ' × ' : '') + esc(catalogBy[c.text] ? fullName(catalogBy[c.text]) : c.text) + ' at ' + Math.round(c.x) + ', ' + Math.round(c.z);
 	}
 	return esc(c.action);
 }

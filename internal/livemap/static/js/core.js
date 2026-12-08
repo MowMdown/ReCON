@@ -15,8 +15,24 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ 
 
 function pad(n, w) { return String(Math.max(0, Math.floor(n))).padStart(w || 2, '0'); }
 
-// grid is DayZ's 100 m map grid reference: "067 112".
-function grid(x, z) { return pad(x / 100, 3) + ' ' + pad(z / 100, 3); }
+// GRID_UP lists the maps whose in-game grid counts north from the bottom edge
+// (CfgWorlds Grid offsetY at the bottom, stepY negative). The rest count south
+// from the top edge, like Chernarus, Sakhal, Nasdara, Namalsk and Deer Isle (checked in game).
+const GRID_UP = { enoch: true };
+
+// gridZ0 is the z the map's grid counts its second number from.
+function gridZ0() { return GRID_UP[world] ? 0 : size || 15360; }
+
+// grid is DayZ's 100 m map grid reference: "067 112", as the game shows it.
+function grid(x, z) { return pad(x / 100, 3) + ' ' + pad(Math.abs(z - gridZ0()) / 100, 3); }
+
+// gridZs lists the z of each east-west grid line from lo to hi, step apart,
+// lined up with the game's grid.
+function gridZs(lo, hi, step) {
+	const z0 = gridZ0(), out = [];
+	for (let g = z0 - Math.floor((z0 - lo) / step) * step; g <= hi; g += step) out.push(g);
+	return out;
+}
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
@@ -165,7 +181,7 @@ function containerRows(items, row) {
 // itemDetail is the details of the last item in path: crumbs (from root, a
 // link to the whole object, if given), its facts, Set condition (setCond),
 // and what is on and in it, drawn by rows.
-function itemDetail(path, { root, attrs = x => 'data-item="' + x.id + '"', rows, setCond }) {
+function itemDetail(path, { root, attrs = x => 'data-item="' + x.id + '"', rows, setCond, fit, edit = true }) {
 	const it = path[path.length - 1], [cn, cc] = condOf(it);
 	const links = (root ? [root] : []).concat(path.slice(0, -1).map(x => '<a ' + attrs(x) + '>' + esc(itemName(x)) + '</a>'));
 	let h = links.length ? '<div class="crumbs">' + links.map(l => l + ' ›').join(' ') + '</div>' : '';
@@ -182,8 +198,44 @@ function itemDetail(path, { root, attrs = x => 'data-item="' + x.id + '"', rows,
 			'<button type="button" data-cond="' + i + '" data-cond-item="' + it.id + '" style="--c:' + c + '"' + (i === lvl ? ' class="on" aria-pressed="true"' : '') + '>' + n + '</button>').join('') + '</div>';
 	}
 	const att = it.attachments || [], cargo = it.cargo || [];
+	if (fit) return h + fitParts(it, rows, path.length === 1, edit);
 	if (att.length) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + rows(att) + '</div>';
 	if (cargo.length) h += '<h5>Contents · ' + cargo.length + '</h5><div class="sub-items">' + rows(cargo) + '</div>';
+	return h;
+}
+
+// fitBtn is a button that opens the fit picker: what (add, swap, inside),
+// the slot, and the item it goes on or in (of: its id, 0 the player; type).
+// No icon (data-noicon), so Add and Swap are the same width.
+function fitBtn(what, slot, of, type) {
+	return '<button type="button" class="fitbtn" data-noicon data-fit="' + what + '" data-fit-slot="' + esc(slot || '') + '" data-fit-of="' + of + '" data-fit-type="' + esc(type || '') + '">' +
+		({ add: 'Add', swap: 'Swap', inside: 'Add Item' })[what] + '</button>';
+}
+
+// fitParts is an item's slots (every one it has, filled or empty, each
+// with Add or Swap) and its inside (the grid, the list, Add Item), for a
+// live player's item (top: it is in one of their body slots: Swap it). Without
+// edit (an offline player's last inventory) it has no buttons.
+function fitParts(it, rows, top, edit) {
+	const c = catalogBy[it.type] || {}, att = it.attachments || [], cargo = it.cargo || [];
+	let h = edit && top && it.slot ? '<div class="fitrow">' + fitBtn('swap', it.slot, 0, '') + '</div>' : '';
+	const slots = (c.att || []).slice();
+	if (c.mags && c.mags.length) slots.unshift('magazine');
+	const used = new Set();
+	const slotRows = slots.map(s => {
+		const x = att.find((a, i) => !used.has(i) && String(a.slot).toLowerCase() === s.toLowerCase() && used.add(i));
+		return '<div class="fitslot">' + (x ? rows([x]) : '<div class="irow none"><span class="sl">' + esc(slotName(s)) + '</span><span class="nm">Empty</span><span class="ex"></span></div>') +
+			(edit ? fitBtn(x ? 'swap' : 'add', s, it.id, it.type) : '') + '</div>';
+	});
+	const others = att.filter((a, i) => !used.has(i));
+	if (slotRows.length || others.length) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + slotRows.join('') + (others.length ? rows(others) : '') + '</div>';
+	const g = cargoOf(it.type);
+	if (g || cargo.length) {
+		h += '<h5>Contents · ' + cargo.length + (g ? ' <span class="muted">' + g[0] + '×' + g[1] + '</span>' : '') + '</h5>';
+		if (g) h += gridHTML('i' + it.id, g[0], g[1], cargo.map(x => ({ key: String(x.id), type: x.type, label: itemName(x), name: itemName(x), row: x.row, col: x.col, flip: !!x.flip })));
+		if (cargo.length) h += '<div class="sub-items">' + rows(cargo) + '</div>';
+		if (g && edit) h += '<div class="fitrow">' + fitBtn('inside', '', it.id, it.type) + '</div>';
+	}
 	return h;
 }
 

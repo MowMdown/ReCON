@@ -151,7 +151,9 @@ func recordActivity(players map[string]Player, events []Event, done []CommandSta
 		if c.Status == "done" && (c.Action == "teleport" || c.Action == "teleportTo") {
 			act.tpAt[c.GUID] = now
 		}
-		if c.Status == "done" && c.GUID != "" {
+		// Only what an admin did is logged: PvE mode's popups and punishments
+		// (By "PvE") are automatic, so they stay out of the log.
+		if c.Status == "done" && c.GUID != "" && c.By == "" {
 			if p, ok := players[c.GUID]; ok {
 				t := adminNotice(c.Command)
 				if t == "" {

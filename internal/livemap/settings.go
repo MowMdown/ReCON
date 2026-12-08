@@ -15,22 +15,15 @@ var raidAlerts atomic.Bool
 // RaidAlerts says whether raid alerts are on.
 func RaidAlerts() bool { return raidAlerts.Load() }
 
-// raidCooldown is the seconds a flag waits between raid alerts (0: not set,
-// so DefaultRaidCooldown).
+// raidCooldown is the seconds a flag waits between raid alerts, as set on
+// the Live Map; 0 leaves it to the mod's own setting (raidCooldown in
+// ReCON.json).
 var raidCooldown atomic.Int32
 
-const (
-	DefaultRaidCooldown = 300   // 5 minutes
-	maxRaidCooldown     = 86400 // 1 day
-)
+const maxRaidCooldown = 86400 // 1 day
 
-// RaidCooldown is the seconds between one flag's raid alerts.
-func RaidCooldown() int {
-	if v := int(raidCooldown.Load()); v > 0 {
-		return v
-	}
-	return DefaultRaidCooldown
-}
+// RaidCooldown is the seconds between one flag's raid alerts (0: the mod's).
+func RaidCooldown() int { return int(raidCooldown.Load()) }
 
 // loadSettings reads the settings back (the table exists: openMapState).
 func loadSettings() {
@@ -62,7 +55,7 @@ func setRaidAlerts(on bool) error {
 	return err
 }
 
-// setRaidCooldown sets the seconds between a flag's raid alerts and keeps it.
+// setRaidCooldown sets the seconds between a flag's raid alerts (0: the mod's) and keeps it.
 func setRaidCooldown(secs int) error {
 	raidCooldown.Store(int32(secs))
 	if db == nil {
@@ -106,6 +99,8 @@ func adminNotice(c Command) string {
 		return "Stats Changed"
 	case "spawn":
 		return "Item Spawned"
+	case "equip":
+		return "Item Equipped"
 	case "restore":
 		return "Items Restored"
 	case "condition":
@@ -116,7 +111,7 @@ func adminNotice(c Command) string {
 
 type modSettings struct {
 	RaidAlerts   bool `json:"raidAlerts"`
-	RaidCooldown int  `json:"raidCooldown"` // seconds between a flag's alerts
+	RaidCooldown int  `json:"raidCooldown"` // seconds between a flag's alerts; 0: the mod's
 }
 
 // modSettingsSet is what POST sends: only the settings to change.
@@ -142,8 +137,8 @@ func handleModSettingsSet(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "bad JSON")
 		return
 	}
-	if s.RaidCooldown != nil && (*s.RaidCooldown < 1 || *s.RaidCooldown > maxRaidCooldown) {
-		fail(w, http.StatusBadRequest, "the raid alert cooldown is 1 second to 1 day")
+	if s.RaidCooldown != nil && (*s.RaidCooldown < 0 || *s.RaidCooldown > maxRaidCooldown) {
+		fail(w, http.StatusBadRequest, "the raid alert cooldown is 1 second to 1 day, or 0 for the mod's")
 		return
 	}
 	if s.RaidAlerts != nil {

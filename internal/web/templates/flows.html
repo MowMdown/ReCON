@@ -136,6 +136,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 	#trigSeg button + button { border-left: 0; }
 	#trigSeg button:nth-child(even) { border-left: 1px solid var(--line-strong); }
 	#trigSeg button:nth-child(n+3) { border-top: 1px solid var(--line-strong); }
+	/* A step's buttons on a line of their own under it, so its fields get the width. */
+	.step { grid-template-columns: auto auto minmax(0, 1fr); row-gap: 4px; }
+	.step > .tools { grid-column: 1 / -1; justify-content: flex-end; }
 }
 .steps { display: flex; flex-direction: column; gap: 6px; }
 .step { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--box); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
@@ -322,7 +325,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 <div id="cmdModal" class="modal">
 	<div class="box cmdbox" role="dialog" aria-labelledby="cmdTitle">
 		<h2 id="cmdTitle">Chat commands</h2>
-		<div class="tabs" id="cmdTabs"><button type="button" data-ctab="all" class="active">All Players</button><button type="button" data-ctab="vehicles">Vehicles</button><button type="button" data-ctab="staff">Mods &amp; Admins</button></div>
+		<div class="tabs" id="cmdTabs"><button type="button" data-ctab="all" class="active">Player</button><button type="button" data-ctab="vehicles">Vehicle</button><button type="button" data-ctab="game">Game Modes</button><button type="button" data-ctab="staff">Staff</button></div>
 		<div class="cmdlist" id="cmdList"></div>
 		<div class="cmdfoot">
 			<button type="button" id="cmdReset">Reset to defaults</button>
@@ -531,11 +534,11 @@ button:disabled { opacity: 0.4; cursor: default; }
 
 		<div class="helppane" data-pane="chat">
 			<h3>Built-in chat commands</h3>
-			<p>Players type these in game chat. <b>Chat commands</b> (next to Import) has a tab for the commands everyone can use, one for the Vehicles role's and one for Mods &amp; Admins. There you turn each on or off, set its cooldown and change the wording and order of what ReCON sends.</p>
+			<p>Players type these in game chat. <b>Chat commands</b> (next to Import) has four tabs: <b>Player</b> for the commands everyone can use, <b>Vehicle</b> for the Vehicles role's, <b>Game Modes</b> for the ones that work only in the Live Map's Deathmatch, King of the Hill and Capture the Flag (such as <code>!loadout</code>), and <b>Staff</b> for Mods and Admins. There you turn each on or off, set its cooldown and change the wording and order of what ReCON sends.</p>
 			<ul>
-				<li>A cooldown is server-wide: after anyone uses the command, it's ignored for everyone until the time is up. 0 means none. Times are seconds, or h m s such as <code>1m30s</code>.</li>
+				<li>A cooldown is server-wide: after anyone uses the command, anyone who tries it is told how long is left until the time is up. 0 means none. Times are seconds, or h m s such as <code>1m30s</code>.</li>
 				<li>Words in braces such as <code>{player_name}</code> are filled in when the message is sent.</li>
-				<li>Who may use the Vehicles and Mods &amp; Admins commands is set on the Players page: <b>Details</b>, <b>Permissions</b>. Roles: Player &lt; Vehicles &lt; Mod &lt; Admin, each with everything below it.</li>
+				<li>Who may use the Vehicle and Staff commands is set on the Players page: <b>Details</b>, <b>Permissions</b>. Roles: Player &lt; Vehicles &lt; Mod &lt; Admin, each with everything below it.</li>
 			</ul>
 			<table>
 				<thead><tr><th>Command</th><th>Does</th></tr></thead>
@@ -557,7 +560,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 				<li>A player's code is the last 6 characters of their GUID (they can type <code>!code</code>); their number is in <code>!players</code>.</li>
 				<li>Mods can kick, ban and warn Players and Vehicles players. Admins can also kick, ban and warn Mods. Nobody can kick, ban or warn an Admin from chat; the Kick and Ban buttons on these pages work on everyone.</li>
 				<li>Every mod and admin online is told about each kick, ban and warning. <b>Announce</b> also tells everyone.</li>
-				<li>Only a command that works gets an answer. Anything else (a typo, a cooldown, no permission) is ignored; the line is still in the player's chat history. The vehicle commands also say why they couldn't spawn one (no recon-mod, a name it doesn't have, an error in <code>vehicles.json</code>).</li>
+				<li>Only a command that works gets an answer. Anything else (a typo, no permission) is ignored; the line is still in the player's chat history. A command cooling down says how long is left. The vehicle commands also say why they couldn't spawn one (no recon-mod, a name it doesn't have, an error in <code>vehicles.json</code>).</li>
 			</ul>
 		</div>
 
@@ -1191,6 +1194,8 @@ const STEPS = {
 		parts: [{ k: 'who', kind: 'select', opts: 'who' }, 'reason', { k: 'reason', kind: 'text', ph: 'Reason shown to them' }], def: { who: 'player', reason: '' } },
 	ban:        { label: 'Ban', cat: 'player', group: 'Players', desc: 'Bans targeted player',
 		parts: [{ k: 'who', kind: 'select', opts: 'who' }, { k: 'len', kind: 'select', opts: BAN_LEN }, 'reason', { k: 'reason', kind: 'text', ph: 'Reason' }], def: { who: 'player', len: '0', reason: '' } },
+	setRole:    { label: 'Set Role', cat: 'player', group: 'Players', desc: 'Changes targeted player\'s role',
+		parts: [{ k: 'who', kind: 'select', opts: 'who' }, 'to', { k: 'role', kind: 'select', opts: [['player', 'Player'], ['vehicles', 'Vehicles'], ['mod', 'Mod'], ['admin', 'Admin']] }], def: { who: 'player', role: 'vehicles' } },
 	kickAll:    { label: 'Kick All', cat: 'player', group: 'Players', desc: 'Kicks all players',
 		parts: ['reason', { k: 'reason', kind: 'text', ph: 'Server restart' }], def: { reason: 'Server restart' } },
 	if:         { label: 'If', cat: 'logic', group: 'Logic', desc: 'Runs step(s) "if" condition is met',
@@ -1269,6 +1274,7 @@ function stepNeeds(s) {
 	const n = [];
 	if ((s.type === 'message' || s.type === 'serverMessage' || s.type === 'playerList') && s.to === 'player') n.push(['player', 'Player']);
 	if (s.type === 'kick' || s.type === 'ban') n.push(['player', 'Kick and Ban']);
+	if (s.type === 'setRole') n.push(['player', 'Set Role']);
 	for (const k of ['text', 'reason', 'cmd']) {
 		const v = s[k] || '';
 		for (const t of TOKENS) if (v.includes(t.tok)) n.push([t.need, t.tok]);
@@ -1336,6 +1342,7 @@ function sendsText(s) {
 		case 'kick': return 'kick ' + who + ' ' + (s.reason || '');
 		case 'ban': return 'addBan {player_guid} ' + s.len + ' ' + (s.reason || '') + ', then kick ' + who;
 		case 'kickAll': return 'kickall ' + (s.reason || 'Server restarting');
+		case 'setRole': return 'ReCON role: ' + ({ player: 'Player', vehicles: 'Vehicles', mod: 'Mod', admin: 'Admin' }[s.role] || s.role);
 		case 'command': return s.cmd || '';
 	}
 	return '';
@@ -1753,7 +1760,7 @@ function setupDrag(box) {
 // The + Add step menu and the Values list
 // ---------------------------------------------------------------------------
 function whyDisabled(type) {
-	if ((type === 'kick' || type === 'ban') && !ctx(ed).player && !hasLoop(ed.steps)) return 'Requires: For Each, On Join, Player Message flow type';
+	if ((type === 'kick' || type === 'ban' || type === 'setRole') && !ctx(ed).player && !hasLoop(ed.steps)) return 'Requires: For Each, On Join, Player Message flow type';
 	return '';
 }
 // + Add step adds to Steps; drag a step into When stopped to send it on Stop.
@@ -1819,7 +1826,7 @@ function addStep(key, type) {
 	// each player, If, Kick builds "kick each player the If matches").
 	const last = ed[key][ed[key].length - 1];
 	const intoLoop = key === 'steps' && !ctx(ed).player && last && last.type === 'forEach' &&
-		['kick', 'ban', 'if', 'message', 'serverMessage'].includes(type);
+		['kick', 'ban', 'setRole', 'if', 'message', 'serverMessage'].includes(type);
 	if (type === 'if') { delete s.subject; delete s.op; delete s.value; s.branches = [newCond(intoLoop ? last.of : null)]; s.else = null; }
 	if (type === 'forEach') s.steps = [];
 	if (intoLoop && (type === 'message' || type === 'serverMessage')) s.to = 'player';
@@ -2105,7 +2112,7 @@ function renderCmds() {
 			head.append(el('label', { class: 'opt', for: 'ann-' + c.cmd }, annBox, 'Announce to everyone'));
 		}
 		const fields = el('div', { class: 'fields' });
-		const row = el('div', { class: 'cmd' + (s.on ? '' : ' off'), 'data-ctab': c.role === 3 ? 'vehicles' : c.role ? 'staff' : 'all' }, head, fields);
+		const row = el('div', { class: 'cmd' + (s.on ? '' : ' off'), 'data-ctab': c.gameMode ? 'game' : c.role === 3 ? 'vehicles' : c.role ? 'staff' : 'all' }, head, fields);
 		// Every tab's rows are kept (hidden), so Save still checks them all.
 		row.hidden = row.getAttribute('data-ctab') !== cmdTab;
 		if (c.cmd === 'vehicle' && UNLISTED.length) {
@@ -2163,7 +2170,8 @@ window.openCmds = async function () {
 	showCmdTab('all');
 	dirty();
 };
-// showCmdTab shows the commands for everyone (all) or for Mods & Admins (staff).
+// showCmdTab shows the commands for everyone (all), the Vehicles role, Mods &
+// Admins (staff), or the Live Map's game modes (game: they work only there).
 function showCmdTab(name) {
 	cmdTab = name;
 	document.querySelectorAll('#cmdTabs button').forEach((b) => b.classList.toggle('active', b.getAttribute('data-ctab') === name));

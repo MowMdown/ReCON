@@ -1,6 +1,7 @@
 package flows
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -56,5 +57,49 @@ func TestEquipConfirm(t *testing.T) {
 	eq(t, "timed out", vt.said, "Loadout not equipped")
 	if answer("confirm") || equipped != 1 {
 		t.Fatal("confirm after the time equipped")
+	}
+}
+
+func TestLoadoutOnlyInDeathmatch(t *testing.T) {
+	vt, typ := newVehicleTest(t)
+	oldOn, oldSlots, oldEquip := dmOn, dmSlots, dmEquipNow
+	t.Cleanup(func() { dmOn, dmSlots, dmEquipNow = oldOn, oldSlots, oldEquip })
+	on, got := false, ""
+	dmOn = func() bool { return on }
+	dmSlots = func() []string { return []string{"1", "2 Rifle"} }
+	dmEquipNow = func(_, slot string) (int, error) {
+		if slot != "1" {
+			return 0, livemap.ErrNoDMSlot
+		}
+		got = slot
+		return 4, nil
+	}
+	help := func() string {
+		typ(RolePlayer, "!help")
+		if len(vt.said) != 1 {
+			t.Fatalf("!help said %v", vt.said)
+		}
+		return vt.said[0]
+	}
+
+	typ(RolePlayer, "!loadout list")
+	eq(t, "off: list", vt.said)
+	typ(RolePlayer, "!loadout 1")
+	eq(t, "off: equip", vt.said)
+	typ(RolePlayer, "!help !loadout")
+	eq(t, "off: help !loadout", vt.said)
+	if h := help(); strings.Contains(h, "!loadout") || got != "" {
+		t.Fatalf("off: %q, equipped %q", h, got)
+	}
+
+	on = true
+	typ(RolePlayer, "!loadout list")
+	eq(t, "on: list", vt.said, "Loadouts: 1 | 2: Rifle. Type !loadout <number>")
+	typ(RolePlayer, "!loadout #1")
+	eq(t, "on: equip", vt.said, "Loadout 1 equipped")
+	typ(RolePlayer, "!loadout 9")
+	eq(t, "on: none", vt.said, "No loadout 9. Type !loadout list")
+	if h := help(); !strings.Contains(h, "!loadout") || got != "1" {
+		t.Fatalf("on: %q, equipped %q", h, got)
 	}
 }

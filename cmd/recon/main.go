@@ -14,10 +14,13 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/MowMdown/ReCON/internal/battleye"
 	"github.com/MowMdown/ReCON/internal/flows"
@@ -39,8 +42,24 @@ func environmentOrDefault(key, def string) string {
 	return def
 }
 
+// defaultDBPath is /data/players.db in the image (or wherever /data exists),
+// else data/players.db next to the program (a release download).
+func defaultDBPath() string {
+	if fi, err := os.Stat("/data"); err == nil && fi.IsDir() {
+		return "/data/players.db"
+	}
+	if exe, err := os.Executable(); err == nil {
+		dir := filepath.Join(filepath.Dir(exe), "data")
+		if err := os.MkdirAll(dir, 0o755); err == nil {
+			return filepath.Join(dir, "players.db")
+		}
+	}
+	return "/data/players.db"
+}
+
 // main wires everything together:
-//  1. Opens the player database (DB_PATH, default /data/players.db) and
+//  1. Opens the player database (DB_PATH, default /data/players.db, or
+//     data/players.db next to the program outside the image) and
 //     hands it to every package that uses it.
 //  2. Works out where the game server's RCON is: the environment's
 //     RCON_HOST, RCON_PORT and RCON_PASSWORD (game.Settings).
@@ -50,7 +69,8 @@ func environmentOrDefault(key, def string) string {
 //     scheduler, the server watch, the GeoIP database (country flags) and
 //     the Steam query poller (Server Info), and serves HTTP forever.
 func main() {
-	dbPath := environmentOrDefault("DB_PATH", "/data/players.db")
+	dbPath := environmentOrDefault("DB_PATH", defaultDBPath())
+	os.Setenv("DB_PATH", dbPath) // so every package finds the same data folder
 	db, err := store.OpenPlayerDatabase(dbPath)
 	if err != nil {
 		log.Fatalf("failed to initialize database: %v", err)
@@ -73,7 +93,7 @@ func main() {
 		return
 	}
 	// The recon-mod this ReCON needs, into the data folder for the admin to
-	// copy to the game server (only in the image, which carries it).
+	// copy to the game server (from the image, or a release download's @ReCON).
 	dataDir := filepath.Dir(dbPath)
 	if written, v, err := modbundle.Install(modbundle.BundleDir(), dataDir); err != nil {
 		log.Printf("writing recon-mod to %s: %v", filepath.Join(dataDir, "@ReCON"), err)
@@ -118,5 +138,16 @@ func main() {
 
 	addr := environmentOrDefault("LISTEN_ADDR", ":8080")
 	log.Printf("listening on %s -> RCON %s", addr, address)
-	log.Fatal(web.Serve(addr))
+	// On a stop (docker stop sends SIGTERM; Ctrl-C is SIGINT) the web server
+	// finishes what it is doing, then the database closes, which folds the
+	// -wal file back into players.db, so a stopped ReCON leaves one file.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := web.Serve(ctx, addr); err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("stopping: closing the database")
+	if err := db.Close(); err != nil {
+		log.Printf("closing the database: %v", err)
+	}
 }

@@ -24,6 +24,7 @@ type SyncRequest struct {
 	CatalogTotal int           `json:"catalogTotal"`
 	CatalogAt    int           `json:"catalogAt"`
 	Catalog      []CatalogItem `json:"catalog"`
+	Slots        []SlotName    `json:"slots"` // every slot's name, with the catalog's first page
 	// Every vehicle on the server, in the syncs that have them (every few
 	// seconds: VehiclesSent).
 	VehiclesSent Flag      `json:"vehiclesSent"`
@@ -64,8 +65,10 @@ type WorldEvent struct {
 	Type   string  `json:"type"`
 	Kind   string  `json:"kind"` // crash, gas or area
 	X      float64 `json:"x"`
+	Y      float64 `json:"y"` // meters above (+) or below (-) the ground (recon-mod 1.0.9)
 	Z      float64 `json:"z"`
 	Radius float64 `json:"radius"` // an area's, in meters
+	Tag    string  `json:"tag"`    // a gas zone ReCON placed: its tag (gaszones.go)
 }
 
 // Predator is a bear, wolf or guard dog (ReCON_Predator).
@@ -121,6 +124,22 @@ type CatalogItem struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
 	Kind string `json:"kind"` // weapon, magazine, ammo, clothing, vehicle, animal or item
+	// What fits where, from the item's config (recon-mod 1.1.0 on; none for
+	// vehicles, animals and infected).
+	Slots   []string `json:"slots,omitempty"`   // the slots it can go in
+	Att     []string `json:"att,omitempty"`     // the slots it has
+	Cargo   []int    `json:"cargo,omitempty"`   // its inside grid: columns, rows
+	Size    []int    `json:"size,omitempty"`    // width, height, upright
+	Mags    []string `json:"mags,omitempty"`    // a weapon's magazines
+	Chamber []string `json:"chamber,omitempty"` // what a weapon loads directly: rounds, clips
+	Cap     int      `json:"cap,omitempty"`     // a weapon's internal rounds; a magazine's or ammo's count
+	Ammo    []string `json:"ammo,omitempty"`    // a magazine's rounds
+}
+
+// SlotName is an inventory slot and its name in the game.
+type SlotName struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
 }
 
 // PlayerState is one player as the mod reads them (ReCON_PlayerState).
@@ -182,6 +201,8 @@ type Item struct {
 	Slot        string  `json:"slot"` // "" in cargo; "Hands" for the item in hand
 	Row         int     `json:"row"`  // in cargo; -1 when attached
 	Col         int     `json:"col"`
+	Flip        Flag    `json:"flip"`           // in cargo: turned (width and height swapped)
+	Ammo        string  `json:"ammo,omitempty"` // giving it: the rounds a magazine (or internal magazine) is filled with
 	Quantity    float64 `json:"quantity"`
 	QuantityMax float64 `json:"quantityMax"` // 0: it has no quantity
 	Unit        string  `json:"unit"`        // "rounds", "ml" or ""
@@ -324,6 +345,7 @@ type Command struct {
 	Stat    string  `json:"stat"`
 	Value   float64 `json:"value"`
 	Text    string  `json:"text"`
+	Ammo    string  `json:"ammo,omitempty"` // equip: the rounds to fill it with
 	// spawn: the vehicle to delete once the new one exists (persistent
 	// ID), for a chat car (vehicles.go).
 	Replace string `json:"replace,omitempty"`
@@ -377,8 +399,10 @@ type SyncReply struct {
 	WantTiers bool `json:"wantTiers,omitempty"`
 	// RaidAlerts has the mod tell a base's players when it is raided.
 	RaidAlerts bool `json:"raidAlerts"`
-	// RaidCooldown is the seconds a flag waits between raid alerts (0: the mod's 300).
+	// RaidCooldown is the seconds a flag waits between raid alerts (0: the mod's own setting).
 	RaidCooldown int `json:"raidCooldown"`
+	// GasStockOff has the mod remove DayZ's static gas zones (gaszones.go).
+	GasStockOff bool `json:"gasStockOff"`
 	// CatalogNext is 1 + the first catalog entry wanted next (0: none).
 	CatalogNext int `json:"catalogNext"`
 	// Mission files to send, and the event spots to check (SpotsSet:
@@ -415,6 +439,7 @@ type CommandStatus struct {
 	From    *Position `json:"from,omitempty"`
 	Back    bool      `json:"back,omitempty"`
 	ChatCar bool      `json:"chatCar,omitempty"` // a vehicle chat command's spawn (vehicles.go)
+	By      string    `json:"by,omitempty"`      // "PvE": PvE mode queued it, not an admin (gamemode.go)
 	// !remove: the player whose chat car this removeEntity is (vehicles.go).
 	RemoveFor string    `json:"removeFor,omitempty"`
 	Status    string    `json:"status"`          // queued, sent, done, failed, expired

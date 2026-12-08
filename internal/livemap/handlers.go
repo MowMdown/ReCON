@@ -63,10 +63,12 @@ func handleModPlayers(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleModItems serves GET /api/mod/items: every item the server can
-// spawn, sorted by name (complete: false while the mod is still sending them).
+// spawn, sorted by name, with what fits where and the slots' names
+// (complete: false while the mod is still sending them; live: false when
+// it's the copy saved while the mod isn't connected).
 func handleModItems(w http.ResponseWriter, r *http.Request) {
-	items, complete := Catalog(time.Now())
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "items": items, "complete": complete})
+	items, slots, complete, live := CatalogForPage(time.Now())
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "items": items, "slots": slots, "complete": complete, "live": live})
 }
 
 // handleModVehicles serves GET /api/mod/vehicles: every vehicle on the
