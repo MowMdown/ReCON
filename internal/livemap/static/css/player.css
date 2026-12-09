@@ -113,9 +113,17 @@ button.on { color: var(--lm-accent); border-color: var(--lm-accent); }
 	#fSpawn .setfoot > .muted { flex-basis: 100%; }
 	#fSpawn .setfoot select { flex: 1 1 0; }
 }
-.splist { display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow-y: auto; margin: 10px 0 8px; scrollbar-width: none; }
-.splist::-webkit-scrollbar { display: none; }
-.sprow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 5px; padding: 5px 9px; cursor: pointer; text-align: left; color: inherit; font: inherit; font-size: 13px; margin: 0; width: 100%; }
+.splist { display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow-y: auto; overflow-x: hidden; margin: 10px 0 8px; }
+/* A scrollbar that is always shown and sits beside the rows (it takes its own
+   10px, not drawn over them): spawn item, the loadout item picker and the
+   other pick lists. Firefox has no ::-webkit-scrollbar, so it gets the
+   standard properties. */
+.splist::-webkit-scrollbar { width: 10px; }
+.splist::-webkit-scrollbar-track { background: var(--lm-ground); border-radius: 5px; }
+.splist::-webkit-scrollbar-thumb { background: var(--lm-line2); border-radius: 5px; border: 2px solid var(--lm-ground); }
+.splist::-webkit-scrollbar-thumb:hover { background: var(--lm-muted); }
+@supports (-moz-appearance: none) { .splist { scrollbar-width: thin; scrollbar-color: var(--lm-line2) var(--lm-ground); scrollbar-gutter: stable; } }
+.sprow { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 5px; padding: 5px 9px; cursor: pointer; text-align: left; color: inherit; font: inherit; font-size: 13px; margin: 0; width: 100%; }
 .sprow:hover { border-color: var(--lm-line2); }
 .spaz { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0 0; }
 .spaz button { margin: 0; padding: 2px 0; width: 24px; font-size: 12px; background: var(--lm-surface); border: 1px solid var(--lm-line); border-radius: 4px; color: var(--lm-text); cursor: pointer; }
@@ -124,10 +132,10 @@ button.on { color: var(--lm-accent); border-color: var(--lm-accent); }
 .sprow.sel { border-color: var(--lm-accent); background: var(--lm-sel); }
 .sprow .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sprow .nm small { color: var(--lm-muted); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; margin-left: 6px; }
-.sprow .kd { color: var(--lm-muted); font-size: 11.5px; }
+.sprow .kd { color: var(--lm-muted); font-size: 11.5px; min-width: 66px; text-align: right; } /* one width (fits Magazine, Clothing) so the variant pickers' right edges line up */
 .sprow.grp { grid-template-columns: minmax(0, 1fr) auto auto; }
 .sprow button.nm { display: block; background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.sprow select.spvar { margin: 0; padding: 1px 4px; max-width: 170px; font-size: 12px; background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; cursor: pointer; }
+.sprow select.spvar { margin: 0; padding: 1px 4px; width: 100px; min-width: 0; max-width: 100px; text-overflow: ellipsis; font-size: 12px; background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line2); border-radius: 4px; cursor: pointer; }
 .lastact { font-size: 13px; color: var(--lm-muted); margin-top: 10px; min-height: 1.2em; }
 h4 { margin: 18px 0 6px; font-size: 13px; color: var(--lm-text); font-weight: 600; }
 table.dt { table-layout: auto; }
@@ -238,3 +246,41 @@ h5.ldoff { color: #f28b82; }
 /* A won't-fit row drags into its container's grid (mouse or pen). */
 .fitslot[data-cgsrc] { cursor: grab; }
 .fitslot[data-cgsrc].dragging { opacity: .45; cursor: grabbing; }
+
+/* Settings tabs: one row that swipes sideways, never cut off or wrapped. */
+.ptabs { overflow-x: auto; scrollbar-width: none; }
+.ptabs::-webkit-scrollbar { display: none; }
+.ptabs button { flex: none; white-space: nowrap; }
+/* Narrow or short screens, where dialogs fill the screen. */
+@media (max-width: 600px), (max-height: 500px) {
+	/* The dialog scrolls as one; its parts keep their height instead of shrinking over each other. */
+	.modal > .box:has(> .dfoot) > * { flex-shrink: 0; }
+	.modal > .box { overflow-x: hidden; }
+	#setModal .box { padding-bottom: 0; }
+	#setModal .ldtree { min-height: 0; max-height: none; overflow: visible; }
+	/* Buttons stay on screen at the bottom, on the dialog's own background. */
+	/* Full screen: the title, tabs and buttons stay put; only the tab's content scrolls. */
+	#setModal .box { overflow: hidden; }
+	#setModal .box > .setbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+	#setModal .box > .dfoot { margin: 0 -20px; padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--lm-line); }
+	/* Add: the list takes the height left on the screen. */
+	#fitModal .box, #sModal .box { display: flex; flex-direction: column; }
+	#fitModal .form.stats, #sModal .form.stats { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; flex: 1; min-height: 0; }
+	#fitModal .form.stats .inl, #sModal .form.stats .inl { flex-wrap: nowrap; }
+	#fitModal .form.stats .grow, #sModal .form.stats .grow { min-width: 0; }
+	#fitModal .form.stats > *, #sModal .form.stats > * { flex-shrink: 0; }
+	#fitModal .form.stats > .splist, #sModal .form.stats > .splist { flex: 1 1 0; min-height: 120px; max-height: none; } /* the one part that shrinks, so the footer stays on screen */
+	#fitModal .setfoot, #sModal .setfoot { flex-wrap: wrap; }
+	/* A row with a variant picker: name on top, picker and kind under it. */
+	.sprow, .sprow.grp { box-sizing: border-box; }
+	.sprow.grp { grid-template-columns: minmax(0, 1fr) auto; }
+	.sprow.grp > .nm { grid-column: 1; grid-row: 1; }
+	.sprow.grp > .kd { grid-column: 2; grid-row: 1; } /* the kind sits top right so the picker has the whole bottom row */
+	.sprow.grp > select.spvar { grid-column: 1 / -1; grid-row: 2; }
+	.sprow select.spvar { max-width: 100%; width: 100%; min-width: 0; }
+}
+/* Game Modes dialog: 25% wider than the standard wide dialog (860px). */
+#setModal .box.wide { width: min(1075px, 95vw); }
+
+/* The Add picker's list shows as many items as the window allows (the dialog's other parts take about 330px). */
+#fitModal .splist, #sModal .splist { max-height: min(760px, calc(100vh - 330px)); min-height: 200px; }

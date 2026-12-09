@@ -802,6 +802,22 @@ dmOrderEl.addEventListener('dragend', () => {
 // by body slot as a player's inventory is; an item opens in their place,
 // with what is on and in it, and Back goes up a level.
 let lds = [], ldErr = '', ldSel = null, ldShown = null;
+// Attachments and Contents fold (a little chevron before the heading); they keep their state from item to item.
+const ldFold = { att: true, list: true };
+// secHTML is a section: a heading (none when title is '') over its body. A key in ldFold makes the heading fold the body.
+function secHTML(title, count, body, cls, key) {
+	const fold = key && key in ldFold, open = fold && ldFold[key];
+	const head = title ? '<h5 class="ldh ' + (cls || '') + (fold ? ' fold' : '') + '"' + (fold ? ' data-ldfold="' + key + '" role="button" tabindex="0" aria-expanded="' + open + '"' : '') + '>' +
+		(fold ? '<span class="ch"></span>' : '') + title + (count ? ' <small>' + count + '</small>' : '') + '</h5>' : '';
+	return '<div class="ldsec ' + (key || '') + '">' + head + '<div class="ldbody"' + (fold && !open ? ' hidden' : '') + '>' + body + '</div></div>';
+}
+function ldFoldToggle(h) {
+	const k = h.dataset.ldfold;
+	ldFold[k] = !ldFold[k];
+	h.setAttribute('aria-expanded', ldFold[k]);
+	h.nextElementSibling.hidden = !ldFold[k];
+}
+document.getElementById('ldTree').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-ldfold]')) { e.preventDefault(); ldFoldToggle(e.target); } });
 let ldAddr = ''; // the item open: "" the slots, "2" item 2, "2/a0/c1" item 2's first attachment's second item in cargo
 async function loadLoadouts() {
 	try { const d = await api('GET', '/api/mod/loadouts'); lds = d.loadouts || []; ldErr = d.error || ''; }
@@ -845,12 +861,13 @@ function showLoads() {
 	document.getElementById('ldEdit').hidden = !l;
 	ldDelShow(l && setTab === 'loads' ? l.slot : '');
 	if (!l) return;
-	if (ldShown !== l.slot) { ldShown = l.slot; ldAddr = ''; }
+	if (ldShown !== l.slot) { ldShown = l.slot; ldAddr = ''; ldUndoSet(null); }
 	const num = document.getElementById('ldSlot'), nm = document.getElementById('ldName');
 	if (document.activeElement !== num) num.value = l.slot;
 	if (document.activeElement !== nm) nm.value = l.name;
 	document.getElementById('ldCount').textContent = l.count === 1 ? '1 item' : l.count + ' items';
 	setHTML(document.getElementById('ldTree'), ldView(l.items));
+	document.getElementById('setLoads').classList.toggle('deep', !!ldAddr); // an item open: it fills the dialog
 }
 // ldPath is the items from the top down to the one at addr, or null.
 function ldPath(items, addr) {
@@ -913,9 +930,8 @@ function ldView(items) {
 	}
 	const att = it.attachments || [], cargo = it.cargo || [], parent = parts.slice(0, -1).join('/');
 	let h = '<div class="ldnav"><button type="button" class="ldback" data-ldback title="Up one level">‹ Back</button><div class="crumbs">' + crumbs.join(' › ') + '</div></div>' +
-		'<div class="idet"><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div>' + props(facts) +
-		'<div class="fitrow">' + (fit && it.slot ? fitBtn('swap', it.slot, parent, path.length > 1 ? path[path.length - 2].type : '') + ' ' : '') +
-		'<button type="button" class="fitbtn danger" data-noicon data-ldrm="' + ldAddr + '">Remove</button></div>';
+		'<div class="idet"><div class="idtop"><div><h3>' + esc(ldName(it.type)) + '</h3><div class="ty">' + esc(it.type) + '</div></div><div class="fitrow">' + (fit && it.slot ? fitBtn('swap', it.slot, parent, path.length > 1 ? path[path.length - 2].type : '') + ' ' : '') +
+		'<button type="button" class="fitbtn danger" data-noicon data-ldrm="' + ldAddr + '">Remove</button></div></div>' + props(facts);
 	if (!fit) {
 		if (att.length) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + att.map((c, j) => ldRow(c, ldAddr + '/a' + j, c.slot ? slotLabel(c.slot) : 'Attached')).join('') + '</div>';
 		if (cargo.length) h += '<h5>Contents · ' + cargo.length + '</h5><div class="sub-items">' + cargo.map((c, j) => ldRow(c, ldAddr + '/c' + j, 'Cargo')).join('') + '</div>';
@@ -930,20 +946,33 @@ function ldView(items) {
 		return '<div class="fitslot">' + (j >= 0 ? ldRow(att[j], ldAddr + '/a' + j, slotName(sl)) : '<div class="irow none"><span class="sl">' + esc(slotName(sl)) + '</span><span class="nm">Empty</span><span class="ex"></span></div>') +
 			fitBtn(j >= 0 ? 'swap' : 'add', sl, ldAddr, it.type) + '</div>';
 	}).join('') + att.map((a, k) => used.has(k) ? '' : ldRow(a, ldAddr + '/a' + k, a.slot ? slotName(a.slot) : 'Attached')).join('');
-	if (slotRows) h += '<h5>Attachments · ' + att.length + '</h5><div class="sub-items">' + slotRows + '</div>';
+	let attH = ''; // the Attachments fold: goes in the split's left column with Contents, so the grid sits beside all of it
+	if (slotRows) {
+		attH = secHTML('Attachments', att.length, '<div class="sub-items">' + slotRows + '</div>', '', 'att');
+	}
 	const g = cargoOf(it.type);
 	if (g || cargo.length) {
-		h += '<h5>Contents · ' + cargo.length + (g ? ' <span class="muted">' + g[0] + '×' + g[1] + '</span>' : '') + '</h5>';
-		if (g) h += gridHTML(ldAddr, g[0], g[1], cargo.map((x, j) => ({ key: String(j), type: x.type, label: ldName(x.type), name: ldName(x.type), row: x.row, col: x.col, flip: !!x.flip })), true) +
-			'<div class="fitrow">' + fitBtn('inside', '', ldAddr, it.type) + '</div>';
 		const placed = cargo.map((x, j) => [x, j]).filter(([x]) => g && x.row >= 0 && x.col >= 0), off = cargo.map((x, j) => [x, j]).filter(([x]) => !g || x.row < 0 || x.col < 0);
-		// Each with Delete, to take it out without opening it.
-		const del = (x, j, label) => '<div class="fitslot"' + (g && label === 'Ground' ? ' data-cgsrc="' + ldAddr + '" data-gi="' + j + '" data-type="' + esc(x.type) + '" title="Drag into the grid to place it"' : '') + '>' +
-			ldRow(x, ldAddr + '/c' + j, label) +
-			'<button type="button" class="fitbtn danger" data-noicon data-ldrm="' + ldAddr + '/c' + j + '">Delete</button></div>';
-		if (placed.length) h += '<div class="sub-items">' + placed.map(([x, j]) => del(x, j, 'Cargo')).join('') + '</div>';
-		if (off.length) h += (g ? '<h5 class="ldoff">Won\'t fit: dropped on the ground when given</h5><div class="fitrow"><button type="button" class="fitbtn" data-noicon data-ldpack="' + ldAddr + '" title="Place these in free squares, repacking the grid if that fits more">Fit Items</button></div>' : '') + '<div class="sub-items">' + off.map(([x, j]) => del(x, j, g ? 'Ground' : 'Cargo')).join('') + '</div>';
-	}
+		// Each with Delete, to take it out without opening it. A won't-fit row (drag) shows its size and drags into the grid.
+		const del = (x, j, drag) => {
+			const [w, hh] = sizeOf(x.type, false);
+			return '<div class="fitslot"' + (drag ? ' data-cgsrc="' + ldAddr + '" data-gi="' + j + '" data-type="' + esc(x.type) + '" title="Drag into the grid to place it"' : '') + '>' +
+				(drag ? irow('data-la="' + ldAddr + '/c' + j + '"', 'Cargo', ldName(x.type), 'no room  ' + w + ' × ' + hh, CONDITION[0], false, 'nofit') : ldRow(x, ldAddr + '/c' + j, 'Cargo')) +
+				'<button type="button" class="fitbtn danger" data-noicon data-ldrm="' + ldAddr + '/c' + j + '">Delete</button></div>';
+		};
+		const shown = g ? placed : placed.concat(off);
+		const left = secHTML('Contents · ' + cargo.length, g ? g[0] + '×' + g[1] : '',
+			(shown.length ? '<div class="sub-items">' + shown.map(([x, j]) => del(x, j, false)).join('') + '</div>' : '') +
+			(g ? '<div class="fitrow">' + fitBtn('inside', '', ldAddr, it.type) + '</div>' : ''), '', 'list'); // Add Item under the rows
+		if (g) {
+			const cells = placed.reduce((a, [x]) => { const [w, hh] = sizeOf(x.type, !!x.flip); return a + w * hh; }, 0), tot = g[0] * g[1];
+			const offH = '<div class="ldoffbox' + (off.length ? '' : ' empty') + '">' + secHTML('Won\'t fit · ' + off.length, '', '<div class="fitrow"><button type="button" class="fitbtn" data-noicon data-ldpack="' + ldAddr + '" title="Place these in free squares, repacking the grid if that fits more">Fit Items</button></div>' +
+				'<div class="sub-items">' + off.map(([x, j]) => del(x, j, true)).join('') + '</div>', 'ldoff') + '</div>';
+			h += '<div class="ldsplit"><div class="ldlcol">' + attH + left + offH + '</div><div class="ldgcol" style="--gr:' + g[1] + ';--gc:' + g[0] + '">' + secHTML('', '',
+				gridHTML(ldAddr, g[0], g[1], cargo.map((x, j) => ({ key: String(j), type: x.type, label: ldName(x.type), name: ldName(x.type), row: x.row, col: x.col, flip: !!x.flip })), true) +
+				'<div class="ldmeter"><b style="width:' + Math.min(100, cells / tot * 100) + '%"></b></div><div class="muted">' + cells + ' of ' + tot + ' cells used</div>') + '</div></div>';
+		} else h += attH + left;
+	} else h += attH;
 	return h + '</div>';
 }
 
@@ -953,6 +982,7 @@ function ldEdit(change) {
 	const l = ldCur();
 	if (!l) return;
 	const items = JSON.parse(JSON.stringify(l.items || []));
+	ldUndoSet(null); // any other change ends the chance to undo; a removal sets it again below
 	if (change(items) === false) return;
 	ldSave({ ...l, items });
 }
@@ -976,12 +1006,37 @@ async function ldFitAction(b) {
 }
 
 // ldRemove takes the item at addr out of the loadout, and goes up to what held it.
+// The last thing removed, put back by Undo (the button in the footer, or Ctrl+Z) for 15 seconds.
+let ldUndo = null, ldUndoTimer = 0;
+function ldUndoSet(u) {
+	ldUndo = u;
+	clearTimeout(ldUndoTimer);
+	document.getElementById('ldUndo').hidden = !u;
+	if (!u) return;
+	document.getElementById('ldUndoTxt').textContent = 'Removed ' + u.label;
+	ldUndoTimer = setTimeout(() => ldUndoSet(null), 15000);
+}
+function ldUndoRun() {
+	const u = ldUndo;
+	ldUndoSet(null);
+	if (!u || !lds.some(x => x.slot === u.slot)) return;
+	const l = lds.find(x => x.slot === u.slot);
+	ldSel = u.slot;
+	ldAddr = u.addr;
+	ldSave({ slot: u.slot, name: l.name, items: u.items });
+}
+document.getElementById('ldUndoBtn').addEventListener('click', ldUndoRun);
+document.addEventListener('keydown', e => {
+	if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && ldUndo && !e.target.closest('input, textarea, select')) { e.preventDefault(); ldUndoRun(); }
+});
 function ldRemove(addr) {
 	const parts = addr.split('/'), last = parts.pop(), up = parts.join('/');
 	ldEdit(all => {
 		const p = up ? (ldPath(all, up) || []).pop() : null, list = !up ? all : p && (last[0] === 'a' ? p.attachments : p.cargo);
 		const j = +(/^\d+$/.test(last) ? last : last.slice(1));
 		if (!list || !list[j]) return false;
+		const l0 = ldCur(), gone = list[j];
+		ldUndoSet({ slot: l0.slot, items: JSON.parse(JSON.stringify(l0.items)), addr: ldAddr, label: ldName(gone.type) });
 		list.splice(j, 1);
 	});
 	if (ldAddr === addr || ldAddr.startsWith(addr + '/')) ldAddr = up;
@@ -1003,10 +1058,11 @@ function ldPack(addr) {
 // keys are the containers' addresses.
 function ldGridDrop(d) {
 	ldEdit(all => {
-		const from = (ldPath(all, d.from) || []).pop(), to = (ldPath(all, d.grid) || []).pop();
+		const from = (ldPath(all, d.from) || []).pop(), to = d.grid === null ? from : (ldPath(all, d.grid) || []).pop();
 		if (!from || !to || !from.cargo || !from.cargo[+d.gi]) return false;
 		const it = from.cargo[+d.gi];
 		Object.assign(it, { row: d.row, col: d.col, flip: d.flip, slot: '' });
+		if (d.grid === null) return; // taken out of the grid: kept in the container, unplaced (Won't fit)
 		if (from !== to) { from.cargo.splice(+d.gi, 1); (to.cargo = to.cargo || []).push(it); }
 	});
 }
@@ -1021,10 +1077,15 @@ async function ldSave(l, from) {
 	showLoads();
 }
 // ldNew makes a blank loadout at the first free number, to copy a player into.
+// ldTabIntoView scrolls the loadout tabs (narrow screens) to the one picked.
+function ldTabIntoView() {
+	const t = document.querySelector('#ldList .ldrow.sel');
+	if (t && window.matchMedia('(max-width: 760px)').matches) t.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
 function ldNew() {
 	const slot = ldFree();
 	if (!slot) { document.getElementById('setErr').textContent = '99 loadouts at most.'; return; }
-	ldSave({ slot, name: '', items: [] }).then(() => document.getElementById('ldName').focus());
+	ldSave({ slot, name: '', items: [] }).then(() => { ldTabIntoView(); document.getElementById('ldName').focus(); });
 }
 // ldCopy puts what the player picked has now into the loadout picked (named
 // after them if it has no name), replacing what it had.
@@ -1057,7 +1118,7 @@ function ldDelete(btn) {
 		showLoads();
 	});
 }
-document.getElementById('ldList').addEventListener('click', e => { const r = e.target.closest('[data-k]'); if (r) { ldSel = r.dataset.k; showLoads(); } });
+document.getElementById('ldList').addEventListener('click', e => { const r = e.target.closest('[data-k]'); if (r) { ldSel = r.dataset.k; showLoads(); ldTabIntoView(); } });
 document.getElementById('ldPlayer').addEventListener('change', () => { document.getElementById('ldCopyBtn').disabled = !document.getElementById('ldPlayer').value || !ldCur(); });
 document.getElementById('ldSlot').addEventListener('change', e => { const l = ldCur(), v = e.target.value.trim(); if (l && v !== l.slot) ldSave({ ...l, slot: v }, l.slot); });
 document.getElementById('ldName').addEventListener('change', e => { const l = ldCur(); if (l) ldSave({ ...l, name: e.target.value.trim() }); });
@@ -1084,11 +1145,14 @@ document.getElementById('ldTree').addEventListener('click', e => {
 	if (rm) { ldRemove(rm.dataset.ldrm); return; }
 	const pk = e.target.closest('[data-ldpack]');
 	if (pk) { ldPack(pk.dataset.ldpack); return; }
+	const fh = e.target.closest('[data-ldfold]');
+	if (fh) { ldFoldToggle(fh); return; }
 	if (e.target.closest('.cgrid, select')) return;
 	if (e.target.closest('[data-ldback]')) ldAddr = ldAddr.includes('/') ? ldAddr.slice(0, ldAddr.lastIndexOf('/')) : '';
 	else { const r = e.target.closest('[data-la]'); if (!r) return; ldAddr = r.dataset.la; }
 	showLoads();
 	document.getElementById('ldTree').scrollTop = 0;
+	document.querySelector('#setModal .setbody').scrollTop = 0; // opening or leaving an item starts at the top
 });
 
 async function loadPvE() {
@@ -1116,6 +1180,8 @@ document.getElementById('setModal').addEventListener('change', e => {
 });
 let setTab = 'raid';
 function showSetTab(t) {
+	if (t !== 'loads') ldUndoSet(null);
+	document.querySelector('#setModal .setbody').scrollTop = 0; // a new tab starts at its top
 	setTab = t;
 	document.querySelectorAll('#setTabs [data-stab]').forEach(b => { const on = b.dataset.stab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
 	document.getElementById('setRaid').hidden = t !== 'raid';
@@ -1151,7 +1217,7 @@ function openLiveSettings(tab) {
 	if (gmOn()) loadDM();
 	document.getElementById('setModal').style.display = 'flex';
 }
-function closeLiveSettings() { document.getElementById('setModal').style.display = 'none'; }
+function closeLiveSettings() { ldUndoSet(null); document.getElementById('setModal').style.display = 'none'; }
 
 function toggleFreeze() { worldAct('freezeTime', { value: mod.weather && mod.weather.timeFrozen ? 0 : 1 }); }
 
@@ -1178,7 +1244,7 @@ function setRainRange() {
 // ---- Startup, dialog closing and the refresh loop ----
 
 // The dialogs, topmost first, and how each closes (Esc, or a click outside it).
-const DIALOGS = [['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['setModal', closeLiveSettings], ['pModal', closePlayer]];
+const DIALOGS = [['fitModal', closeFit], ['cModal', closeCleanup], ['sModal', closeSpawnAt], ['vModal', closeVehicleInfo], ['rModal', closeRestore], ['gModal', closeGroupInfo], ['wModal', closeWorld], ['setModal', closeLiveSettings], ['pModal', closePlayer]];
 
 function isOpen(id) { return document.getElementById(id).style.display === 'flex'; }
 

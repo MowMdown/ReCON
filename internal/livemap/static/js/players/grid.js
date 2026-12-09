@@ -69,7 +69,8 @@ function gridPlaced(grid) {
 // key of the grid it belongs to, with data-gi and data-type) (green where it fits, red where it doesn't); Space while
 // dragging turns it. On touch a tap turns it in place: if it fits it is
 // saved, else it stays red and unplaced until dragged to a spot where it
-// fits or tapped again to turn it back. onDrop({gi, from, grid, row, col,
+// fits or tapped again to turn it back. An item let go off the grid goes to Won't
+// fit (onDrop with grid null, row and col -1). onDrop({gi, from, grid, row, col,
 // flip}) saves a move (grid and from are grid keys). Once per root.
 function enableGridDrag(root, onDrop) {
 	if (root._gridDrag) return;
@@ -81,10 +82,13 @@ function enableGridDrag(root, onDrop) {
 		return { row: Math.floor((y - r.top) / t), col: Math.floor((x - r.left) / t) };
 	};
 	const clearHint = () => { if (d && d.hint) { d.hint.remove(); d.hint = null; } };
+	// An item taken from a grid and held off the grid will go to Won't fit when let go: the page shows where.
+	const offMark = on => { root.classList.toggle('dragoff', on); };
 	const show = (x, y) => {
 		clearHint();
 		const el = document.elementFromPoint(x, y), grid = el && el.closest('.cgrid[data-edit]');
 		d.at = null;
+		offMark(!d.outside && !(grid && root.contains(grid)));
 		if (!grid || !root.contains(grid)) return;
 		const c = cellAt(grid, x, y), [w, h] = sizeOf(d.type, d.flip);
 		// Keep the tile grabbed under the pointer (turned: clamp it into the new shape).
@@ -108,6 +112,7 @@ function enableGridDrag(root, onDrop) {
 		clearHint();
 		if (d) clearTimeout(d.hold);
 		if (d) { d.el.classList.remove('dragging'); document.removeEventListener('keydown', onKey); }
+		root.classList.remove('dragfromgrid', 'dragoff');
 		d = null;
 	};
 
@@ -147,7 +152,7 @@ function enableGridDrag(root, onDrop) {
 		d.lastX = e.clientX; d.lastY = e.clientY;
 		if (d.outside && !d.held) { if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) >= 8) end(); return; } // scrolling, not holding
 		if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 6) return;
-		if (!d.moved) { d.moved = true; d.el.classList.add('dragging'); document.addEventListener('keydown', onKey); }
+		if (!d.moved) { d.moved = true; d.el.classList.add('dragging'); document.addEventListener('keydown', onKey); if (!d.outside) root.classList.add('dragfromgrid'); }
 		show(e.clientX, e.clientY);
 	});
 	root.addEventListener('pointerup', e => {
@@ -156,7 +161,8 @@ function enableGridDrag(root, onDrop) {
 		if (d.moved) {
 			const a = d.at;
 			if (d.outside) root._gridDragged = true; // the click that follows doesn't open the row
-			if (a && a.ok) { el.classList.remove('unplaced'); onDrop({ gi: d.key, from: d.outside ? d.from : d.grid.dataset.grid, grid: a.grid.dataset.grid, row: a.row, col: a.col, flip: a.flip }); }
+			if (!d.outside && !a) { el.classList.remove('unplaced'); onDrop({ gi: d.key, from: d.grid.dataset.grid, grid: null, row: -1, col: -1, flip: false }); } // let go off the grid: to Won't fit
+			else if (a && a.ok) { el.classList.remove('unplaced'); onDrop({ gi: d.key, from: d.outside ? d.from : d.grid.dataset.grid, grid: a.grid.dataset.grid, row: a.row, col: a.col, flip: a.flip }); }
 			else if (el.classList.contains('unplaced')) unplace(el, false); // dropped nowhere: back as it was
 			end();
 			return;
