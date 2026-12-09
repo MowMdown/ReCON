@@ -419,7 +419,7 @@ function setWorld(w, s) {
 	gridLayer.clearLayers();
 	loadPicture();
 	const line = { className: 'gridline', weight: 1, interactive: false };
-	for (let g = 0; g <= size; g += 1000) L.polyline([[0, g], [size, g]], line).addTo(gridLayer);
+	for (const g of gridXs(0, size, 1000)) L.polyline([[0, g], [size, g]], line).addTo(gridLayer);
 	for (const g of gridZs(0, size, 1000)) L.polyline([[g, 0], [g, size]], line).addTo(gridLayer);
 	L.polyline([[0, 0], [0, size], [size, size], [size, 0], [0, 0]], { className: 'gridedge', weight: 1, interactive: false }).addTo(gridLayer);
 	if (newWorld) map.invalidateSize({ pan: false });
@@ -427,15 +427,19 @@ function setWorld(w, s) {
 	drawLabels();
 }
 
-// drawLabels writes the grid's numbers along the bottom and left edges of the view.
+// drawLabels writes the grid's numbers along the bottom and left edges of the view:
+// two digits on the 1 km lines ("01"), and once the 100 m lines show (drawFineGrid),
+// three digits on every line, big or small ("010", "011").
 function drawLabels() {
 	if (!labelLayer || !size) return;
 	labelLayer.clearLayers();
-	const b = map.getBounds();
-	const label = (at, text, anchor) => L.marker(at, { interactive: false, keyboard: false, pane: 'gridlabels',
-		icon: L.divIcon({ className: 'gridlbl', html: '<span>' + text + '</span>', iconSize: null, iconAnchor: anchor }) }).addTo(labelLayer);
+	const b = map.getBounds(), fine = barMeters(map.getZoom()) <= 200 * 1.01, step = fine ? 100 : 1000;
+	const num = m => fine ? pad(m / 100, 3) : pad(m / 1000, 2);
+	const label = (at, text, anchor, cls) => L.marker(at, { interactive: false, keyboard: false, pane: 'gridlabels',
+		icon: L.divIcon({ className: 'gridlbl' + (cls ? ' ' + cls : ''), html: '<span>' + text + '</span>', iconSize: null, iconAnchor: anchor }) }).addTo(labelLayer);
 	const west = Math.max(0, b.getWest()), east = Math.min(size, b.getEast());
 	const south = Math.max(0, b.getSouth()), north = Math.min(size, b.getNorth());
-	for (let g = Math.ceil(west / 1000) * 1000; g <= east; g += 1000) label([b.getSouth(), g], pad(g / 100, 3), [-3, 24]);
-	for (const g of gridZs(south, north, 1000)) label([g, b.getWest()], pad(Math.abs(g - gridZ0()) / 100, 3), [-4, 20]);
+	const left = gridX0() > 0; // counting leftward from the right edge: each number sits just left of its line
+	for (const g of gridXs(west, east, step)) label([b.getSouth(), g], num(Math.abs(g - gridX0())), [left ? 0 : -3, 24], left ? 'lft' : '');
+	for (const g of gridZs(south, north, step)) label([g, b.getWest()], num(Math.abs(g - gridZ0())), [-4, gridZ0() === 0 ? 20 : -3]); // counting up from 00 at the bottom: each number sits just over its line (down from the top: just under it)
 }

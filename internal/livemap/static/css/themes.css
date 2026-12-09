@@ -261,7 +261,7 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 @media (max-width: 760px) { .ntrow { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .ntrow label { grid-column: 1 / -1; } }
 .ntrow label .sub { color: var(--lm-muted); font-size: 11px; }
 
-/* An item open on the Loadouts tab fills the dialog: no loadout list, no name row; Back and Loadout stay on top. */
+/* An item open on the Loadouts tab fills the dialog: no loadout list, no name row; Back stays on top. */
 .ldpanel.deep:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
 .ldpanel.deep .ldside, .ldpanel.deep .ldhead { display: none; }
 .ldpanel.deep .ldtree { min-height: 0; max-height: none; }
@@ -278,36 +278,33 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 .ldundo button { margin: 0; padding: 3px 10px; font-size: 12.5px; flex: none; }
 
 
-.ldoffbox { border-top: 1px solid var(--lm-line); margin-top: 14px; }
-.irow.nofit { border-color: #5a3a44; background: #241d27; }
-.irow.nofit .ex { color: #f28b82; }
+.irow.nofit .ex { color: var(--lm-muted); }
 .irow.nofit .cond { display: none; }
 
-/* The grid sits beside everything (attachments, contents, won't fit). */
+/* The grid sits beside everything (attachments, contents, loose items). */
 .ldsplit { margin-top: 6px; }
 
 /* Section headings (Attachments and Contents fold: see the chevron below). */
 .ldh { margin: 14px 0 6px; font-size: 14px; font-weight: 600; color: var(--lm-text); text-transform: none; }
 .ldh small { color: var(--lm-muted); font-weight: 400; font-size: 12.5px; }
-.ldh.ldoff { color: #f28b82; }
 h5.ldh { font-size: 14px; }
-.ldoffbox { padding-top: 4px; }
+.ldbody > .fitrow:last-child { margin-bottom: 0; } /* the Add Item button ends its section: the next heading's own margin is the whole gap */
 
-/* Item open: the list (attachments, contents, won't fit) on the left, the grid on the right; dialog big enough: two halves, the list scrolls (no scrollbar drawn), the grid stays put. */
+/* Item open: the list (attachments, contents, loose items) on the left, the grid on the right; dialog big enough: two halves, the list scrolls (no scrollbar drawn), the grid stays put. */
 .ldgcol { width: max-content; } /* the bar under the grid is only as wide as the grid */
 .ldgcol .cgrid { --cgt: 64px; }
+.ldgcol .fitrow { display: flex; gap: 8px; }
 @media (min-width: 761px) and (min-height: 501px) {
 	.ldpanel.deep .ldsplit { height: max(300px, calc(100vh - 430px)); }
-	.ldpanel.deep .ldlcol { overflow-y: auto; min-height: 0; max-height: 100%; scrollbar-width: none; }
-	.ldpanel.deep .ldlcol::-webkit-scrollbar { display: none; }
+	.ldpanel.deep .ldlcol { overflow-y: auto; min-height: 0; max-height: 100%; }
 	.ldpanel.deep .ldgcol { position: static; align-self: start; }
 }
 @media (min-width: 761px) { .ldgcol { margin-top: 31px; } } /* the grid's top lines up with the first row under the first heading */
-/* Narrow: one column, in this order: Attachments, Contents, the grid, Won't fit. */
+/* Narrow: one column, in this order: Attachments, Contents, the grid, Loose Items. */
 @media (max-width: 760px) {
 	.ldsplit { display: flex; flex-direction: column; align-items: stretch; } /* every section the full width (the base rule's align-items: start left them as wide as their content) */
 	.ldgcol { align-self: flex-start; }
-	.ldpanel.deep .ldnav { position: static; } /* Back and Loadout stay at the top of the item; they don't follow the scroll */
+	.ldpanel.deep .ldnav { position: static; } /* Back stays at the top of the item; they don't follow the scroll */
 	.ldlcol { display: contents; }
 	.ldsec.att { order: 1; }
 	.ldsec.list { order: 2; }
@@ -340,22 +337,17 @@ h5.ldh { font-size: 14px; }
 /* Normal screens: the slot list is as tall as it needs (all 14 slots and any extras), so it never scrolls inside the dialog. */
 .ldtree { min-height: 0; max-height: none; overflow: visible; }
 
-/* Normal screens: the left column (loadout list, copy, file note) ends where the slot list ends. A long list of loadouts scrolls, with its scrollbar beside the rows. */
+/* Normal screens: the left column (loadout list, copy, file note) ends where the slot list ends. A long list of loadouts scrolls (no scrollbar drawn). */
 @media (min-width: 761px) {
 	.ldpanel:not(.deep) .ldside { contain: size; min-height: 0; } /* its content doesn't set the row's height; it fills the row the slots set */
 	.ldpanel:not(.deep) .ldtabs { min-height: 0; flex: 0 1 auto; overflow: hidden; }
-	.ldpanel:not(.deep) .ldtabs .ldlist { overflow-y: auto; min-height: 0; padding-right: 16px; scrollbar-gutter: stable; }
-	.ldpanel:not(.deep) .ldtabs .ldlist::-webkit-scrollbar { width: 10px; }
-	.ldpanel:not(.deep) .ldtabs .ldlist::-webkit-scrollbar-track { background: var(--lm-ground); border-radius: 5px; }
-	.ldpanel:not(.deep) .ldtabs .ldlist::-webkit-scrollbar-thumb { background: var(--lm-line2); border-radius: 5px; border: 2px solid var(--lm-ground); }
+	.ldpanel:not(.deep) .ldtabs .ldlist { overflow-y: auto; min-height: 0; padding-right: 4px; }
 	.ldpanel:not(.deep) .ldtabs > * { flex-shrink: 0; }
 	.ldpanel:not(.deep) .ldtabs > .ldlist { flex-shrink: 1; }
 }
 
-/* Dragging an item out of a grid: let go off the grid and it goes to Won't fit. */
-.ldoffbox.empty { display: none; }
-#ldTree.dragfromgrid .ldoffbox.empty { display: block; }
-#ldTree.dragoff .ldoffbox { outline: 2px dashed #f28b82; outline-offset: -2px; border-radius: 6px; }
+/* Dragging an item out of a grid: let go off the grid and it goes to Loose Items (outlined while held off the grid). */
+#ldTree.dragoff .ldoffbox { outline: 2px solid var(--lm-line2); outline-offset: -2px; border-radius: 6px; }
 
 @media (min-width: 761px) and (min-height: 501px) {
 	/* 64px at most, small enough for the grid to fit the height of the box and to take no more than 40% of the width (the list keeps at least 60%) */

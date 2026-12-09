@@ -70,7 +70,7 @@
 	<div class="box wide pbox" role="dialog" aria-labelledby="pName">
 		<div class="dlg-head">
 			<h2 id="pName">Player</h2><span class="badge" id="pBadge"></span><span class="sub" id="pGuid"></span>
-			<div class="nav"><button type="button" onclick="stepPlayer(-1)">‹ Prev</button><button type="button" onclick="stepPlayer(1)">Next ›</button></div>
+			<div class="nav"><button type="button" onclick="stepPlayer(-1)">‹ Prev</button><button type="button" onclick="stepPlayer(1)">Next ›</button></div><button type="button" class="dlg-x" onclick="closePlayer()">Close</button>
 		</div>
 		<div class="liveline"><span id="pWhen"></span><span class="pos" id="pPos"></span></div>
 		<div class="ptabs" id="pTabs" role="tablist">
@@ -151,7 +151,7 @@
 		</div>
 		<div class="dlg-err" id="pErr"></div>
 		<div class="lastact" id="pLast"></div>
-		<div class="dfoot"><button type="button" onclick="openInPlayers()">Open in Players</button><button type="button" onclick="closePlayer()">Close</button></div>
+		<div class="dfoot dright"><button type="button" onclick="openInPlayers()">Open in Players</button></div>
 	</div>
 </div>
 
@@ -167,11 +167,11 @@
 <!-- Give back chosen items from an inventory saved at death -->
 <div id="rModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="rTitle" style="width:min(820px, 95vw)">
-		<div class="dlg-head"><h2 id="rTitle">Restore items</h2><span class="sub" id="rSub"></span></div>
+		<div class="dlg-head"><h2 id="rTitle">Restore items</h2><span class="sub" id="rSub"></span><button type="button" class="dlg-x" onclick="closeRestore()">Close</button></div>
 		<div class="rbar"><button type="button" id="rAll">Select all</button><button type="button" id="rNone">Deselect all</button><span class="sp"></span><span class="muted" id="rCount"></span></div>
 		<div class="rtree" id="rTree"></div>
 		<div class="dlg-err" id="rErr"></div>
-		<div class="dfoot rfoot"><button type="button" class="go" id="rGo">Restore</button><button type="button" onclick="closeRestore()">Cancel</button></div>
+		<div class="dfoot rfoot"><button type="button" class="go" id="rGo">Restore</button></div>
 	</div>
 </div>
 
@@ -235,9 +235,8 @@
 			<div class="cpane" data-cpane="list"><div class="spaz" id="cAZ" role="group" aria-label="Jump to a letter"></div>
 			<div class="splist" id="cList"></div></div>
 			<div class="cpane" data-cpane="map" hidden><div id="cMap" aria-label="The area searched: click a dot to select it"></div></div>
-			<div class="setfoot"><button type="button" onclick="cleanupPick(true)" title="Select everything shown">Select all</button><button type="button" onclick="cleanupPick(false)">Deselect all</button>
-				<span class="muted" id="cCount"></span><span class="sp"></span>
-				<button type="button" class="bad" id="cRemove" onclick="cleanupRemove(this)" disabled>Remove selected</button></div>
+			<div class="setfoot"><button type="button" class="bad" id="cRemove" onclick="cleanupRemove(this)" disabled>Remove selected</button><span class="sp"></span>
+				<span class="muted" id="cCount"></span><button type="button" onclick="cleanupPick(true)" title="Select everything shown">Select all</button><button type="button" onclick="cleanupPick(false)">Deselect all</button></div>
 		</div>
 		<div class="dlg-err" id="cErr"></div>
 	</div>
@@ -246,7 +245,7 @@
 <!-- The weather and the in-game time -->
 <div id="wModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="wTitle">
-		<div class="dlg-head"><h2 id="wTitle">Time &amp; Weather</h2><span class="badge" id="wWorld"></span></div>
+		<div class="dlg-head"><h2 id="wTitle">Time &amp; Weather</h2><span class="badge" id="wWorld"></span><button type="button" class="dlg-x" onclick="closeWorld()">Close</button></div>
 		<div class="wsec first"><h3>Time</h3>
 			<div class="inl">In-game <input type="date" id="wDate" aria-label="In-game date"> <input type="time" id="wTime" aria-label="In-game time">
 				<button type="button" class="go" onclick="setDate()">Set</button><span style="flex:1"></span>
@@ -273,14 +272,14 @@
 				<button type="button" class="go" onclick="doBroadcast()">Send to all</button></div>
 		</div>
 		<div class="dlg-err" id="wErr"></div>
-		<div class="dfoot"><span class="muted" id="wLast"></span><button type="button" onclick="closeWorld()">Close</button></div>
+		<div class="dfoot"><span class="muted" id="wLast"></span></div>
 	</div>
 </div>
 
 <!-- Live map settings -->
 <div id="setModal" class="modal">
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
-		<div class="dlg-head"><h2 id="setTitle">Game Modes</h2></div>
+		<div class="dlg-head"><h2 id="setTitle">Game Modes</h2><button type="button" class="dlg-x" onclick="closeLiveSettings()">Close</button></div>
 		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="loads" id="loadsTab">Loadouts</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="gas">Gas Zones</button><button type="button" role="tab" data-stab="notices">Notices</button></div>
 		<div class="setbody">
 		<div id="setRaid">
@@ -394,7 +393,7 @@
 		</dl><div class="ptabs ntabs" id="ntTabs" role="tablist"></div><div id="ntList"></div></div>
 		</div>
 		<div class="dlg-err" id="setErr"></div>
-		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><span class="zfoot" id="ntFoot" hidden><button type="button" id="ntValsBtn" onclick="toggleNoticeValues()" aria-expanded="false" aria-controls="ntVals" title="What each {value} fills in">Values</button></span><span class="zfoot" id="gasFoot" hidden><button type="button" onclick="startGas()" title="Click the center on the map, then the edge">+ Place gas zone</button><button type="button" onclick="addGasGroup()">+ Add group</button></span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><span class="ldundo" id="ldUndo" role="status" hidden><span id="ldUndoTxt"></span><button type="button" id="ldUndoBtn" title="Put it back (Ctrl+Z)">Undo</button></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
+		<div class="dfoot"><span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><span class="dright-grp"><span class="ldundo" id="ldUndo" role="status" hidden><span id="ldUndoTxt"></span><button type="button" id="ldUndoBtn" title="Put it back (Ctrl+Z)">Undo</button></span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><span class="zfoot" id="ntFoot" hidden><button type="button" id="ntValsBtn" onclick="toggleNoticeValues()" aria-expanded="false" aria-controls="ntVals" title="What each {value} fills in">Values</button></span><span class="zfoot" id="gasFoot" hidden><button type="button" onclick="startGas()" title="Click the center on the map, then the edge">+ Place gas zone</button><button type="button" onclick="addGasGroup()">+ Add group</button></span></span></div>
 	</div>
 </div>
 

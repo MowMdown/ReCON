@@ -14,3 +14,4 @@ players/activity.js
 players/history.js
 map/interaction.js
 app.js
+scrollbars.js
