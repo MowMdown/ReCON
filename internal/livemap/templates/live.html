@@ -282,6 +282,7 @@
 	<div class="box wide" role="dialog" aria-labelledby="setTitle">
 		<div class="dlg-head"><h2 id="setTitle">Game Modes</h2></div>
 		<div class="ptabs" id="setTabs" role="tablist"><button type="button" role="tab" data-stab="pve">Game Modes</button><button type="button" role="tab" data-stab="loads" id="loadsTab">Loadouts</button><button type="button" role="tab" data-stab="raid" id="raidTab">Base Raid Settings</button><button type="button" role="tab" data-stab="zones" id="zonesTab" hidden>Zones</button><button type="button" role="tab" data-stab="gas">Gas Zones</button><button type="button" role="tab" data-stab="notices">Notices</button></div>
+		<div class="setbody">
 		<div id="setRaid">
 		<div class="wsec first"><h3>Raid alerts <span class="muted">When part of a base is destroyed or dismantled, the owner gets a warning.</span></h3>
 			<div class="inl"><button type="button" id="raidBtn" onclick="toggleRaid()" aria-pressed="false">Raid alerts</button></div>
@@ -361,9 +362,11 @@
 		</div>
 		<div id="setLoads" class="ldpanel" hidden>
 			<div class="ldside">
-				<div class="ldlist" id="ldList"></div>
-				<div class="zempty" id="ldEmpty"><span class="muted">No loadouts yet.</span></div>
-				<button type="button" onclick="ldNew()">+ New loadout</button>
+				<div class="ldtabs" id="ldTabs">
+					<div class="ldlist" id="ldList"></div>
+					<div class="zempty" id="ldEmpty"><span class="muted">No loadouts yet.</span></div>
+					<button type="button" class="ldnewbtn" onclick="ldNew()">+ New loadout</button>
+				</div>
 				<div class="ldcopy"><span class="muted">Copy what an online player wears and carries into the loadout picked:</span>
 					<div class="inl"><select id="ldPlayer" class="grow" aria-label="Player to copy"></select><button type="button" id="ldCopyBtn" onclick="ldCopy()">Copy</button></div></div>
 				<span class="muted ldfile" id="ldFile"></span>
@@ -389,8 +392,9 @@
 			<dt>{secs}</dt><dd>Seconds left before they're returned</dd>
 			<dt>Empty box</dt><dd>Uses the default shown in gray</dd>
 		</dl><div class="ptabs ntabs" id="ntTabs" role="tablist"></div><div id="ntList"></div></div>
+		</div>
 		<div class="dlg-err" id="setErr"></div>
-		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><span class="zfoot" id="ntFoot" hidden><button type="button" id="ntValsBtn" onclick="toggleNoticeValues()" aria-expanded="false" aria-controls="ntVals" title="What each {value} fills in">Values</button></span><span class="zfoot" id="gasFoot" hidden><button type="button" onclick="startGas()" title="Click the center on the map, then the edge">+ Place gas zone</button><button type="button" onclick="addGasGroup()">+ Add group</button></span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
+		<div class="dfoot"><span><span class="zfoot" id="zoneFoot" hidden><button type="button" id="zoneDrawBtn" onclick="drawPvPZone(0)" title="Click the center on the map, then the edge">+ Draw zone</button><button type="button" onclick="addZoneGroup()">+ Add group</button></span><span class="zfoot" id="ntFoot" hidden><button type="button" id="ntValsBtn" onclick="toggleNoticeValues()" aria-expanded="false" aria-controls="ntVals" title="What each {value} fills in">Values</button></span><span class="zfoot" id="gasFoot" hidden><button type="button" onclick="startGas()" title="Click the center on the map, then the edge">+ Place gas zone</button><button type="button" onclick="addGasGroup()">+ Add group</button></span><button type="button" id="ldDelBtn" class="danger" onclick="ldDelete(this)" title="Delete this loadout" hidden>Delete loadout</button></span><span class="ldundo" id="ldUndo" role="status" hidden><span id="ldUndoTxt"></span><button type="button" id="ldUndoBtn" title="Put it back (Ctrl+Z)">Undo</button></span><button type="button" onclick="closeLiveSettings()">Close</button></div>
 	</div>
 </div>
 

@@ -219,7 +219,7 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 	color: var(--color-accent) !important; border-color: var(--color-accent) !important; background: color-mix(in srgb, var(--color-accent) 12%, transparent) !important; }
 
 /* Loadouts tab: the list on the left, the editor on the right. */
-.ldpanel:not([hidden]) { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; min-height: 360px; }
+.ldpanel:not([hidden]) { display: grid; grid-template-columns: minmax(240px, 30%) minmax(0, 1fr); gap: 14px; min-height: 360px; }
 @media (max-width: 760px) { .ldpanel:not([hidden]) { grid-template-columns: minmax(0, 1fr); } }
 .ldside { display: flex; flex-direction: column; gap: 8px; }
 .ldlist { display: grid; gap: 4px; }
@@ -260,3 +260,116 @@ html[data-theme]:not([data-theme="default"]) .killkinds button.on, html[data-the
 .ntrow label .sub { display: block; }
 @media (max-width: 760px) { .ntrow { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .ntrow label { grid-column: 1 / -1; } }
 .ntrow label .sub { color: var(--lm-muted); font-size: 11px; }
+
+/* An item open on the Loadouts tab fills the dialog: no loadout list, no name row; Back and Loadout stay on top. */
+.ldpanel.deep:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+.ldpanel.deep .ldside, .ldpanel.deep .ldhead { display: none; }
+.ldpanel.deep .ldtree { min-height: 0; max-height: none; }
+.idtop { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.idtop .fitrow { margin: 0; display: flex; gap: 8px; }
+.ldsplit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: start; }
+.ldgcol { position: sticky; top: 36px; display: flex; flex-direction: column; gap: 6px; } /* stays in view while the list scrolls, so rows can be dragged into it */
+.ldmeter { height: 6px; background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 3px; overflow: hidden; }
+.ldmeter b { display: block; height: 100%; background: var(--lm-accent); }
+
+.ldundo { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--lm-muted); background: var(--lm-ground); border: 1px solid var(--lm-line2); border-radius: 6px; padding: 3px 4px 3px 10px; min-width: 0; }
+.ldundo[hidden] { display: none; }
+.ldundo > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ldundo button { margin: 0; padding: 3px 10px; font-size: 12.5px; flex: none; }
+
+
+.ldoffbox { border-top: 1px solid var(--lm-line); margin-top: 14px; }
+.irow.nofit { border-color: #5a3a44; background: #241d27; }
+.irow.nofit .ex { color: #f28b82; }
+.irow.nofit .cond { display: none; }
+
+/* The grid sits beside everything (attachments, contents, won't fit). */
+.ldsplit { margin-top: 6px; }
+
+/* Section headings (Attachments and Contents fold: see the chevron below). */
+.ldh { margin: 14px 0 6px; font-size: 14px; font-weight: 600; color: var(--lm-text); text-transform: none; }
+.ldh small { color: var(--lm-muted); font-weight: 400; font-size: 12.5px; }
+.ldh.ldoff { color: #f28b82; }
+h5.ldh { font-size: 14px; }
+.ldoffbox { padding-top: 4px; }
+
+/* Item open: the list (attachments, contents, won't fit) on the left, the grid on the right; dialog big enough: two halves, the list scrolls (no scrollbar drawn), the grid stays put. */
+.ldgcol { width: max-content; } /* the bar under the grid is only as wide as the grid */
+.ldgcol .cgrid { --cgt: 64px; }
+@media (min-width: 761px) and (min-height: 501px) {
+	.ldpanel.deep .ldsplit { height: max(300px, calc(100vh - 430px)); }
+	.ldpanel.deep .ldlcol { overflow-y: auto; min-height: 0; max-height: 100%; scrollbar-width: none; }
+	.ldpanel.deep .ldlcol::-webkit-scrollbar { display: none; }
+	.ldpanel.deep .ldgcol { position: static; align-self: start; }
+}
+@media (min-width: 761px) { .ldgcol { margin-top: 31px; } } /* the grid's top lines up with the first row under the first heading */
+/* Narrow: one column, in this order: Attachments, Contents, the grid, Won't fit. */
+@media (max-width: 760px) {
+	.ldsplit { display: flex; flex-direction: column; align-items: stretch; } /* every section the full width (the base rule's align-items: start left them as wide as their content) */
+	.ldgcol { align-self: flex-start; }
+	.ldpanel.deep .ldnav { position: static; } /* Back and Loadout stay at the top of the item; they don't follow the scroll */
+	.ldlcol { display: contents; }
+	.ldsec.att { order: 1; }
+	.ldsec.list { order: 2; }
+	.ldgcol { order: 3; position: static; width: max-content; margin: 12px 0 4px; }
+	.ldoffbox { order: 4; }
+	.ldgcol .cgrid { --cgt: 56px; }
+}
+
+/* Narrow screens: the loadouts are sub-tabs that swipe sideways, "+ New loadout" the last one; the picked loadout's slots show under them. */
+.ldtabs { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 760px) {
+	.ldpanel:not([hidden]) { gap: 10px; }
+	.ldside { display: contents; }
+	.ldtabs { flex-direction: row; align-items: flex-end; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--lm-line); }
+	.ldtabs::-webkit-scrollbar { display: none; }
+	.ldtabs .ldlist { display: flex; gap: 2px; flex: none; }
+	.ldtabs .zempty { flex: none; }
+	.ldtabs .ldrow { display: flex; gap: 6px; flex: none; white-space: nowrap; border-radius: 6px 6px 0 0; border-bottom: 0; padding: 8px 12px; margin-bottom: -1px; }
+	.ldtabs .ldrow .muted { display: none; }
+	#setModal .ldtabs .ldnewbtn { flex: none; margin: 0 0 -1px; white-space: nowrap; border-radius: 6px 6px 0 0; border-bottom: 0; font-size: 13px; padding: 0 12px; }
+	.ldtabs .ldrow, #setModal .ldtabs .ldnewbtn { box-sizing: border-box; height: 38px; align-items: center; } /* every tab the same height */
+	.ldmain { order: 1; }
+	.ldcopy, .ldfile { order: 2; }
+}
+
+/* Every row on the Loadouts tab (slots, attachments, contents) has the same fixed height, whether it holds an Add button or not, so none grows or shrinks. */
+#ldTree .irow { height: 40px; box-sizing: border-box; }
+#ldTree .fitslot > .fitbtn { height: 40px; }
+
+/* Normal screens: the slot list is as tall as it needs (all 14 slots and any extras), so it never scrolls inside the dialog. */
+.ldtree { min-height: 0; max-height: none; overflow: visible; }
+
+/* Normal screens: the left column (loadout list, copy, file note) ends where the slot list ends. A long list of loadouts scrolls, with its scrollbar beside the rows. */
+@media (min-width: 761px) {
+	.ldpanel:not(.deep) .ldside { contain: size; min-height: 0; } /* its content doesn't set the row's height; it fills the row the slots set */
+	.ldpanel:not(.deep) .ldtabs { min-height: 0; flex: 0 1 auto; overflow: hidden; }
+	.ldpanel:not(.deep) .ldtabs .ldlist { overflow-y: auto; min-height: 0; padding-right: 16px; scrollbar-gutter: stable; }
+	.ldpanel:not(.deep) .ldtabs .ldlist::-webkit-scrollbar { width: 10px; }
+	.ldpanel:not(.deep) .ldtabs .ldlist::-webkit-scrollbar-track { background: var(--lm-ground); border-radius: 5px; }
+	.ldpanel:not(.deep) .ldtabs .ldlist::-webkit-scrollbar-thumb { background: var(--lm-line2); border-radius: 5px; border: 2px solid var(--lm-ground); }
+	.ldpanel:not(.deep) .ldtabs > * { flex-shrink: 0; }
+	.ldpanel:not(.deep) .ldtabs > .ldlist { flex-shrink: 1; }
+}
+
+/* Dragging an item out of a grid: let go off the grid and it goes to Won't fit. */
+.ldoffbox.empty { display: none; }
+#ldTree.dragfromgrid .ldoffbox.empty { display: block; }
+#ldTree.dragoff .ldoffbox { outline: 2px dashed #f28b82; outline-offset: -2px; border-radius: 6px; }
+
+@media (min-width: 761px) and (min-height: 501px) {
+	/* 64px at most, small enough for the grid to fit the height of the box and to take no more than 40% of the width (the list keeps at least 60%) */
+	.ldpanel.deep .ldgcol .cgrid { --cgt: min(64px, calc((max(300px, 100vh - 430px) - 110px) / var(--gr, 4)), calc((40cqw - 24px) / var(--gc, 4))); }
+	.ldpanel.deep .ldsplit { container-type: inline-size; }
+}
+
+/* The little chevron before a foldable heading (Attachments, Contents). */
+.ldh.fold { cursor: pointer; user-select: none; }
+.ldh .ch { position: relative; display: inline-block; flex: none; width: 18px; height: 18px; box-sizing: border-box; margin-right: 8px; vertical-align: -3px; border: 1px solid var(--lm-border, #444); border-radius: 4px; color: var(--lm-muted); }
+.ldh .ch::before, .ldh .ch::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 2px; margin: -1px 0 0 -4px; border-radius: 1px; background: currentColor; transition: transform .2s ease, opacity .2s ease; }
+.ldh .ch::after { transform: rotate(90deg); } /* the upright bar: a + */
+.ldh.fold[aria-expanded="true"] .ch::after { transform: rotate(0); opacity: 0; } /* turns flat and fades: a - */
+.ldh.fold[aria-expanded="true"] .ch::before { transform: rotate(180deg); }
+.ldh.fold:hover .ch { color: var(--lm-text); border-color: currentColor; }
+@media (prefers-reduced-motion: reduce) { .ldh .ch::before, .ldh .ch::after { transition: none; } }
+.ldbody[hidden] { display: none; }
