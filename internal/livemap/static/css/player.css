@@ -114,15 +114,16 @@ button.on { color: var(--lm-accent); border-color: var(--lm-accent); }
 	#fSpawn .setfoot select { flex: 1 1 0; }
 }
 .splist { display: flex; flex-direction: column; gap: 3px; max-height: 260px; overflow-y: auto; overflow-x: hidden; margin: 10px 0 8px; }
-/* A scrollbar that is always shown and sits beside the rows (it takes its own
-   10px, not drawn over them): spawn item, the loadout item picker and the
-   other pick lists. Firefox has no ::-webkit-scrollbar, so it gets the
-   standard properties. */
-.splist::-webkit-scrollbar { width: 10px; }
-.splist::-webkit-scrollbar-track { background: var(--lm-ground); border-radius: 5px; }
-.splist::-webkit-scrollbar-thumb { background: var(--lm-line2); border-radius: 5px; border: 2px solid var(--lm-ground); }
-.splist::-webkit-scrollbar-thumb:hover { background: var(--lm-muted); }
-@supports (-moz-appearance: none) { .splist { scrollbar-width: thin; scrollbar-color: var(--lm-line2) var(--lm-ground); scrollbar-gutter: stable; } }
+/* No scrollbars anywhere, except the item spawn and item picker lists, which get our own thin bar
+   (js/scrollbars.js draws it in the right padding, beside the rows; keep its list the same as here). */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+:is(#fSpawn, #sModal, #fitModal) .splist { padding-right: 14px; box-sizing: border-box; }
+#sbLayer { position: fixed; inset: 0; z-index: 1300; pointer-events: none; }
+.sbar { position: fixed; width: 12px; pointer-events: auto; cursor: default; }
+.sbar[hidden] { display: none; }
+.sbar i { display: block; width: 6px; margin-left: 3px; border-radius: 3px; background: var(--lm-line2); }
+.sbar i:hover, .sbar i.on { background: var(--lm-muted); }
 .sprow { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--lm-ground); border: 1px solid var(--lm-line); border-radius: 5px; padding: 5px 9px; cursor: pointer; text-align: left; color: inherit; font: inherit; font-size: 13px; margin: 0; width: 100%; }
 .sprow:hover { border-color: var(--lm-line2); }
 .spaz { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0 0; }
@@ -145,6 +146,9 @@ table.dt td.t { color: var(--lm-muted); width: 120px; white-space: nowrap; font-
 table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .dfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px; }
 .dfoot button { margin: 0; }
+/* Every dialog: Close top right (header), deletes bottom left, actions bottom right. */
+.dfoot.dright { justify-content: flex-end; }
+.dright-grp { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 .dlg-err { color: #f28b82; font-size: 13px; min-height: 1.2em; margin-top: 8px; }
 .ptabs { display: flex; gap: 2px; border-bottom: 1px solid var(--lm-line); margin: 4px 0 14px; }
 .ptabs button { margin: 0 0 -1px; padding: 7px 14px; font-size: 13px; color: var(--lm-muted); background: none; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; cursor: pointer; }
@@ -219,7 +223,7 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .cgicon { position: absolute; left: 50%; top: 50%; width: calc(var(--iw) * var(--cgt) - 8px); height: calc(var(--ih) * var(--cgt) - 8px);
 	transform: translate(-50%, -50%); background: var(--lm-text-hi); pointer-events: none;
 	-webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
-.cgitem[data-f="1"]:not(.unplaced) .cgicon, .cgitem.unplaced:not([data-f="1"]) .cgicon { transform: translate(-50%, -50%) rotate(90deg); }
+.cgitem[data-f="1"] .cgicon { transform: translate(-50%, -50%) rotate(90deg); }
 .cgrid[data-edit] .cgitem { cursor: grab; touch-action: none; } /* empty tiles still scroll a wide grid */
 .cgitem.dragging { opacity: .45; }
 .cgitem.unplaced { background: #6b2b2b; border-color: #f28b82; }
@@ -242,8 +246,7 @@ table.dt a { color: var(--lm-accent); text-decoration: none; cursor: pointer; }
 .givel { margin-bottom: 10px; }
 .givel select { flex: 1 1 auto; min-width: 0; }
 .ldhint { margin: 8px 2px; font-size: 12.5px; }
-h5.ldoff { color: #f28b82; }
-/* A won't-fit row drags into its container's grid (mouse or pen). */
+/* A loose-item row drags into its container's grid (mouse or pen). */
 .fitslot[data-cgsrc] { cursor: grab; }
 .fitslot[data-cgsrc].dragging { opacity: .45; cursor: grabbing; }
 
