@@ -20,11 +20,26 @@ function pad(n, w) { return String(Math.max(0, Math.floor(n))).padStart(w || 2, 
 // from the top edge, like Chernarus, Sakhal, Nasdara, Namalsk and Deer Isle (checked in game).
 const GRID_UP = { enoch: true };
 
+// GRID_ORIGIN is the corner every map's grid counts from, whatever the game does (the lines then sit on
+// whole km from that corner): 'bottom-left' (00,00 there, as a chart does), 'top-right' (numbers count down
+// from the top and leftward from the right), or 'game' (each map as the game counts it, see GRID_UP; the default).
+const GRID_ORIGIN = 'game';
+
 // gridZ0 is the z the map's grid counts its second number from.
-function gridZ0() { return GRID_UP[world] ? 0 : size || 15360; }
+function gridZ0() { return GRID_ORIGIN === 'top-right' ? size || 15360 : GRID_ORIGIN === 'bottom-left' || GRID_UP[world] ? 0 : size || 15360; }
+
+// gridX0 is the x it counts the first number from: the right edge with a top-right origin.
+function gridX0() { return GRID_ORIGIN === 'top-right' ? size || 15360 : 0; }
 
 // grid is DayZ's 100 m map grid reference: "067 112", as the game shows it.
-function grid(x, z) { return pad(x / 100, 3) + ' ' + pad(Math.abs(z - gridZ0()) / 100, 3); }
+function grid(x, z) { return pad(Math.abs(x - gridX0()) / 100, 3) + ' ' + pad(Math.abs(z - gridZ0()) / 100, 3); }
+
+// gridXs lists the x of each north-south grid line from lo to hi, step apart.
+function gridXs(lo, hi, step) {
+	const x0 = gridX0(), out = [];
+	for (let g = x0 - Math.floor((x0 - lo) / step) * step; g <= hi; g += step) out.push(g);
+	return out;
+}
 
 // gridZs lists the z of each east-west grid line from lo to hi, step apart,
 // lined up with the game's grid.
