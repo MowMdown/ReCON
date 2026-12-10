@@ -129,12 +129,6 @@ document.getElementById('timePresets').addEventListener('click', e => {
 	worldAct('date', { year: d[0], month: d[1], day: d[2], hour: Math.floor(m / 60), minute: m % 60 });
 });
 
-async function doBroadcast() {
-	const t = document.getElementById('bcText');
-	if (!t.value.trim()) { document.getElementById('wErr').textContent = 'Type a message.'; return; }
-	if (await worldAct('broadcast', { text: t.value.trim(), title: 'Server', seconds: 10 })) t.value = '';
-}
-
 // Raid alerts: a server-wide setting kept by ReCON.
 let raidOn = false;
 function showRaid() { const b = document.getElementById('raidBtn'); b.classList.toggle('on', raidOn); b.setAttribute('aria-pressed', raidOn); b.textContent = 'Raid alerts: ' + (raidOn ? 'on' : 'off'); }

@@ -142,7 +142,7 @@ function showTrail(focus) {
 		all.push([e.z, e.x]);
 	}
 	const b = document.getElementById('trailBtn');
-	b.hidden = false; b.textContent = 'Trail: ' + name + ' ✕';
+	b.hidden = false; b.textContent = 'Activity: ' + name + ' ✕';
 	closePlayer();
 	if (focus) map.setView([focus.z, focus.x], Math.max(map.getZoom(), map.getMaxZoom() - 2));
 	else if (all.length) map.fitBounds(L.latLngBounds(all), { padding: [40, 40], maxZoom: map.getMaxZoom() - 2 });
