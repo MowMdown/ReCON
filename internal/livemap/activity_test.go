@@ -58,6 +58,12 @@ func TestActivityTrailEventsAndFlags(t *testing.T) {
 	if !strings.HasPrefix(m.Events[2].Text, "Killed By Wren - M4A1 - 1.2 km (Possible Hack)") {
 		t.Errorf("death text %q", m.Events[2].Text)
 	}
+	// Both sides of the kill keep where Wren stood, for the line to it.
+	for _, e := range []ActEvent{act.Events[2], m.Events[2]} {
+		if e.Detail["fromX"] != 1512.0 || e.Detail["fromZ"] != 1000.0 {
+			t.Errorf("%s: killer's spot %v,%v", e.Kind, e.Detail["fromX"], e.Detail["fromZ"])
+		}
+	}
 }
 
 // A death, then the first time they're seen alive (still online) is a

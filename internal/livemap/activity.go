@@ -245,7 +245,19 @@ func recordActivity(players map[string]Player, events []Event, done []CommandSta
 	act.Unlock()
 
 	for _, e := range events {
-		rows = append(rows, eventRows(e, now, staff)...)
+		rs := eventRows(e, now, staff)
+		// A kill keeps where the killer stood (this sync), for the line
+		// from them to it on the map.
+		if k := guidOf(e.Killer); e.Type == "kill" && k != "" && k != guidOf(e.Victim) {
+			if p, ok := players[k]; ok {
+				for _, r := range rs {
+					if r.e.Detail != nil {
+						r.e.Detail["fromX"], r.e.Detail["fromZ"] = math.Round(p.X*10)/10, math.Round(p.Z*10)/10
+					}
+				}
+			}
+		}
+		rows = append(rows, rs...)
 	}
 	// Every event sits on the trail: a point where each one happened.
 	for _, r := range rows {

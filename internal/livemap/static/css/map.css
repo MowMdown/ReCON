@@ -78,6 +78,8 @@ html[data-theme="default"] .ctx button.bad { color: var(--lm-text); } /* the def
 /* The stack popup: bigger rows than a placed group's, crew indented under their vehicle. */
 .spop .glist { gap: 2px; }
 .spop .glist button { grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; padding: 6px; font-size: 14px; }
+/* A busy trail spot's list (activity.js openActList): rows to read, not click. */
+.spop .glist .arow { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: center; padding: 6px; color: var(--lm-text); font-size: 14px; text-align: left; }
 .spop .glist .ct { font-size: 12.5px; }
 .spop .glist svg { width: 18px; height: 18px; overflow: visible; }
 .spop .glist button.crew { position: relative; padding-left: 26px; }
