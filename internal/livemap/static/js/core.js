@@ -160,6 +160,7 @@ async function poll() {
 		if (on !== onlineKey) loadOffline();
 		onlineKey = on;
 		render();
+		weatherFx();
 		extendTrail(); // a trail shown keeps drawing behind them
 	} catch (e) {
 		mod = null;
