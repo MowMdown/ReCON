@@ -118,10 +118,14 @@ html[data-theme="default"] .ctx button.bad { color: var(--lm-text); } /* the def
 .mapbar button { margin: 0; background: var(--lm-overlay); color: var(--lm-text); border: 1px solid var(--lm-line2); }
 .mapbar button:hover { border-color: var(--lm-accent); color: var(--lm-text-hi); }
 .mapbar button:disabled { opacity: .45; }
-/* A narrow map: smaller bar buttons, so the row still fits; + and − move up
-   (still on the right) so the scale fits under them. */
+/* A narrow map: smaller bar buttons, so the row still fits; the bar, the zoom
+   buttons and the scale move out to the corners; the scale drops "… across". */
 @container mapwrap (max-width: 520px) {
-	#map .leaflet-bottom.leaflet-right .leaflet-control-zoom { margin-bottom: 44px; }
+	#map .leaflet-bottom.leaflet-right { right: 0; bottom: 0; }
+	#map .leaflet-bottom.leaflet-right .leaflet-control { margin-right: 6px; }
+	#map .leaflet-bottom.leaflet-right .leaflet-control:last-child { margin-bottom: 6px; }
+	.mapscale { left: 6px; bottom: 6px; }
+	#scaleSpan { display: none; }
 	.mapbar { gap: 5px; left: 6px; right: 6px; top: 6px; }
 	.mapbar .mapbtns { gap: 5px; }
 	.mapbar > button, .mapbar > .ovwrap > button, .mapbar .mapbtns > button, .mapbar .pick { padding: 4px 8px; font-size: 12px; }

@@ -42,7 +42,6 @@
 .srvlist .ic.unlock { color: var(--ok); background: #1a2a1f; }
 .srvlist .ic.kick { color: var(--c-player); background: #2e2318; }
 .srvlist .ic.power { color: var(--err); background: #2e1c1c; }
-.srvbox .buttons { margin-top: 14px; }
 .quick button { margin-right: 0; }
 /* The flow list: the Flow column takes the spare width and shrinks with the
    window down to 340px; narrower than that, Flow to Next run scroll
@@ -59,6 +58,20 @@
    outside the row's flow, so it doesn't push the buttons around. */
 #quickMsg { position: absolute; right: 0; bottom: 100%; z-index: 1; margin-bottom: 4px; color: #aaa; font-size: 12px; white-space: nowrap; }
 .run { margin-top: 24px; }
+.run .runhead { display: flex; align-items: center; gap: 6px; }
+/* Phones: each flow is a card, its fields two to a row and its buttons on a
+   row of their own under them, so they no longer cover the fields. */
+@media (max-width: 760px) {
+	.tablewrap #flowsTable { min-width: 0; width: 100%; }
+	#flowsTable colgroup, #flowsTable thead { display: none; }
+	#flowsTable, #flowsTable tbody, #flowsTable td { display: block; }
+	#flowsTable tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+	.tablewrap #flowsTable td { height: auto; padding: 0; border-bottom: 0 !important; }
+	#flowsTable td:first-child { grid-column: 1 / -1; font-weight: 600; }
+	#flowsTable td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+	.tablewrap #flowsTable td.actions { grid-column: 1 / -1; position: static; display: flex; flex-wrap: wrap; gap: 6px; white-space: normal; text-align: left; }
+	.tablewrap #flowsTable td.actions button { margin: 0; }
+}
 #confirmText { white-space: pre-line; }
 .sub { color: #aaa; font-size: 12px; }
 pre.log { background: #1a1a1a; padding: 10px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; margin: 6px 0 0; max-height: 320px; overflow-y: auto; }
@@ -82,8 +95,14 @@ button:disabled { opacity: 0.4; cursor: default; }
 /* Help dialog */
 .box.helpbox { width: min(860px, 95vw); height: min(680px, 88vh); display: flex; flex-direction: column; box-sizing: border-box; }
 .helpbox h2 { margin: 0 0 12px; }
-.tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid #444; flex: none; }
-.tabs button { margin: 0 0 -1px; padding: 7px 12px; font-size: 13px; color: #aaa; background: none; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; cursor: pointer; }
+/* A dialog's title with its Close button at the top right. */
+.mhead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.mhead h2 { margin: 0 !important; }
+.mhead > button { margin: 0 0 0 auto; }
+/* Tabs: one row that scrolls sideways when it doesn't fit. */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid #444; flex: none; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { flex: none; white-space: nowrap; margin: 0 0 -1px; padding: 7px 12px; font-size: 13px; color: #aaa; background: none; border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; cursor: pointer; }
 .tabs button:hover { color: #eee; }
 .tabs button.active { color: #eee; background: #222; border-color: #444; border-bottom: 1px solid #222; }
 .helppanes { flex: 1; overflow-y: auto; padding: 0 6px 0 2px; min-height: 0; }
@@ -94,7 +113,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 .helpbox p, .helpbox li { font-size: 13px; line-height: 1.6; color: #ccc; }
 .helpbox ul { margin: 4px 0; padding-left: 20px; }
 .helpbox code { font-family: var(--mono); font-size: 12px; background: #111; padding: 1px 5px; border-radius: 3px; }
-.helpbox .buttons { margin-top: 12px; flex: none; }
 .helpbox > p { margin: 0 0 6px; }
 .helpbox table { table-layout: auto; margin: 6px 0; }
 .helpbox th, .helpbox td { height: auto; font-size: 13px; color: #ccc; vertical-align: top; padding: 7px 9px; }
@@ -156,15 +174,15 @@ button:disabled { opacity: 0.4; cursor: default; }
 .grip { display: inline-flex; width: 15px; height: 15px; padding: 2px 4px; color: var(--faint); user-select: none; }
 .grip.handle { cursor: grab; }
 /* Folding an If or For each: the +/- box before its name (as on the Live Map), and the note on a folded one. */
-.fb .fold { display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; margin: 0; width: 24px; height: 24px; color: var(--muted); line-height: 1; cursor: pointer; }
-.fb .fold .ch { position: relative; display: block; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 4px; }
-.fb .fold .ch::before, .fb .fold .ch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 2px; margin: -1px 0 0 -4px; border-radius: 1px; background: currentColor; transition: transform .2s ease, opacity .2s ease; }
-.fb .fold .ch::after { transform: rotate(90deg); } /* a + while folded */
-.fb .fold[aria-expanded="true"] .ch::after { transform: rotate(0); opacity: 0; } /* a - while open */
-.fb .fold[aria-expanded="true"] .ch::before { transform: rotate(180deg); }
-.fb .fold:hover { color: var(--fg); }
-.fb .fold:hover .ch { border-color: currentColor; }
-@media (prefers-reduced-motion: reduce) { .fb .fold .ch::before, .fb .fold .ch::after { transition: none; } }
+:is(.fb, .run) .fold { display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; margin: 0; width: 24px; height: 24px; color: var(--muted); line-height: 1; cursor: pointer; }
+:is(.fb, .run) .fold .ch { position: relative; display: block; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 4px; }
+:is(.fb, .run) .fold .ch::before, :is(.fb, .run) .fold .ch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 2px; margin: -1px 0 0 -4px; border-radius: 1px; background: currentColor; transition: transform .2s ease, opacity .2s ease; }
+:is(.fb, .run) .fold .ch::after { transform: rotate(90deg); } /* a + while folded */
+:is(.fb, .run) .fold[aria-expanded="true"] .ch::after { transform: rotate(0); opacity: 0; } /* a - while open */
+:is(.fb, .run) .fold[aria-expanded="true"] .ch::before { transform: rotate(180deg); }
+:is(.fb, .run) .fold:hover { color: var(--fg); }
+:is(.fb, .run) .fold:hover .ch { border-color: currentColor; }
+@media (prefers-reduced-motion: reduce) { :is(.fb, .run) .fold .ch::before, :is(.fb, .run) .fold .ch::after { transition: none; } }
 .grip.handle::before { content: ""; width: 15px; height: 15px; background: radial-gradient(circle, currentColor 1.4px, transparent 1.7px) 0 0 / 5px 5px; }
 .num { color: var(--faint); font-size: 16px; font-variant-numeric: tabular-nums; width: 2ch; text-align: right; }
 .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -223,8 +241,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 }
 @media (max-width: 600px) { .fb-foot .menu { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .steps.drop-into { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 6px; }
-.box.valuesbox { width: min(640px, 95vw); height: auto; max-height: 88vh; }
-.valuesbox td:first-child { white-space: nowrap; }
 
 /* Chat commands dialog */
 .box.cmdbox { width: min(920px, 96vw); max-height: 90vh; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
@@ -317,7 +333,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 		<div class="fb-foot">
 			<div class="addrow">
 				<button type="button" id="addBtn" aria-haspopup="true" aria-expanded="false">+ Add step</button>
-				<button type="button" id="valuesBtn" aria-haspopup="dialog" title="The placeholders you can type into a step">Values</button>
 				<div class="menu" id="menu" hidden></div>
 			</div>
 			<span class="spacer"></span>
@@ -356,14 +371,13 @@ button:disabled { opacity: 0.4; cursor: default; }
 <!-- Commands: the server commands that used to be four buttons -->
 <div id="srvModal" class="modal" onclick="if (event.target === this) closeServerCmds()">
 	<div class="box srvbox" role="dialog" aria-labelledby="srvTitle">
-		<h2 id="srvTitle">Commands</h2>
+		<div class="mhead"><h2 id="srvTitle">Commands</h2><button type="button" onclick="closeServerCmds()">Close</button></div>
 		<div class="srvlist">
 			<button type="button" onclick="serverCmd('lock')"><span class="ic lock"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span><span><b>Lock server</b><small>Sends server #lock</small></span></button>
 			<button type="button" onclick="serverCmd('unlock')"><span class="ic unlock"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg></span><span><b>Unlock server</b><small>Sends server #unlock</small></span></button>
 			<button type="button" onclick="serverCmd('kickall')"><span class="ic kick"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="18" y1="8" x2="23" y2="13"></line><line x1="23" y1="8" x2="18" y2="13"></line></svg></span><span><b>Kick everyone</b><small>Kicks all connected players</small></span></button>
 			<button type="button" onclick="serverCmd('shutdown')"><span class="ic power"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg></span><span><b>Shut down server</b><small>Sends server #shutdown</small></span></button>
 		</div>
-		<div class="buttons"><button type="button" onclick="closeServerCmds()">Close</button></div>
 	</div>
 </div>
 
@@ -393,22 +407,9 @@ button:disabled { opacity: 0.4; cursor: default; }
 		</div>
 	</div>
 </div>
-<div id="valuesModal" class="modal" onclick="if (event.target === this) closeValues()">
-	<div class="box helpbox valuesbox" role="dialog" aria-labelledby="valuesTitle">
-		<h2 id="valuesTitle">Values</h2>
-		<p>Type these into a step's text, reason or command; each is filled in when the step runs. The player ones work in On join and Player message flows, and inside a For each.</p>
-		<div class="helppanes">
-			<table>
-				<thead><tr><th>Placeholder</th><th>Is</th></tr></thead>
-				<tbody id="valuesRows"></tbody>
-			</table>
-		</div>
-		<div class="buttons"><button type="button" onclick="closeValues()">Close</button></div>
-	</div>
-</div>
 <div id="helpModal" class="modal" onclick="if (event.target === this) closeHelp()">
 	<div class="box helpbox">
-		<h2>Flow help</h2>
+		<div class="mhead"><h2>Flow help</h2><button type="button" onclick="closeHelp()">Close</button></div>
 		<div class="tabs" id="helpTabs">
 			<button data-tab="overview">Overview</button>
 			<button data-tab="steps">Steps</button>
@@ -425,7 +426,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 			<h3>Making a flow</h3>
 			<ul>
 				<li>Press <b>New flow</b>, give it a name (up to 48 characters) and pick a trigger.</li>
-				<li>Press <b>+ Add step</b> (bottom left) to add steps. Fill in each row; anything missing is shown in red under the row. <b>Values</b> lists the placeholders you can type into a step.</li>
+				<li>Press <b>+ Add step</b> (bottom left) to add steps. Fill in each row; anything missing is shown in red under the row.</li>
 				<li>Move a step with its arrows, or drag it by the dotted handle on its left. Moving an If moves everything inside it.</li>
 				<li>Save. Schedule, On join and Player message flows start <b>disabled</b>: press <b>Enable</b> when you are ready.</li>
 			</ul>
@@ -453,7 +454,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 				</tbody>
 			</table>
 			<h3>Placeholders</h3>
-			<p>Click one under the steps to put it in the text box you were typing in. They are filled in when the step runs.</p>
+			<p>Click one under the steps to put it in the text box you were typing in, or type it into a step's text, reason or command. They are filled in when the step runs. The player ones, and <code>{message}</code>, also work inside a For each, in any flow.</p>
 			<table>
 				<thead><tr><th>Placeholder</th><th>Is</th><th>Works in</th></tr></thead>
 				<tbody>
@@ -461,6 +462,8 @@ button:disabled { opacity: 0.4; cursor: default; }
 					<tr><td><code>{player_name}</code> <code>{player_id}</code></td><td>The player's name and number</td><td>On join, Player message</td></tr>
 					<tr><td><code>{player_ping}</code> <code>{player_ip}</code> <code>{player_guid}</code></td><td>Their ping, IP address and GUID</td><td>On join, Player message</td></tr>
 					<tr><td><code>{player_role}</code></td><td>Player, Vehicles, Mod or Admin (set on the Players page)</td><td>On join, Player message</td></tr>
+					<tr><td><code>{player_vac_bans}</code> <code>{player_game_bans}</code></td><td>Their VAC and game bans on Steam (needs STEAM_API_KEY and their SteamID; an If on one is skipped without)</td><td>On join, Player message</td></tr>
+					<tr><td><code>{player_days_since_last_ban}</code></td><td>Days since their last VAC or game ban on Steam (none for a player with no bans)</td><td>On join, Player message</td></tr>
 					<tr><td><code>{message}</code></td><td>Everything they typed</td><td>Player message</td></tr>
 				</tbody>
 			</table>
@@ -571,7 +574,6 @@ button:disabled { opacity: 0.4; cursor: default; }
 		</div>
 
 		</div>
-		<div class="buttons"><button onclick="closeHelp()">Close</button></div>
 	</div>
 </div>
 <script>
@@ -669,20 +671,79 @@ async function refresh() {
 				btn('Edit', 'editFlow(' + f.id + ')', false) +
 				btn('Delete', 'deleteFlow(' + f.id + ')', active);
 			return '<tr draggable="true" data-id="' + f.id + '"><td title="' + esc(f.name) + '">' + esc(f.name) + '</td>' +
-				'<td>' + triggerCell(f) + '</td>' +
-				'<td>' + statusCell(run) + '</td>' +
-				'<td>' + esc(f.lastRun || '-') + '</td>' +
-				'<td>' + esc(next) + '</td>' +
+				'<td data-label="Trigger">' + triggerCell(f) + '</td>' +
+				'<td data-label="Status">' + statusCell(run) + '</td>' +
+				'<td data-label="Last run">' + esc(f.lastRun || '-') + '</td>' +
+				'<td data-label="Next run">' + esc(next) + '</td>' +
 				'<td class="actions">' + buttons + '</td></tr>';
 		}).join('');
-		// Run logs show the newest line first.
-		document.getElementById('runs').innerHTML = flows.filter(function(f) { return runs[f.id]; }).map(function(f) {
-			let x = runs[f.id];
-			return '<div class="run"><b>' + esc(f.name) + '</b> - ' + statusCell(x) +
-				'<pre class="log">' + esc((x.log || []).slice().reverse().join('\n')) + '</pre></div>';
-		}).join('');
+		drawRuns(runs);
 	} catch(e) {
 	}
+}
+
+// drawRuns patches the run logs under the table: one box per flow that has
+// run, oldest line first. Only what changed is touched, so a log keeps its
+// scroll position (and follows new lines while scrolled to the bottom).
+function drawRuns(runs) {
+	let wrap = document.getElementById('runs'), keep = {};
+	flows.filter(function(f) { return runs[f.id]; }).forEach(function(f, i) {
+		let x = runs[f.id], box = wrap.querySelector('.run[data-id="' + f.id + '"]');
+		keep[f.id] = true;
+		if (!box) {
+			let open = !foldedRuns.has(f.id);
+			box = document.createElement('div');
+			box.className = 'run';
+			box.dataset.id = f.id;
+			box.innerHTML = '<div class="runhead"><button type="button" class="fold" aria-expanded="' + open + '" title="Show or hide the log" onclick="foldRun(this, ' + f.id + ')"><span class="ch"></span></button>' +
+				'<b></b> - <span class="status"></span></div><pre class="log"' + (open ? '' : ' hidden') + '></pre>';
+			box._lines = [];
+		}
+		if (wrap.children[i] !== box) wrap.insertBefore(box, wrap.children[i] || null);
+		let b = box.querySelector('b');
+		if (b.textContent !== f.name) b.textContent = f.name;
+		let st = statusCell(x);
+		if (box._st !== st) { box.querySelector('.status').outerHTML = st; box._st = st; }
+		patchLog(box.querySelector('pre.log'), box, x.log || []);
+	});
+	Array.from(wrap.children).forEach(function(el) { if (!keep[el.dataset.id]) el.remove(); });
+}
+
+// patchLog brings a log up to lines (oldest first). The server keeps the
+// last maxRunLog lines, so lines dropped from the top are removed and new
+// ones added at the bottom; a log that doesn't follow on (a new run) is
+// written out again.
+function patchLog(pre, box, lines) {
+	let old = box._lines, d = 0;
+	for (; d < old.length; d++) { // how many of the old lines fell off the top
+		let n = old.length - d, j = 0;
+		if (n > lines.length) continue;
+		while (j < n && old[d + j] === lines[j]) j++;
+		if (j === n) break;
+	}
+	let atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 4;
+	if (d === old.length && old.length) { pre.textContent = ''; d = 0; old = []; } // no overlap: start again
+	if (d) {
+		let h = pre.scrollHeight;
+		for (let k = 0; k < d; k++) pre.removeChild(pre.firstChild);
+		pre.scrollTop -= h - pre.scrollHeight; // what you were reading stays put
+	}
+	lines.slice(old.length - d).forEach(function(l) { pre.appendChild(document.createTextNode(l + '\n')); });
+	box._lines = lines.slice();
+	if (atBottom) pre.scrollTop = pre.scrollHeight;
+}
+
+// foldedRuns are the flows whose run log is hidden (the +/- by its name), kept across visits.
+let foldedRuns = new Set(JSON.parse(localStorage.getItem('flowRunsFolded') || '[]'));
+
+function foldRun(b, id) {
+	let open = b.getAttribute('aria-expanded') !== 'true';
+	b.setAttribute('aria-expanded', open);
+	let pre = b.closest('.run').querySelector('.log');
+	pre.hidden = !open;
+	if (open) { foldedRuns.delete(id); pre.scrollTop = pre.scrollHeight; } // open at the newest lines
+	else foldedRuns.add(id);
+	localStorage.setItem('flowRunsFolded', JSON.stringify([...foldedRuns]));
 }
 
 function find(id) { return flows.find(function(x) { return x.id === id; }); }
@@ -1010,7 +1071,6 @@ document.addEventListener('keydown', function(e) {
 	if (e.key !== 'Escape') return;
 	if (document.querySelector('.menu:not([hidden])')) return; // the editor closes its menu
 	if (document.getElementById('confirmModal').style.display === 'flex') closeConfirm();
-	else if (document.getElementById('valuesModal').style.display === 'flex') closeValues();
 	else if (document.getElementById('importModal').style.display === 'flex') closeImport();
 	else if (document.getElementById('exportModal').style.display === 'flex') closeExport();
 	else if (document.getElementById('srvModal').style.display === 'flex') closeServerCmds();
@@ -1758,7 +1818,7 @@ function setupDrag(box) {
 }
 
 // ---------------------------------------------------------------------------
-// The + Add step menu and the Values list
+// The + Add step menu
 // ---------------------------------------------------------------------------
 function whyDisabled(type) {
 	if ((type === 'kick' || type === 'ban' || type === 'setRole') && !ctx(ed).player && !hasLoop(ed.steps)) return 'Requires: For Each, On Join, Player Message flow type';
@@ -1851,16 +1911,6 @@ function addStep(key, type) {
 }
 document.addEventListener('click', (e) => { if (!e.target.closest('.addrow')) closeMenus(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
-
-// Values: every placeholder and what it is, to type into a step by hand.
-window.openValues = function () {
-	const body = $('valuesRows');
-	body.textContent = '';
-	for (const t of TOKENS) body.append(el('tr', null, el('td', null, el('code', { text: t.tok })), el('td', { text: t.title })));
-	$('valuesModal').style.display = 'flex';
-};
-window.closeValues = function () { $('valuesModal').style.display = 'none'; };
-
 
 // ---------------------------------------------------------------------------
 // Editing a flow
@@ -2013,7 +2063,6 @@ function renderAll() {
 }
 $('fName').addEventListener('input', (e) => { ed.name = e.target.value; });
 $('addBtn').addEventListener('click', openMenu);
-$('valuesBtn').addEventListener('click', () => { closeMenus(); window.openValues(); });
 $('saveBtn').addEventListener('click', async () => {
 	const msg = $('edMsg');
 	msg.textContent = '';

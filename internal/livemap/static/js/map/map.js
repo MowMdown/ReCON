@@ -1,11 +1,12 @@
 // ---- The map: creation, popups, scale bar, zoom, edges ----
 
 let map, size = 0, world = '', gridLayer, labelLayer, imageLayer, markers = {};
-// The grid's lines (1 km and 100 m) draw on their own SVG, sized half a view past
+// The grid's lines (1 km and 100 m) draw on their own SVG, sized a whole view past
 // each edge (Leaflet's own: 0.1), and Leaflet only resizes an SVG once the map
 // stops: so a drag and its glide uncover lines already drawn, not cut-off ones.
+// A long drag or glide that nears the drawn area's edge redraws it on the way (gridAhead).
 // Its pane, 'grid' (395), sits under the other shapes (zones, trails: overlayPane, 400).
-const GRID_RENDER = L.svg({ padding: 0.5, pane: 'grid' });
+const GRID_RENDER = L.svg({ padding: 1, pane: 'grid' }); // (1 + 2 × 1)² = 9x the view's area
 
 // Opening a popup never moves the map (every popup has autoPan off). One that
 // would go past the map's top edge opens below its marker instead (if it
@@ -190,12 +191,12 @@ function initMap() {
 	map.getPane('grid').style.pointerEvents = 'none';
 	gridLayer = L.layerGroup().addTo(map);
 	labelLayer = L.layerGroup().addTo(map);
-	// The grid numbers follow the view as it moves (a drag, its glide after, a zoom), once a frame, not only when it stops.
-	let labelFrame = 0;
-	map.on('move zoom', () => { if (!labelFrame) labelFrame = requestAnimationFrame(() => { labelFrame = 0; drawLabels(); }); });
-	map.on('moveend zoomend', drawLabels);
+	// The grid numbers follow the view as it moves (a drag, its glide, a zoom), drawn in the
+	// same frame: a frame later, they'd ride off their edge with the map and snap back.
+	map.on('move zoom moveend zoomend', drawLabels);
 	map.on('moveend zoomend', () => drawFineGrid());
-	map.on('mousemove', e => {
+	// The cursor's position over the scale; a tap shows it too (touch has no hover).
+	map.on('mousemove click', e => {
 		const x = e.latlng.lng, z = e.latlng.lat, el = document.getElementById('scaleXY');
 		el.textContent = x >= 0 && z >= 0 && (!size || (x <= size && z <= size)) ? 'X ' + Math.round(x) + ' · Y ' + Math.round(z) + ' · ' + grid(x, z) : '';
 	});
@@ -208,6 +209,7 @@ function initMap() {
 	map.on('dragstart', () => { if (track) setTrack(null); });
 	map.on('click', pickClick);
 	map.on('move zoom', edgeBar);
+	map.on('move', gridAhead);
 	map.setView([7680, 7680], -5);
 }
 
@@ -231,6 +233,22 @@ function edgeBar() {
 	document.querySelector('.mapscale').classList.toggle('edgehide', low);
 	const zoom = el.querySelector('.leaflet-bottom.leaflet-right');
 	if (zoom) zoom.classList.toggle('edgehide', low && !boxMode);
+}
+
+// gridAhead redraws the grid's lines in the middle of a drag or its glide once
+// the view comes within GRID_AHEAD of a view of the drawn area's edge, so the
+// lines never run out (Leaflet redraws only when the map stops). Not every
+// frame: a redraw resizes and repaints the whole SVG. Pans only; a zoom is
+// left to Leaflet (the SVG is scaled until it ends).
+const GRID_AHEAD = 0.25;
+
+function gridAhead() {
+	const r = GRID_RENDER, rb = r._bounds;
+	if (!gridOn || !r._map || !rb || map._animatingZoom || r._zoom !== map.getZoom()) return;
+	const sz = map.getSize(), v = map.containerPointToLayerPoint([0, 0]), m = sz.multiplyBy(GRID_AHEAD);
+	if (v.x - rb.min.x > m.x && v.y - rb.min.y > m.y && rb.max.x - (v.x + sz.x) > m.x && rb.max.y - (v.y + sz.y) > m.y) return;
+	r._update();
+	drawFineGrid();
 }
 
 // ---- World names, sizes and the maps with a picture ----

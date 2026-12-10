@@ -42,7 +42,7 @@ html[data-theme="terminal"] input:focus-visible, html[data-theme="terminal"] tex
 html[data-theme="terminal"] .badge { border: 1px solid currentColor; background: none !important; }
 html[data-theme="terminal"] .statusbar b.st::before { border-radius: 0; }
 html[data-theme="terminal"] ::selection { background: var(--color-accent); color: var(--color-bg); }
-html[data-theme="terminal"] .dtabs button.active, html[data-theme="terminal"] .tabs button.active { background: oklch(0.91 0.1 150 / .08) !important; }
+html[data-theme="terminal"] .dtabs button.active, html[data-theme="terminal"] .tabs button.active, html[data-theme="terminal"] .ptabs button.on { background: oklch(0.91 0.1 150 / .08) !important; }
 html[data-theme="terminal"] td.act button, html[data-theme="terminal"] td.actions button { font-size: 12px; }
 html[data-theme="terminal"] #onlineTable td.act button { padding: 0 8px; }
 /* Flows' Commands dialog: its buttons on the green surface, as Tokyo Night does on its own (recon-theme-nocturne.css) */

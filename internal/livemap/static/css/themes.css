@@ -325,6 +325,12 @@ h5.ldh { font-size: 14px; }
 	.ldtabs .ldrow .muted { display: none; }
 	#setModal .ldtabs .ldnewbtn { flex: none; margin: 0 0 -1px; white-space: nowrap; border-radius: 6px 6px 0 0; border-bottom: 0; font-size: 13px; padding: 0 12px; }
 	.ldtabs .ldrow, #setModal .ldtabs .ldnewbtn { box-sizing: border-box; height: 38px; align-items: center; } /* every tab the same height */
+	/* Terminal and Tokyo Night: the dialogs' tabs (recon-theme.css .ptabs), at the height above. */
+	html[data-theme]:not([data-theme="default"]) .ldtabs { border-bottom-color: var(--color-divider); }
+	html[data-theme]:not([data-theme="default"]) .ldtabs .ldrow, html[data-theme]:not([data-theme="default"]) #setModal .ldtabs .ldnewbtn { padding: 0 12px !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; background: none !important; color: var(--color-neutral-500) !important; }
+	html[data-theme]:not([data-theme="default"]) .ldtabs .ldrow:hover, html[data-theme]:not([data-theme="default"]) #setModal .ldtabs .ldnewbtn:hover { color: var(--color-text) !important; }
+	html[data-theme]:not([data-theme="default"]) .ldtabs .ldrow.sel { color: var(--color-accent) !important; border-bottom-color: var(--color-accent) !important; background: color-mix(in srgb, var(--color-accent) 8%, transparent) !important; }
+	html[data-theme="terminal"] .ldtabs .ldrow.sel { background: oklch(0.91 0.1 150 / .08) !important; }
 	.ldmain { order: 1; }
 	.ldcopy, .ldfile { order: 2; }
 }
