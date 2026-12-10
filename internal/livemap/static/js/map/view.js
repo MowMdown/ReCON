@@ -210,43 +210,95 @@ function setBoxMode(on, purpose) {
 	// The status at the top of the map, like Following; a click stops it.
 	const m = document.getElementById('modeBtn');
 	m.hidden = !on;
-	if (on) m.textContent = ({ clean: 'Search Mode', zone: 'Zone: click its center', spawn: 'Spawn point: click where', flag: 'Flag point: click where', gas: 'Gas zone: click its center' }[boxFor] || 'Zoom Mode') + ' ✕';
+	if (on) {
+		m.textContent = ({ clean: 'Search Mode', zone: 'Zone: click its center', spawn: 'Spawn point: click where', flag: 'Flag point: click where', gas: 'Gas zone: click its center' }[boxFor] || 'Zoom Mode') + ' ✕';
+		m.title = 'Stop (Esc)';
+	}
 	setTouchDrag();
 	edgeBar();
 }
 
 // Drawing a PvP zone: the map still pans; a click sets the center, the
 // circle then follows the pointer (pve.go allows 10 m to 20 km), and a
-// second click sets the edge. Esc or the status button stops it.
+// second click sets the edge. A touch screen has no pointer to follow: the
+// first tap makes a ZONE_TOUCH_R circle with a grip on its edge to drag in or
+// out and its center mark to drag it about (as in edit mode); taps on the
+// map then do nothing, and the status button adds it. Esc stops it.
+const ZONE_TOUCH_R = 500;
 // snap5 rounds a radius to the nearest 5 m: zones and gas zones size in 5s.
 function snap5(r) { return Math.round(r / 5) * 5; }
 let zoneDraw = null;
-function zoneDrawStop() { if (zoneDraw) { zoneDraw.circle.remove(); zoneDraw = null; } }
+function zoneDrawStop() {
+	if (!zoneDraw) return;
+	for (const l of [zoneDraw.circle, zoneDraw.grip, zoneDraw.mid]) if (l) l.remove();
+	zoneDraw = null;
+}
 function zoneDrawRadius(ll) {
 	const c = zoneDraw.center, max = boxFor === 'gas' ? 2000 : 20000; // a gas zone: 10 to 2000 m
 	return snap5(Math.max(10, Math.min(max, Math.hypot(ll.lng - c.lng, ll.lat - c.lat))));
 }
 function initZoneDraw() {
+	// A pinch can end in a tap on the map: swallowed, as after a box (boxEndedAt),
+	// so it doesn't set a zone's center or edge.
+	let multi = false;
+	const el = map.getContainer();
+	el.addEventListener('touchstart', e => { if (e.touches.length > 1) multi = true; }, { passive: true });
+	el.addEventListener('touchend', e => { if (multi) { boxEndedAt = Date.now(); if (!e.touches.length) multi = false; } }, { passive: true });
 	map.on('click', e => {
 		if (boxMode && (boxFor === 'spawn' || boxFor === 'flag')) { placeSpawn(e.latlng); return; }
 		// A zone or a gas zone: click its center, then its edge.
 		if (!boxMode || (boxFor !== 'zone' && boxFor !== 'gas')) return;
 		const gas = boxFor === 'gas';
 		if (!zoneDraw) {
-			zoneDraw = { center: e.latlng, circle: L.circle(e.latlng, { radius: 10, color: gas ? GAS_PLACED : '#f28b82', weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false })
-				.bindTooltip('10 m', { permanent: true, direction: 'center', className: 'zonetip' }).addTo(map) };
-			document.getElementById('modeBtn').textContent = (gas ? 'Gas zone' : 'Zone') + ': click its edge ✕';
+			const r = TOUCH ? ZONE_TOUCH_R : 10, color = gas ? GAS_PLACED : '#f28b82';
+			zoneDraw = { center: e.latlng, circle: L.circle(e.latlng, { radius: r, color, weight: 1.5, dashArray: '5 4', fillOpacity: 0.08, interactive: false })
+				.bindTooltip(r + ' m', { permanent: true, direction: 'center', className: 'zonetip' }).addTo(map) };
+			if (TOUCH) zoneHandles(color, gas);
+			const m = document.getElementById('modeBtn');
+			m.textContent = TOUCH ? '✓ Add ' + (gas ? 'gas zone' : 'zone') : (gas ? 'Gas zone' : 'Zone') + ': click its edge ✕';
+			if (TOUCH) m.title = 'Add it as it is (Esc cancels)';
 			return;
 		}
-		const c = zoneDraw.center, r = zoneDrawRadius(e.latlng);
-		zoneDrawStop();
-		if (gas) placeGas(c, r); else addPvPZone(c, r);
+		if (zoneDraw.grip) return; // touch: sized with its handles, added by the status button
+		zoneDrawAdd(zoneDrawRadius(e.latlng));
 	});
 	map.on('mousemove', e => {
-		if (!zoneDraw) return;
+		if (!zoneDraw || zoneDraw.grip) return;
 		const r = zoneDrawRadius(e.latlng);
 		zoneDraw.circle.setRadius(r).setTooltipContent(r + ' m');
 	});
+}
+
+// zoneDrawAdd adds the zone being drawn, with radius r.
+function zoneDrawAdd(r) {
+	const c = zoneDraw.center, gas = boxFor === 'gas';
+	zoneDrawStop();
+	if (gas) placeGas(c, r); else addPvPZone(c, r);
+}
+
+// zoneHandles adds the two handles of a zone being drawn on a touch screen:
+// the grip on its edge sizes it (let go, it sits back on the edge), and its
+// center mark (the skull, or a gas zone's biohazard) moves it, grip and all.
+function zoneHandles(color, gas) {
+	const z = zoneDraw, r0 = z.circle.getRadius();
+	const done = () => { boxEndedAt = Date.now(); }; // the tap that ends a drag doesn't add the zone
+	z.grip = L.marker([z.center.lat, z.center.lng + r0], { draggable: true, keyboard: false, zIndexOffset: 2000,
+		icon: L.divIcon({ className: 'zdgrip', html: '<span style="border-color:' + color + '"></span>', iconSize: [32, 32] }) }).addTo(map);
+	z.grip.on('drag', () => { const r = zoneDrawRadius(z.grip.getLatLng()); z.circle.setRadius(r).setTooltipContent(r + ' m'); });
+	z.grip.on('dragend', () => {
+		const c = z.center, ll = z.grip.getLatLng(), r = z.circle.getRadius(), d = Math.hypot(ll.lng - c.lng, ll.lat - c.lat) || 1;
+		z.grip.setLatLng([c.lat + (ll.lat - c.lat) * r / d, c.lng + (ll.lng - c.lng) * r / d]);
+		done();
+	});
+	z.mid = L.marker(z.center, { draggable: true, keyboard: false, zIndexOffset: 1900,
+		icon: L.divIcon({ className: 'emark zgrab zdgrip', html: gas ? bioSVG(GAS_PLACED) : SKULL_SVG, iconSize: [0, 0] }) }).addTo(map);
+	z.mid.on('drag', () => {
+		const to = z.mid.getLatLng(), g = z.grip.getLatLng();
+		z.grip.setLatLng([g.lat + to.lat - z.center.lat, g.lng + to.lng - z.center.lng]);
+		z.center = to;
+		z.circle.setLatLng(to);
+	});
+	z.mid.on('dragend', done);
 }
 
 // initBoxZoom draws the box while boxMode is on and zooms to it on release.

@@ -32,6 +32,16 @@ html[data-theme]:not([data-theme="default"]) {
 	.live .prow .hb { grid-column: 1 / -1; }
 	.live .plist > .empty { grid-column: 1 / -1; }
 }
+/* Short screens (a phone on its side): the 420px floor would push the map's
+   bottom, zoom buttons and all, under the status bar; it fits the room left instead. */
+@media (max-height: 500px) {
+	.live { height: calc(100svh - var(--live-room, 210px)); min-height: 160px; }
+	.live .mapwrap { min-height: 160px; }
+}
+@media (max-height: 500px) and (max-width: 760px) {
+	.live { height: auto; }
+	.live .mapwrap { height: calc(100svh - var(--live-room, 210px)); }
+}
 .side { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .top .icon-btn { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0; }
 .top .hdrbtn { width: 124px; justify-content: center; box-sizing: border-box; white-space: nowrap; }
@@ -68,23 +78,28 @@ html[data-theme]:not([data-theme="default"]) {
 /* Full screen covers the window, under the dialogs. */
 .live .mapwrap.full { position: fixed; inset: 0; z-index: 900; border: none; border-radius: 0; height: auto; min-height: 0; max-height: none; aspect-ratio: auto; order: 0; }
 .leaflet-container { font: inherit; }
-.mapscale { position: absolute; left: 38px; bottom: 30px; z-index: 500; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11.5px; color: var(--lm-text); background: color-mix(in srgb, var(--lm-ground) 80%, transparent); border-radius: 4px; padding: 3px 8px; pointer-events: none; }
+.mapscale { position: absolute; left: 10px; bottom: 10px; z-index: 500; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11.5px; color: var(--lm-text); background: color-mix(in srgb, var(--lm-ground) 80%, transparent); border-radius: 4px; padding: 3px 8px; pointer-events: none; }
 /* The cursor's position on its own line above the scale; the box fits its text. */
 .mapscale .scalerow { display: flex; align-items: center; gap: 8px; }
 .mapscale .bar { height: 5px; border: 1.5px solid currentColor; border-top: 0; box-sizing: border-box; }
 .mapscale .muted { font-size: 11.5px; }
 .mapscale span { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mapscale #scaleXY:empty { display: none; }
-/* The bar, scale and zoom buttons sit inside the grid numbers along the map's edges (map/map.js drawLabels). */
-.mapbar { position: absolute; top: 28px; left: 38px; right: 38px; z-index: 500; display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; pointer-events: none; }
+.mapbar { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 500; display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; pointer-events: none; }
 /* One row that never overflows: Fit, Fill and Full keep their size; the
    chips, then Layers and Legend, shrink (with …) instead. */
 .mapbar > * { flex: none; }
 .mapbar #trackBtn, .mapbar #modeBtn, .mapbar .pick, .mapbar .ovwrap { flex: 0 1 auto; min-width: 0; }
 .mapbar #trackBtn, .mapbar #modeBtn, .mapbar .pick, .mapbar .ovwrap > button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mapbar > * { pointer-events: auto; }
+/* Full screen (wider than a phone): the bar, scale and zoom buttons sit inside
+   the grid numbers along the view's edges (map/map.js drawLabels). */
+@container mapwrap (min-width: 521px) {
+	.full .mapbar { top: 28px; left: 38px; right: 38px; }
+	.full .mapscale { left: 38px; bottom: 30px; }
+	.full #map .leaflet-bottom.leaflet-right { right: 28px; bottom: 20px; } /* + its controls' own 10px */
+}
 /* Hidden (and not clickable) while zoomed in at the map's top or bottom edge: see edgeBar. */
-#map .leaflet-bottom.leaflet-right { right: 28px; bottom: 20px; } /* + its controls' own 10px */
 .mapbar, .mapscale, #map .leaflet-bottom.leaflet-right { transition: opacity .15s, visibility 0s; }
 :is(.mapbar, .mapscale, #map .leaflet-bottom.leaflet-right).edgehide { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
 .mapbar.menuopen { z-index: 1001; }

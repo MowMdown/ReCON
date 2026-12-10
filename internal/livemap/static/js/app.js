@@ -644,8 +644,13 @@ function zoneEditBar() {
 	else if (z) { m.hidden = false; m.textContent = 'Edit Zone ' + z.name + ' ✕'; m.title = 'Stop editing: the zone stays where it is (Esc)'; }
 	else if (!boxMode) m.hidden = true;
 }
-// modeStop is the status button at the top of the map: it stops whatever it names.
-function modeStop() { if (zEditId || zEditAll) stopZoneEdit(); else setBoxMode(false); }
+// modeStop is the status button at the top of the map: it stops whatever it names
+// (a zone being drawn on a touch screen: it adds it).
+function modeStop() {
+	if (zEditId || zEditAll) stopZoneEdit();
+	else if (zoneDraw && zoneDraw.grip) zoneDrawAdd(zoneDraw.circle.getRadius());
+	else setBoxMode(false);
+}
 // zoneEditLayers adds the edited zone's drag handles to the map (drawZones).
 function zoneEditLayers(z, circle, ring, skull) {
 	const saveAt = async (change) => {
