@@ -1,11 +1,11 @@
 // ---- The map: creation, popups, scale bar, zoom, edges ----
 
 let map, size = 0, world = '', gridLayer, labelLayer, imageLayer, markers = {};
-// The grid's lines (1 km and 100 m) draw on their own SVG, sized 1.5 views past
+// The grid's lines (1 km and 100 m) draw on their own SVG, sized half a view past
 // each edge (Leaflet's own: 0.1), and Leaflet only resizes an SVG once the map
 // stops: so a drag and its glide uncover lines already drawn, not cut-off ones.
 // Its pane, 'grid' (395), sits under the other shapes (zones, trails: overlayPane, 400).
-const GRID_RENDER = L.svg({ padding: 1.5, pane: 'grid' });
+const GRID_RENDER = L.svg({ padding: 0.5, pane: 'grid' });
 
 // Opening a popup never moves the map (every popup has autoPan off). One that
 // would go past the map's top edge opens below its marker instead (if it
@@ -442,13 +442,21 @@ function setWorld(w, s) {
 // outside the map's edge instead, where there's room between it and the view's):
 // two digits on the 1 km lines ("01"), and once the 100 m lines show (drawFineGrid),
 // three digits on every line, big or small ("010", "011").
+const labelPool = []; // the number markers, reused from draw to draw (drawLabels runs every frame of a move)
+
 function drawLabels() {
 	if (!labelLayer || !size) return;
-	labelLayer.clearLayers();
+	let used = 0;
 	const b = map.getBounds(), fine = barMeters(map.getZoom()) <= 200 * 1.01, step = fine ? 100 : 1000;
 	const num = m => fine ? pad(m / 100, 3) : pad(m / 1000, 2);
-	const label = (at, text, anchor, cls) => L.marker(at, { interactive: false, keyboard: false, pane: 'gridlabels',
-		icon: L.divIcon({ className: 'gridlbl' + (cls ? ' ' + cls : ''), html: '<span>' + text + '</span>', iconSize: null, iconAnchor: anchor }) }).addTo(labelLayer);
+	// label moves the next marker in the pool to at; only a new number, anchor or class builds a new icon.
+	const label = (at, text, anchor, cls) => {
+		const k = text + '|' + anchor + '|' + cls;
+		let m = labelPool[used++];
+		if (!m) m = labelPool[used - 1] = L.marker(at, { interactive: false, keyboard: false, pane: 'gridlabels', icon: L.divIcon() }).addTo(labelLayer);
+		else m.setLatLng(at);
+		if (m._k !== k) { m._k = k; m.setIcon(L.divIcon({ className: 'gridlbl' + (cls ? ' ' + cls : ''), html: '<span>' + text + '</span>', iconSize: null, iconAnchor: anchor })); }
+	};
 	const west = Math.max(0, b.getWest()), east = Math.min(size, b.getEast());
 	const south = Math.max(0, b.getSouth()), north = Math.min(size, b.getNorth());
 	const left = gridX0() > 0; // counting leftward from the right edge: each number sits just left of its line
@@ -468,4 +476,5 @@ function drawLabels() {
 		label([g, out.w ? 0 : b.getWest()], t, out.w ? [4, y] : [-4, y], out.w ? 'rgt' : ''); // rgt: its right end at x
 		label([g, out.e ? size : b.getEast()], t, out.e ? [-4, y] : [4, y], out.e ? '' : 'rgt');
 	}
+	for (const m of labelPool.splice(used)) labelLayer.removeLayer(m);
 }

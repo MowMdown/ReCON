@@ -114,7 +114,7 @@ const fineGrid = L.layerGroup();
 function drawFineGrid() {
 	fineGrid.clearLayers();
 	if (!gridOn || !size || barMeters(map.getZoom()) > 200 * 1.01) return;
-	const b = map.getBounds().pad(1.5), line = { className: 'gridfine', weight: 1, interactive: false, renderer: GRID_RENDER }; // as far out as GRID_RENDER draws
+	const b = map.getBounds().pad(0.5), line = { className: 'gridfine', weight: 1, interactive: false, renderer: GRID_RENDER }; // as far out as GRID_RENDER draws
 	const x0 = Math.max(0, b.getWest()), x1 = Math.min(size, b.getEast());
 	const z0 = Math.max(0, b.getSouth()), z1 = Math.min(size, b.getNorth());
 	for (const g of gridXs(x0, x1, 100)) if (Math.abs(g - gridX0()) % 1000) L.polyline([[Math.max(0, b.getSouth()), g], [Math.min(size, b.getNorth()), g]], line).addTo(fineGrid);
