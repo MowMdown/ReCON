@@ -113,9 +113,8 @@ document.getElementById('actList').addEventListener('click', e => {
 // ---- The trail (a ghost of where they went) ----
 
 let trailLayer = null, trailLive = null; // trailLive: {g, color, last: [at, x, z], line} while it keeps drawing
-let trailMarks = []; // the trail's event marks (each with its event, _act)
-let trailEvents = [], trailMarkLayer = null; // the events shown, and their marks (redrawn at each zoom)
-const ACT_NEAR_PX = 28; // marks closer than this on screen are one spot
+let trailEvents = [], trailMarkLayer = null; // the events shown, and their marks
+const ACT_NEAR_M = 50; // events of one kind this close on the ground are one mark
 const actPopup = L.popup({ autoPan: false, offset: [0, -6] });
 
 // showTrail draws the loaded activity on the big map (closing the dialog):
@@ -126,7 +125,6 @@ function showTrail(focus) {
 	const g = actFor, name = (byGuid[g] || offlineBy[g] || {}).name || 'Player';
 	clearTrail();
 	trailLayer = L.layerGroup().addTo(map);
-	trailMarks = [];
 	const color = colorOf(g);
 	let seg = [], all = [];
 	const flush = () => { if (seg.length > 1) L.polyline(seg, { color, weight: 3, opacity: 0.55, interactive: false }).addTo(trailLayer); seg = []; };
@@ -154,28 +152,22 @@ function showTrail(focus) {
 	else if (all.length) map.fitBounds(L.latLngBounds(all), { padding: [40, 40], maxZoom: map.getMaxZoom() - 2 });
 }
 
-// drawActMarks draws the trail's event marks for this zoom. Marks that would
-// overlap are one spot: zoomed out (where placed objects group) a spot is one
-// mark, "×N", that zooms in when clicked. Closer in, a spot's events of the
-// same kind (same text, as in the Activity list) are one mark "×N", side by
-// side on the spot; clicking one lists all the spot's events.
+// drawActMarks draws the trail's event marks: events of the same kind (same
+// text, as in the Activity list) within ACT_NEAR_M of each other are one mark
+// "×N" at their middle, at every zoom. Marks of different kinds can sit on one
+// another: clicking any lists every event within ACT_NEAR_M of it, all kinds.
 function drawActMarks() {
 	if (!trailMarkLayer) return;
 	trailMarkLayer.clearLayers();
-	trailMarks = [];
-	const spots = [];
-	for (const e of trailEvents) {
-		const p = map.latLngToLayerPoint([e.z, e.x]);
-		const s = spots.find(s => s.c.distanceTo(p) < ACT_NEAR_PX);
-		if (s) { s.evs.push(e); s.pts.push(p); s.c = L.point(s.pts.reduce((a, q) => a + q.x, 0) / s.pts.length, s.pts.reduce((a, q) => a + q.y, 0) / s.pts.length); }
-		else spots.push({ c: p, evs: [e], pts: [p] });
+	const groups = [];
+	for (const evs of actKinds(trailEvents)) for (const e of evs) {
+		const g = groups.find(g => g.k === evs && Math.hypot(e.x - g.x, e.z - g.z) < ACT_NEAR_M);
+		if (g) { g.evs.push(e); g.x += (e.x - g.x) / g.evs.length; g.z += (e.z - g.z) / g.evs.length; }
+		else groups.push({ k: evs, evs: [e], x: e.x, z: e.z });
 	}
-	const grouped = groupLevel() > 0;
-	for (const s of spots) {
-		if (s.evs.length > 1 && grouped) { actGroupMark(s); continue; }
-		if (s.evs.length === 1) { actMark([s.evs[0]], [s.evs[0].z, s.evs[0].x], 0, 0, null); continue; }
-		const kinds = actKinds(s.evs), at = actRowSpots(s.c, kinds.length), spot = map.layerPointToLatLng(s.c);
-		kinds.forEach((evs, i) => { const off = at[i].subtract(s.c); actMark(evs, spot, Math.round(off.x), Math.round(off.y), s.evs); });
+	for (const g of groups) {
+		const spot = groups.filter(o => Math.hypot(o.x - g.x, o.z - g.z) < ACT_NEAR_M).flatMap(o => o.evs);
+		actMark(g.evs, [g.z, g.x], spot);
 	}
 }
 
@@ -190,40 +182,17 @@ function actKinds(evs) {
 	return out;
 }
 
-// actRowSpots is where n marks at screen point c go: side by side in a row
-// centered on it, room for each one's ×N.
-function actRowSpots(c, n) {
-	const out = [];
-	for (let i = 0; i < n; i++) out.push(c.add(L.point((i - (n - 1) / 2) * 36, 0)));
-	return out;
-}
-
 // actMark is the mark for events evs (one kind, newest first; ×N when more
-// than one) at spot at, moved dx, dy pixels. spotEvs: all the spot's events,
-// which a click lists.
-function actMark(evs, at, dx, dy, spotEvs) {
+// than one) at at. A click lists spot: its events and those of the marks near it.
+function actMark(evs, at, spot) {
 	const e = evs[0], [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
-	const n = evs.length > 1 ? '<span class="n" style="transform:translate(' + dx + 'px,' + dy + 'px)">×' + evs.length + '</span>' : '';
+	const n = evs.length > 1 ? '<span class="n">×' + evs.length + '</span>' : '';
 	const tip = evs.length > 1 ? esc(actShort(e)) + ' ×' + evs.length + '<br><span class="muted">' + new Date(evs[evs.length - 1].at).toLocaleString() + ' to ' + new Date(e.at).toLocaleTimeString() + '</span>'
 		: esc(e.text) + '<br><span class="muted">' + new Date(e.at).toLocaleString() + '</span>';
 	const m = L.marker(at, { icon: L.divIcon({ className: 'actmark' + (n ? ' grp' : ''), iconSize: [0, 0],
-		html: '<span class="sym" style="color:' + col + ';transform:translate(' + dx + 'px,' + dy + 'px)">' + sym + '</span>' + n }) })
-		.bindTooltip(tip + (spotEvs ? '<br><span class="muted">Click to list this spot</span>' : ''), { offset: [dx, dy] }).addTo(trailMarkLayer);
-	m._act = e;
-	m.on('click', () => spotEvs ? openActList(m, spotEvs) : openActStack(m));
-	trailMarks.push(m);
-}
-
-// actGroupMark is one mark for a spot's events (the newest's symbol, ×N);
-// clicking it zooms in on them.
-function actGroupMark(s) {
-	const evs = s.evs.slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), [sym, col] = ACT_MARK[evs[0].kind] || ['•', '#ccc'];
-	const at = map.layerPointToLatLng(s.c);
-	const m = L.marker(at, { icon: L.divIcon({ className: 'actmark grp', iconSize: [0, 0],
-		html: '<span class="sym" style="color:' + col + '">' + sym + '</span><span class="n">×' + evs.length + '</span>' }) })
-		.bindTooltip(evs.slice(0, 8).map(e => esc(actShort(e))).join('<br>') + (evs.length > 8 ? '<br><span class="muted">and ' + (evs.length - 8) + ' more</span>' : '') +
-			'<br><span class="muted">Click to zoom in</span>').addTo(trailMarkLayer);
-	m.on('click', () => map.fitBounds(L.latLngBounds(evs.map(e => [e.z, e.x])).pad(0.5), { maxZoom: map.getMaxZoom() - 1 }));
+		html: '<span class="sym" style="color:' + col + '">' + sym + '</span>' + n }) })
+		.bindTooltip(tip + (spot.length > 1 ? '<br><span class="muted">Click to list this spot</span>' : '')).addTo(trailMarkLayer);
+	if (spot.length > 1) m.on('click', () => openActList(m, spot));
 }
 
 // openActList lists a spot's events in a popup, newest first, the same ones
@@ -253,15 +222,7 @@ function extendTrail() {
 	t.last = [now, p.x, p.z];
 }
 
-// actBox is the screen box of an event mark's symbol.
-function actBox(m) {
-	const s = m.getElement() && m.getElement().firstElementChild;
-	if (!s) return null;
-	const b = s.getBoundingClientRect();
-	return [b.left, b.top, b.right, b.bottom];
-}
-
-// actShort is an event's text for the stack list: a hit or hurt keeps who or
+// actShort is an event's text for the spot list: a hit or hurt keeps who or
 // what did it ("Hurt - Infected", "Hit By Name"), not damage, body part or range.
 function actShort(e) {
 	if (e.kind === 'hit') return 'Hit ' + (e.otherName || '');
@@ -272,32 +233,9 @@ function actShort(e) {
 	return 'Hurt' + (by ? ' - ' + by : '');
 }
 
-// openActStack lists the event marks touching mark m on screen (and those
-// touching them), newest first, in a scrolling popup; a row zooms to it.
-// A mark touching nothing keeps just its tooltip.
-function openActStack(m) {
-	const first = actBox(m);
-	if (!first) return;
-	const left = trailMarks.filter(x => x !== m).map(x => [x, actBox(x)]).filter(x => x[1]);
-	const got = [m], boxes = [first], pad = matchMedia('(pointer: coarse)').matches ? STACK_TOUCH_PX : 1;
-	for (let i = 0; i < boxes.length; i++)
-		for (let j = left.length - 1; j >= 0; j--)
-			if (boxesTouch(boxes[i], left[j][1], pad)) { got.push(left[j][0]); boxes.push(left[j][1]); left.splice(j, 1); }
-	if (got.length < 2) return;
-	const evs = got.map(x => x._act).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-	const rows = evs.map(e => {
-		const [sym, col] = ACT_MARK[e.kind] || ['•', '#ccc'];
-		return '<button type="button" title="' + esc(e.text + ' · ' + new Date(e.at).toLocaleString()) + '" onclick="event.stopPropagation(); map.closePopup(actPopup); map.setView([' + e.z + ',' + e.x + '], map.getMaxZoom() - 1)">' +
-			'<span style="color:' + col + '">' + sym + '</span><span class="nm">' + esc(actShort(e)) + '</span></button>';
-	}).join('');
-	m.closeTooltip();
-	actPopup.setLatLng(m.getLatLng()).setContent('<div class="vpop gpop spop" data-noicon><h4>' + evs.length + ' Events</h4><div class="ty">' + grid(m.getLatLng().lng, m.getLatLng().lat) + '</div>' +
-		'<div class="glist">' + rows + '</div></div>').openOn(map);
-}
-
 function clearTrail() {
 	trailLive = null;
-	trailMarks = []; trailEvents = []; trailMarkLayer = null;
+	trailEvents = []; trailMarkLayer = null;
 	map.closePopup(actPopup);
 	if (trailLayer) { trailLayer.remove(); trailLayer = null; }
 	document.getElementById('trailBtn').hidden = true;

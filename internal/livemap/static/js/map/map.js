@@ -202,7 +202,6 @@ function initMap() {
 	});
 	map.on('mouseout', () => { document.getElementById('scaleXY').textContent = ''; });
 	map.on('zoomend', zoomBand);
-	map.on('zoomend', () => drawActMarks()); // the trail's marks group or fan out by zoom
 	map.on('contextmenu', showCtx);
 	map.on('move', () => { if (map._popup) map._popup._updatePosition(); }); // keep an open popup inside
 	map.on('dragstart zoomstart', closeCtx);
