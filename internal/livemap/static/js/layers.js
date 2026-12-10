@@ -114,7 +114,7 @@ const fineGrid = L.layerGroup();
 function drawFineGrid() {
 	fineGrid.clearLayers();
 	if (!gridOn || !size || barMeters(map.getZoom()) > 200 * 1.01) return;
-	const b = map.getBounds().pad(0.2), line = { className: 'gridfine', weight: 1, interactive: false };
+	const b = map.getBounds().pad(GRID_RENDER.options.padding), line = { className: 'gridfine', weight: 1, interactive: false, renderer: GRID_RENDER }; // as far out as GRID_RENDER draws
 	const x0 = Math.max(0, b.getWest()), x1 = Math.min(size, b.getEast());
 	const z0 = Math.max(0, b.getSouth()), z1 = Math.min(size, b.getNorth());
 	for (const g of gridXs(x0, x1, 100)) if (Math.abs(g - gridX0()) % 1000) L.polyline([[Math.max(0, b.getSouth()), g], [Math.min(size, b.getNorth()), g]], line).addTo(fineGrid);
@@ -447,9 +447,10 @@ function predShape(c, heading) {
 		'<circle r="4.5" fill="' + c + '" stroke="#111" stroke-width="1.2"/></svg>';
 }
 
+// predSVG is a predator's mark: its dot and heading arrow, no name (the Legend
+// names the colors; hovering names it).
 function predSVG(a) {
-	const [name, c] = PRED[a.kind] || [item(a.type), '#ccc'];
-	return predShape(c, a.heading) + '<span style="color:' + c + '">' + esc(name) + '</span>';
+	return predShape((PRED[a.kind] || [0, '#ccc'])[1], a.heading);
 }
 
 function drawPredators() {

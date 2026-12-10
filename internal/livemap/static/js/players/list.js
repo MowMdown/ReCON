@@ -7,7 +7,7 @@ function dayMonth(d, month) { return new Date(2000, d[1] - 1, d[2]).toLocaleDate
 function render() {
 	const connected = mod && mod.connected;
 	if (!connected) {
-		document.getElementById('wxBadge').hidden = document.getElementById('timeBadge').hidden = true;
+		document.getElementById('worldBtn').hidden = true;
 		// The map and picture still show: the mod's last map, or the only picture.
 		const w = ((mod && mod.world) || (dataMaps.length === 1 ? dataMaps[0] : '')).toLowerCase();
 		if (w) setWorld(w, SIZES[w] || (w === world && size) || 15360);
@@ -17,13 +17,11 @@ function render() {
 		if (!s) s = Math.max(size || 0, Math.ceil(Math.max(1, ...players.map(p => Math.max(p.x, p.z))) / 1024) * 1024);
 		setWorld(w, s);
 		const wx = mod.weather || {};
-		const wb = document.getElementById('wxBadge');
+		const wb = document.getElementById('worldBtn');
 		wb.hidden = false;
-		wb.textContent = '☁ ' + pct(wx.overcast) + ' · rain ' + pct(wx.rain) + ' · fog ' + pct(wx.fog) + (wx.snow > 0.005 ? ' · snow ' + pct(wx.snow) : '') +
+		wb.title = 'In-game ' + pad(mod.date[3]) + ':' + pad(mod.date[4]) + ' · ' + dayMonth(mod.date) + (wx.timeFrozen ? ' (frozen)' : '') +
+			'\nOvercast ' + pct(wx.overcast) + ' · rain ' + pct(wx.rain) + ' · fog ' + pct(wx.fog) + (wx.snow > 0.005 ? ' · snow ' + pct(wx.snow) : '') +
 			' · wind ' + (wx.windSpeed || 0).toFixed(0) + ' m/s from ' + compass(wx.windDir || 0);
-		const tb = document.getElementById('timeBadge');
-		tb.hidden = false;
-		tb.textContent = 'In-game ' + pad(mod.date[3]) + ':' + pad(mod.date[4]) + ' · ' + dayMonth(mod.date) + (wx.timeFrozen ? ' (frozen)' : '');
 	}
 	renderList();
 	drawMarkers();

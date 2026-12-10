@@ -18,7 +18,7 @@ html[data-theme]:not([data-theme="default"]) {
 /* --live-room (view.js) is the space above .live plus the status bar and a
    16px gap, so the map and player list reach down to the status bar. */
 .live { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; height: calc(100vh - var(--live-room, 210px)); min-height: 420px; }
-@media (max-width: 760px) { .live { grid-template-columns: minmax(0, 1fr); height: auto; } .mapwrap { height: 70vh; } }
+@media (max-width: 760px) { .live { grid-template-columns: minmax(0, 1fr); height: auto; } .mapwrap { height: 70vh; } .live .mapwrap { order: -1; } } /* one column: the map first, in either orientation */
 /* << on a wide screen: the player list is taken out and the map takes its
    place, so nothing is left under the map to click or to widen the page. */
 @media (min-width: 761px) { .live.wide { grid-template-columns: minmax(0, 1fr); } .live.wide > .side { display: none; } }
@@ -26,11 +26,21 @@ html[data-theme]:not([data-theme="default"]) {
 .mapwrap.full #sideBtn { display: none; }
 /* Portrait phone: a square map first, players two to a row under it. */
 @media (max-width: 760px) and (orientation: portrait) {
-	.live .mapwrap { order: -1; height: auto; min-height: 0; aspect-ratio: 1; max-height: 75svh; }
+	.live .mapwrap { height: auto; min-height: 0; aspect-ratio: 1; max-height: 75svh; }
 	.live .plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.live .prow { grid-template-columns: 9px minmax(0, 1fr); gap: 7px; padding: 7px 8px; }
 	.live .prow .hb { grid-column: 1 / -1; }
 	.live .plist > .empty { grid-column: 1 / -1; }
+}
+/* Short screens (a phone on its side): the 420px floor would push the map's
+   bottom, zoom buttons and all, under the status bar; it fits the room left instead. */
+@media (max-height: 500px) {
+	.live { height: calc(100svh - var(--live-room, 210px)); min-height: 160px; }
+	.live .mapwrap { min-height: 160px; }
+}
+@media (max-height: 500px) and (max-width: 760px) {
+	.live { height: auto; }
+	.live .mapwrap { height: calc(100svh - var(--live-room, 210px)); }
 }
 .side { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .top .icon-btn { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0; }
@@ -82,6 +92,13 @@ html[data-theme]:not([data-theme="default"]) {
 .mapbar #trackBtn, .mapbar #modeBtn, .mapbar .pick, .mapbar .ovwrap { flex: 0 1 auto; min-width: 0; }
 .mapbar #trackBtn, .mapbar #modeBtn, .mapbar .pick, .mapbar .ovwrap > button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mapbar > * { pointer-events: auto; }
+/* Full screen (wider than a phone): the bar, scale and zoom buttons sit inside
+   the grid numbers along the view's edges (map/map.js drawLabels). */
+@container mapwrap (min-width: 521px) {
+	.full .mapbar { top: 28px; left: 38px; right: 38px; }
+	.full .mapscale { left: 38px; bottom: 30px; }
+	.full #map .leaflet-bottom.leaflet-right { right: 28px; bottom: 20px; } /* + its controls' own 10px */
+}
 /* Hidden (and not clickable) while zoomed in at the map's top or bottom edge: see edgeBar. */
 .mapbar, .mapscale, #map .leaflet-bottom.leaflet-right { transition: opacity .15s, visibility 0s; }
 :is(.mapbar, .mapscale, #map .leaflet-bottom.leaflet-right).edgehide { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
@@ -92,7 +109,6 @@ html[data-theme]:not([data-theme="default"]) {
 .vpop a, .idet .props a { color: #8ab4f8; }
 .vmark .vname { position: absolute; left: 11px; top: -8px; white-space: nowrap; font-size: 12px; color: var(--lm-text); cursor: pointer; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; } /* as a player's name (.pmark span): the same with Vehicles on or off */
 .vmark .vname.r { left: 19px; } /* after the ruined X */
-.amark span { position: absolute; left: 9px; top: -8px; white-space: nowrap; font-size: 11px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; }
 .leaflet-popup-content-wrapper { position: relative; } /* holds the close button */
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--lm-surface); color: var(--lm-text); border: 1px solid var(--lm-line); box-shadow: 0 2px 10px rgba(0,0,0,.5); }
 .leaflet-popup-content { margin: 10px 12px; font-size: 13px; line-height: 1.45; min-width: 210px; }

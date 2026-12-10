@@ -1,6 +1,12 @@
 // ---- The map: creation, popups, scale bar, zoom, edges ----
 
 let map, size = 0, world = '', gridLayer, labelLayer, imageLayer, markers = {};
+// The grid's lines (1 km and 100 m) draw on their own SVG, sized a whole view past
+// each edge (Leaflet's own: 0.1), and Leaflet only resizes an SVG once the map
+// stops: so a drag and its glide uncover lines already drawn, not cut-off ones.
+// A long drag or glide that nears the drawn area's edge redraws it on the way (gridAhead).
+// Its pane, 'grid' (395), sits under the other shapes (zones, trails: overlayPane, 400).
+const GRID_RENDER = L.svg({ padding: 1, pane: 'grid' }); // (1 + 2 × 1)² = 9x the view's area
 
 // Opening a popup never moves the map (every popup has autoPan off). One that
 // would go past the map's top edge opens below its marker instead (if it
@@ -174,29 +180,36 @@ function initMap() {
 	initBoxZoom();
 	initZoneDraw();
 	// Stacking, top first: players, vehicles/predators/placed, towns,
-	// events/deaths, grid numbers; then grid lines (overlay pane, 400) and
-	// the picture. Popups (700) stay above all.
+	// events/deaths, grid numbers; then zones, trails (overlay pane, 400),
+	// grid lines (395), tiers (390) and the picture. Popups (700) stay above all.
 	for (const [name, z] of [['players', 640], ['vehicles', 630], ['towns', 620], ['events', 610], ['gridlabels', 450]]) map.createPane(name).style.zIndex = z;
 	map.createPane('tiers').style.zIndex = 390; // under the grid lines
 	map.getPane('tiers').style.pointerEvents = 'none';
 	map.getPane('towns').style.pointerEvents = 'none';
 	map.getPane('gridlabels').style.pointerEvents = 'none';
+	map.createPane('grid').style.zIndex = 395; // grid lines: over the tiers, under zones and trails
+	map.getPane('grid').style.pointerEvents = 'none';
 	gridLayer = L.layerGroup().addTo(map);
 	labelLayer = L.layerGroup().addTo(map);
-	map.on('moveend zoomend', drawLabels);
+	// The grid numbers follow the view as it moves (a drag, its glide, a zoom), drawn in the
+	// same frame: a frame later, they'd ride off their edge with the map and snap back.
+	map.on('move zoom moveend zoomend', drawLabels);
 	map.on('moveend zoomend', () => drawFineGrid());
-	map.on('mousemove', e => {
+	// The cursor's position over the scale; a tap shows it too (touch has no hover).
+	map.on('mousemove click', e => {
 		const x = e.latlng.lng, z = e.latlng.lat, el = document.getElementById('scaleXY');
 		el.textContent = x >= 0 && z >= 0 && (!size || (x <= size && z <= size)) ? 'X ' + Math.round(x) + ' · Y ' + Math.round(z) + ' · ' + grid(x, z) : '';
 	});
 	map.on('mouseout', () => { document.getElementById('scaleXY').textContent = ''; });
 	map.on('zoomend', zoomBand);
+	map.on('zoomend', () => drawActMarks()); // the trail's marks group or fan out by zoom
 	map.on('contextmenu', showCtx);
 	map.on('move', () => { if (map._popup) map._popup._updatePosition(); }); // keep an open popup inside
 	map.on('dragstart zoomstart', closeCtx);
 	map.on('dragstart', () => { if (track) setTrack(null); });
 	map.on('click', pickClick);
 	map.on('move zoom', edgeBar);
+	map.on('move', gridAhead);
 	map.setView([7680, 7680], -5);
 }
 
@@ -220,6 +233,22 @@ function edgeBar() {
 	document.querySelector('.mapscale').classList.toggle('edgehide', low);
 	const zoom = el.querySelector('.leaflet-bottom.leaflet-right');
 	if (zoom) zoom.classList.toggle('edgehide', low && !boxMode);
+}
+
+// gridAhead redraws the grid's lines in the middle of a drag or its glide once
+// the view comes within GRID_AHEAD of a view of the drawn area's edge, so the
+// lines never run out (Leaflet redraws only when the map stops). Not every
+// frame: a redraw resizes and repaints the whole SVG. Pans only; a zoom is
+// left to Leaflet (the SVG is scaled until it ends).
+const GRID_AHEAD = 0.25;
+
+function gridAhead() {
+	const r = GRID_RENDER, rb = r._bounds;
+	if (!gridOn || !r._map || !rb || map._animatingZoom || r._zoom !== map.getZoom()) return;
+	const sz = map.getSize(), v = map.containerPointToLayerPoint([0, 0]), m = sz.multiplyBy(GRID_AHEAD);
+	if (v.x - rb.min.x > m.x && v.y - rb.min.y > m.y && rb.max.x - (v.x + sz.x) > m.x && rb.max.y - (v.y + sz.y) > m.y) return;
+	r._update();
+	drawFineGrid();
 }
 
 // ---- World names, sizes and the maps with a picture ----
@@ -418,28 +447,52 @@ function setWorld(w, s) {
 	world = w; size = s;
 	gridLayer.clearLayers();
 	loadPicture();
-	const line = { className: 'gridline', weight: 1, interactive: false };
+	const line = { className: 'gridline', weight: 1, interactive: false, renderer: GRID_RENDER };
 	for (const g of gridXs(0, size, 1000)) L.polyline([[0, g], [size, g]], line).addTo(gridLayer);
 	for (const g of gridZs(0, size, 1000)) L.polyline([[g, 0], [g, size]], line).addTo(gridLayer);
-	L.polyline([[0, 0], [0, size], [size, size], [size, 0], [0, 0]], { className: 'gridedge', weight: 1, interactive: false }).addTo(gridLayer);
+	L.polyline([[0, 0], [0, size], [size, size], [size, 0], [0, 0]], { className: 'gridedge', weight: 1, interactive: false, renderer: GRID_RENDER }).addTo(gridLayer);
 	if (newWorld) map.invalidateSize({ pan: false });
 	mapChanged(newWorld); // Fit on the first map and a new one, never otherwise
 	drawLabels();
 }
 
-// drawLabels writes the grid's numbers along the bottom and left edges of the view:
+// drawLabels writes the grid's numbers along all four edges of the view (just
+// outside the map's edge instead, where there's room between it and the view's):
 // two digits on the 1 km lines ("01"), and once the 100 m lines show (drawFineGrid),
 // three digits on every line, big or small ("010", "011").
+const labelPool = []; // the number markers, reused from draw to draw (drawLabels runs every frame of a move)
+
 function drawLabels() {
 	if (!labelLayer || !size) return;
-	labelLayer.clearLayers();
+	let used = 0;
 	const b = map.getBounds(), fine = barMeters(map.getZoom()) <= 200 * 1.01, step = fine ? 100 : 1000;
 	const num = m => fine ? pad(m / 100, 3) : pad(m / 1000, 2);
-	const label = (at, text, anchor, cls) => L.marker(at, { interactive: false, keyboard: false, pane: 'gridlabels',
-		icon: L.divIcon({ className: 'gridlbl' + (cls ? ' ' + cls : ''), html: '<span>' + text + '</span>', iconSize: null, iconAnchor: anchor }) }).addTo(labelLayer);
+	// label moves the next marker in the pool to at; only a new number, anchor or class builds a new icon.
+	const label = (at, text, anchor, cls) => {
+		const k = text + '|' + anchor + '|' + cls;
+		let m = labelPool[used++];
+		if (!m) m = labelPool[used - 1] = L.marker(at, { interactive: false, keyboard: false, pane: 'gridlabels', icon: L.divIcon() }).addTo(labelLayer);
+		else m.setLatLng(at);
+		if (m._k !== k) { m._k = k; m.setIcon(L.divIcon({ className: 'gridlbl' + (cls ? ' ' + cls : ''), html: '<span>' + text + '</span>', iconSize: null, iconAnchor: anchor })); }
+	};
 	const west = Math.max(0, b.getWest()), east = Math.min(size, b.getEast());
 	const south = Math.max(0, b.getSouth()), north = Math.min(size, b.getNorth());
 	const left = gridX0() > 0; // counting leftward from the right edge: each number sits just left of its line
-	for (const g of gridXs(west, east, step)) label([b.getSouth(), g], num(Math.abs(g - gridX0())), [left ? 0 : -3, 24], left ? 'lft' : '');
-	for (const g of gridZs(south, north, step)) label([g, b.getWest()], num(Math.abs(g - gridZ0())), [-4, gridZ0() === 0 ? 20 : -3]); // counting up from 00 at the bottom: each number sits just over its line (down from the top: just under it)
+	// Room (px) between the view's edge and the map's on each side: 30 fits a label outside the map.
+	const sz = map.getSize(), lo = map.latLngToContainerPoint([0, 0]), hi = map.latLngToContainerPoint([size, size]);
+	const out = { w: lo.x >= 30, e: sz.x - hi.x >= 30, s: sz.y - lo.y >= 30, n: hi.y >= 30 };
+	// A top or bottom number that would run past the map's side into that side's numbers (outside it) is left out.
+	const px = g => map.latLngToContainerPoint([0, g]).x;
+	for (const g of gridXs(west, east, step)) {
+		if (left ? out.w && px(g) - lo.x < 26 : out.e && hi.x - px(g) < 26) continue;
+		const t = num(Math.abs(g - gridX0())), x = left ? 0 : -3, cls = left ? 'lft' : '';
+		label([out.s ? 0 : b.getSouth(), g], t, [x, out.s ? -4 : 24], cls);
+		label([out.n ? size : b.getNorth(), g], t, [x, out.n ? 20 : -4], cls);
+	}
+	for (const g of gridZs(south, north, step)) { // counting up from 00 at the bottom: each number sits just over its line (down from the top: just under it)
+		const t = num(Math.abs(g - gridZ0())), y = gridZ0() === 0 ? 20 : -3;
+		label([g, out.w ? 0 : b.getWest()], t, out.w ? [4, y] : [-4, y], out.w ? 'rgt' : ''); // rgt: its right end at x
+		label([g, out.e ? size : b.getEast()], t, out.e ? [-4, y] : [4, y], out.e ? '' : 'rgt');
+	}
+	for (const m of labelPool.splice(used)) labelLayer.removeLayer(m);
 }

@@ -567,13 +567,15 @@ async function openRestore(k) {
 	const s = restoreSave = { kill: k.id, items: save.items || [], restored: save.restored || [] }, p = byGuid[g];
 	document.getElementById('rSub').textContent = (p ? p.name + ' · ' : '') + 'saved at death ' + new Date(save.at * 1000).toLocaleString();
 	const done = new Set(s.restored);
+	// Each item a row as in the Inventory tab (slot, name, count or quantity,
+	// condition), with a box to tick; what is on and in it under it.
 	const node = it => {
-		const kids = (it.attachments || []).concat(it.cargo || []);
-		const extra = qty(it);
-		return '<div class="rnode"><label class="rn"><input type="checkbox" data-id="' + it.id + '"' + (done.has(it.id) ? ' data-done="1"' : '') + '>' +
-			(it.slot ? '<span class="sl">' + esc(slotLabel(it.slot)) + '</span>' : '') + '<span>' + esc(itemName(it)) + '</span>' +
-			(extra ? '<span class="ex">' + esc(extra) + '</span>' : '') + (done.has(it.id) ? '<span class="done">given back</span>' : '') + '</label>' +
-			(kids.length ? '<div class="rkids">' + kids.map(node).join('') + '</div>' : '') + '</div>';
+		const kids = (it.attachments || []).concat(it.cargo || []), n = countIn(it), [cn, cc] = condOf(it);
+		return '<div class="rnode"><label class="irow rrow"><input type="checkbox" data-id="' + it.id + '"' + (done.has(it.id) ? ' data-done="1"' : '') + '>' +
+			'<span class="sl">' + esc(it.slot ? slotLabel(it.slot) : 'Cargo') + '</span><span class="nm">' + esc(itemName(it)) + '</span>' +
+			'<span class="ex">' + (done.has(it.id) ? '<span class="done">given back</span>' : '') + esc(n ? itemsText(n) : qty(it)) +
+			'<span class="cond" style="background:' + cc + '" title="' + cn + '"></span></span></label>' +
+			(kids.length ? '<div class="rkids sub-items">' + kids.map(node).join('') + '</div>' : '') + '</div>';
 	};
 	tree.innerHTML = (s.items || []).length ? s.items.map(node).join('') : '<div class="empty">Nothing was saved.</div>';
 	restoreCount();

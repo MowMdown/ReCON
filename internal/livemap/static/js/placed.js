@@ -102,10 +102,10 @@ function drawPlaced() {
 	renderGroupInfo();
 }
 
-// placedSVG is one placed object's square; groupSVG a group's, white edged.
+// placedSVG is one placed object's square; groupSVG a group's (its ×N beside it).
 function placedSVG(c) { return '<svg width="10" height="10" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1.5" fill="' + c + '" stroke="#111" stroke-width="1"/></svg>'; }
 
-function groupSVG(c) { return '<svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" rx="2" fill="' + c + '" stroke="#fff" stroke-width="2"/></svg>'; }
+function groupSVG(c) { return '<svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" rx="2" fill="' + c + '"/></svg>'; }
 
 function placedBy(o) { return o.placer ? esc(o.placer) : '<span class="muted">unknown</span>'; }
 

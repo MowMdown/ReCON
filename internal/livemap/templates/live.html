@@ -15,7 +15,7 @@
 <nav>{{template "navlinks" "live"}}</nav>
 {{template "statusbar" .}}
 <div class="top"><button type="button" class="icon-btn hdrbtn" onclick="openLiveSettings()" title="Game modes, zones and raid alerts"> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg> Game Modes </button>
-<div class="worldbar"><button type="button" class="badge" id="wxBadge" hidden onclick="openWorld()" title="Change the weather and in-game time"></button><button type="button" class="badge" id="timeBadge" hidden onclick="openWorld()" title="Change the in-game time and weather"></button></div></div>
+<button type="button" class="icon-btn hdrbtn" id="worldBtn" hidden onclick="openWorld()" title="Change the in-game time and weather"> <svg width="14" height="14" style="flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg> Time/Weather </button></div>
 <div class="live">
 	<div class="side">
 		<input id="find" type="search" placeholder="Find a player" aria-label="Find a player" autocomplete="off">
@@ -37,6 +37,7 @@
 					<button type="button" id="predBtn" onclick="togglePredators()" title="Show the bears, wolves and guard dogs">Predators</button>
 					<button type="button" id="townBtn" onclick="toggleTowns()" title="Show the map's town and place names">Towns</button>
 					<button type="button" id="gridBtn" onclick="toggleGrid()" title="Show the 1 km grid and its numbers">Grid</button>
+					<button type="button" id="wxBtn" onclick="toggleWeatherFx()" title="Show the server's weather around the map">Weather</button>
 					<button type="button" id="zoneBtn" onclick="toggleZones()" title="Show the PvP zones" hidden>PvP Zones</button>
 					<div class="ovrow"><button type="button" id="deathBtn" onclick="toggleDeaths()" title="Show where players died">Deaths</button>
 					<select id="deathHours" aria-label="Deaths in the last" hidden><option value="1">last hour</option><option value="6">6 hours</option><option value="24">24 hours</option><option value="168">7 days</option><option value="720">30 days</option></select></div>
@@ -54,7 +55,7 @@
 			</div>
 			<button type="button" id="trackBtn" class="on" hidden onclick="setTrack(null)" title="Stop following"></button>
 			<button type="button" id="modeBtn" class="on" hidden onclick="modeStop()" title="Stop (Esc)"></button>
-			<button type="button" id="trailBtn" class="on" hidden onclick="clearTrail()" title="Hide the trail"></button>
+			<button type="button" id="trailBtn" class="on" hidden onclick="clearTrail()" title="Hide their activity"></button>
 			<span class="badge pick" id="pickBanner" hidden></span>
 			<div class="mapbtns">
 				<button type="button" onclick="fitMap(true)" title="Show the whole map">Fit</button>
@@ -138,7 +139,7 @@
 		</div>
 		<div class="ppane" data-ppane="activity" hidden>
 		<div class="inl actbar"><select id="actHours" aria-label="How far back" onchange="loadActivity()"><option value="1">Last hour</option><option value="6">6 hours</option><option value="24" selected>24 hours</option><option value="72">3 days</option></select>
-			<button type="button" class="go" onclick="showTrail()" title="Draw where they went and what happened on the big map, and keep drawing as they move">Trail</button><span class="muted" id="actWhen"></span>
+			<button type="button" class="go" onclick="showTrail()" title="Draw where they went and what happened on the big map, and keep drawing as they move">Activity</button><span class="muted" id="actWhen"></span>
 			<button type="button" class="bad killbtn" onclick="killPlayer(this)" title="Their character dies and they start again fresh">Kill</button></div>
 		<div class="tiles acttiles" id="actStats"></div>
 		<div class="killkinds" id="actKinds" role="group" aria-label="Show only"></div>
@@ -266,10 +267,8 @@
 			<div class="inl" id="rainRange" style="margin-top:12px">Rain falls between <input id="rMin" size="3" value="60" inputmode="numeric" aria-label="Lowest overcast %">% and
 				<input id="rMax" size="3" value="100" inputmode="numeric" aria-label="Highest overcast %">% overcast, and stops within <input id="rStop" size="3" value="30" inputmode="numeric" aria-label="Seconds"> seconds
 				<button type="button" class="go" onclick="setRainRange()">Set</button></div>
-		</div>
-		<div class="wsec"><h3>Server</h3>
-			<div class="inl"><input id="bcText" class="grow" maxlength="500" placeholder="Message, shown on everyone's screen" aria-label="Message everyone">
-				<button type="button" class="go" onclick="doBroadcast()">Send to all</button></div>
+			<div class="inl" style="margin-top:12px">Weather effects around the map (only on this browser)<span style="flex:1"></span>
+				<button type="button" id="wxFxBtn" onclick="toggleWeatherFx()"></button></div>
 		</div>
 		<div class="dlg-err" id="wErr"></div>
 		<div class="dfoot"><span class="muted" id="wLast"></span></div>

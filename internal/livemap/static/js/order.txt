@@ -1,6 +1,7 @@
 core.js
 map/map.js
 map/view.js
+map/weather.js
 layers.js
 vehicles.js
 placed.js
