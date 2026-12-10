@@ -1,6 +1,11 @@
 // ---- The map: creation, popups, scale bar, zoom, edges ----
 
 let map, size = 0, world = '', gridLayer, labelLayer, imageLayer, markers = {};
+// The grid's lines (1 km and 100 m) draw on their own SVG, sized 1.5 views past
+// each edge (Leaflet's own: 0.1), and Leaflet only resizes an SVG once the map
+// stops: so a drag and its glide uncover lines already drawn, not cut-off ones.
+// Its pane, 'grid' (395), sits under the other shapes (zones, trails: overlayPane, 400).
+const GRID_RENDER = L.svg({ padding: 1.5, pane: 'grid' });
 
 // Opening a popup never moves the map (every popup has autoPan off). One that
 // would go past the map's top edge opens below its marker instead (if it
@@ -174,13 +179,15 @@ function initMap() {
 	initBoxZoom();
 	initZoneDraw();
 	// Stacking, top first: players, vehicles/predators/placed, towns,
-	// events/deaths, grid numbers; then grid lines (overlay pane, 400) and
-	// the picture. Popups (700) stay above all.
+	// events/deaths, grid numbers; then zones, trails (overlay pane, 400),
+	// grid lines (395), tiers (390) and the picture. Popups (700) stay above all.
 	for (const [name, z] of [['players', 640], ['vehicles', 630], ['towns', 620], ['events', 610], ['gridlabels', 450]]) map.createPane(name).style.zIndex = z;
 	map.createPane('tiers').style.zIndex = 390; // under the grid lines
 	map.getPane('tiers').style.pointerEvents = 'none';
 	map.getPane('towns').style.pointerEvents = 'none';
 	map.getPane('gridlabels').style.pointerEvents = 'none';
+	map.createPane('grid').style.zIndex = 395; // grid lines: over the tiers, under zones and trails
+	map.getPane('grid').style.pointerEvents = 'none';
 	gridLayer = L.layerGroup().addTo(map);
 	labelLayer = L.layerGroup().addTo(map);
 	// The grid numbers follow the view as it moves (a drag, its glide after, a zoom), once a frame, not only when it stops.
@@ -422,10 +429,10 @@ function setWorld(w, s) {
 	world = w; size = s;
 	gridLayer.clearLayers();
 	loadPicture();
-	const line = { className: 'gridline', weight: 1, interactive: false };
+	const line = { className: 'gridline', weight: 1, interactive: false, renderer: GRID_RENDER };
 	for (const g of gridXs(0, size, 1000)) L.polyline([[0, g], [size, g]], line).addTo(gridLayer);
 	for (const g of gridZs(0, size, 1000)) L.polyline([[g, 0], [g, size]], line).addTo(gridLayer);
-	L.polyline([[0, 0], [0, size], [size, size], [size, 0], [0, 0]], { className: 'gridedge', weight: 1, interactive: false }).addTo(gridLayer);
+	L.polyline([[0, 0], [0, size], [size, size], [size, 0], [0, 0]], { className: 'gridedge', weight: 1, interactive: false, renderer: GRID_RENDER }).addTo(gridLayer);
 	if (newWorld) map.invalidateSize({ pan: false });
 	mapChanged(newWorld); // Fit on the first map and a new one, never otherwise
 	drawLabels();
