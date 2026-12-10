@@ -447,9 +447,10 @@ function predShape(c, heading) {
 		'<circle r="4.5" fill="' + c + '" stroke="#111" stroke-width="1.2"/></svg>';
 }
 
+// predSVG is a predator's mark: its dot and heading arrow, no name (the Legend
+// names the colors; hovering names it).
 function predSVG(a) {
-	const [name, c] = PRED[a.kind] || [item(a.type), '#ccc'];
-	return predShape(c, a.heading) + '<span style="color:' + c + '">' + esc(name) + '</span>';
+	return predShape((PRED[a.kind] || [0, '#ccc'])[1], a.heading);
 }
 
 function drawPredators() {
