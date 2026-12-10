@@ -18,7 +18,7 @@ html[data-theme]:not([data-theme="default"]) {
 /* --live-room (view.js) is the space above .live plus the status bar and a
    16px gap, so the map and player list reach down to the status bar. */
 .live { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; height: calc(100vh - var(--live-room, 210px)); min-height: 420px; }
-@media (max-width: 760px) { .live { grid-template-columns: minmax(0, 1fr); height: auto; } .mapwrap { height: 70vh; } }
+@media (max-width: 760px) { .live { grid-template-columns: minmax(0, 1fr); height: auto; } .mapwrap { height: 70vh; } .live .mapwrap { order: -1; } } /* one column: the map first, in either orientation */
 /* << on a wide screen: the player list is taken out and the map takes its
    place, so nothing is left under the map to click or to widen the page. */
 @media (min-width: 761px) { .live.wide { grid-template-columns: minmax(0, 1fr); } .live.wide > .side { display: none; } }
@@ -26,7 +26,7 @@ html[data-theme]:not([data-theme="default"]) {
 .mapwrap.full #sideBtn { display: none; }
 /* Portrait phone: a square map first, players two to a row under it. */
 @media (max-width: 760px) and (orientation: portrait) {
-	.live .mapwrap { order: -1; height: auto; min-height: 0; aspect-ratio: 1; max-height: 75svh; }
+	.live .mapwrap { height: auto; min-height: 0; aspect-ratio: 1; max-height: 75svh; }
 	.live .plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.live .prow { grid-template-columns: 9px minmax(0, 1fr); gap: 7px; padding: 7px 8px; }
 	.live .prow .hb { grid-column: 1 / -1; }
