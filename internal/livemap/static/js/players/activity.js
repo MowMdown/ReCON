@@ -79,9 +79,9 @@ function renderActivity() {
 	// it lists them too.
 	const grpRow = run => {
 		const e = run[0], [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'], open = actOpen.has(e.id);
-		return '<tr data-actgrp="' + e.id + '" class="grp' + (open ? ' open' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
+		return '<tr data-actgrp="' + e.id + '" class="grp' + (open ? ' open' : '') + '" aria-expanded="' + open + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
 			'<td title="' + esc(run.map(x => x.text + ' · ' + new Date(x.at).toLocaleTimeString()).join('\n')) + '"><span style="color:' + col + '">' + sym + '</span> ' + esc((e.kind === 'admin' ? 'Admin' : actShort(e)) + ' ×' + run.length) +
-			' <span class="caret">' + (open ? '▾' : '▸') + '</span></td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol"></td></tr>' +
+			' <span class="ch"></span></td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol"></td></tr>' +
 			(open ? run.map(x => evRow(x, true)).join('') : '');
 	};
 	setHTML(document.getElementById('actList'), runs.length ? runs.map(run => run.length > 1 ? grpRow(run) : evRow(run[0])).join('') : '<tr><td class="muted">Nothing in this time.</td></tr>');

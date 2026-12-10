@@ -287,7 +287,7 @@ function showZones() {
 		if (!el) {
 			el = document.createElement('section');
 			el.className = 'zgroup'; el.dataset.group = g.id;
-			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-gact="fold"></button><div class="zsent"><span class="zpill">Group</span>' +
+			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-gact="fold"><span class="ch"></span></button><div class="zsent"><span class="zpill">Group</span>' +
 				'<input class="zname" data-gf="name" maxlength="40" placeholder="Group name" aria-label="Group name"><span class="w zcount"></span></div>' +
 				'<div class="ztools"><button type="button" class="zadd" data-gact="draw" title="Click the center on the map, then the edge">+ Zone</button><button type="button" class="zadd zaddsp" data-gact="spawn" title="Click the map where players are put in">+ Spawn</button>' +
 				'<button type="button" class="zadd zaddfl" data-gact="flag" title="Click the map where a flag pole stands">+ Flag</button>' +
@@ -309,7 +309,6 @@ function showZones() {
 		el.style.setProperty('--zc', ZONE_COLORS[col]);
 		el.classList.toggle('closed', !open);
 		fold.setAttribute('aria-expanded', open); fold.title = open ? 'Hide the zones inside' : 'Show the zones inside';
-		fold.textContent = open ? '▾' : '▸';
 		el.querySelector('.zcount').textContent = zs.length === 1 ? '1 zone' : zs.length + ' zones';
 		el.querySelector('.zgempty').hidden = zs.length > 0 || (dm && ((g.spawns || []).length > 0 || (ctf && (g.flags || []).length > 0)));
 		const body = el.querySelector('.zgbody');
@@ -343,10 +342,10 @@ function showSpawns(box, g, list, kind) {
 	const flags = kind === 'flags', what = flags ? 'flag points' : 'spawn points';
 	box.hidden = !list.length;
 	box.dataset.pkind = kind;
-	if (!box.firstChild) box.innerHTML = '<div class="zstep zsphead"><button type="button" class="zfold" data-gact="spfold"></button><div class="zsent"><span class="zpill zc-mint">' + (flags ? 'Flag points' : 'Spawn points') + '</span><span class="w zcount"></span></div></div><div class="zsplist"></div>';
+	if (!box.firstChild) box.innerHTML = '<div class="zstep zsphead"><button type="button" class="zfold" data-gact="spfold"><span class="ch"></span></button><div class="zsent"><span class="zpill zc-mint">' + (flags ? 'Flag points' : 'Spawn points') + '</span><span class="w zcount"></span></div></div><div class="zsplist"></div>';
 	const open = spOpen.has(spKey(g.id, kind)), fold = box.querySelector('.zfold'), rows = box.querySelector('.zsplist');
 	box.classList.toggle('closed', !open);
-	fold.textContent = open ? '▾' : '▸'; fold.setAttribute('aria-expanded', open); fold.title = open ? 'Hide the ' + what : 'Show the ' + what;
+	fold.setAttribute('aria-expanded', open); fold.title = open ? 'Hide the ' + what : 'Show the ' + what;
 	box.querySelector('.zcount').textContent = list.length === 1 ? '1 point' : list.length + ' points';
 	while (rows.children.length > list.length) rows.lastChild.remove();
 	list.forEach((p, i) => {
@@ -1425,7 +1424,7 @@ function showGas() {
 		if (!el) {
 			el = document.createElement('section');
 			el.className = 'zgroup'; el.dataset.ggroup = g.id;
-			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-ggact="fold"></button><div class="zsent"><span class="zpill zc-gas">Group</span>' +
+			el.innerHTML = '<div class="zstep zghead"><button type="button" class="zfold" data-ggact="fold"><span class="ch"></span></button><div class="zsent"><span class="zpill zc-gas">Group</span>' +
 				'<input class="zname" data-ggf="name" maxlength="40" placeholder="Group name" aria-label="Group name"><span class="w zcount"></span>' +
 				'<span class="w gasar">arena</span><select data-ggf="arena" aria-label="Arena"></select></div>' +
 				'<div class="ztools"><button type="button" class="zadd zaddgas" data-ggact="draw" title="Click the center on the map, then the edge">+ Gas</button>' +
@@ -1442,7 +1441,6 @@ function showGas() {
 		ar.hidden = el.querySelector('.zghead .gasar').hidden = !gmOn();
 		el.classList.toggle('closed', !open);
 		fold.setAttribute('aria-expanded', open); fold.title = open ? 'Hide the gas zones inside' : 'Show the gas zones inside';
-		fold.textContent = open ? '▾' : '▸';
 		el.querySelector('.zcount').textContent = zs.length === 1 ? '1 zone' : zs.length + ' zones';
 		el.querySelector('.zgempty').hidden = zs.length > 0;
 		const body = el.querySelector('.zgbody');

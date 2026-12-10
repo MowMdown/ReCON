@@ -354,13 +354,16 @@ h5.ldh { font-size: 14px; }
 	.ldpanel.deep .ldsplit { container-type: inline-size; }
 }
 
-/* The little chevron before a foldable heading (Attachments, Contents). */
+/* The +/- box of anything that folds (loadout headings, zone groups, lists):
+   a + while shut, a - while open (aria-expanded="true" on it or around it). */
 .ldh.fold { cursor: pointer; user-select: none; }
-.ldh .ch { position: relative; display: inline-block; flex: none; width: 18px; height: 18px; box-sizing: border-box; margin-right: 8px; vertical-align: -3px; border: 1px solid var(--lm-border, #444); border-radius: 4px; color: var(--lm-muted); }
-.ldh .ch::before, .ldh .ch::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 2px; margin: -1px 0 0 -4px; border-radius: 1px; background: currentColor; transition: transform .2s ease, opacity .2s ease; }
-.ldh .ch::after { transform: rotate(90deg); } /* the upright bar: a + */
-.ldh.fold[aria-expanded="true"] .ch::after { transform: rotate(0); opacity: 0; } /* turns flat and fades: a - */
-.ldh.fold[aria-expanded="true"] .ch::before { transform: rotate(180deg); }
-.ldh.fold:hover .ch { color: var(--lm-text); border-color: currentColor; }
-@media (prefers-reduced-motion: reduce) { .ldh .ch::before, .ldh .ch::after { transition: none; } }
+.ch { position: relative; display: inline-block; flex: none; width: 18px; height: 18px; box-sizing: border-box; margin-right: 8px; vertical-align: -3px; border: 1px solid var(--lm-border, #444); border-radius: 4px; color: var(--lm-muted); }
+.ch::before, .ch::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 2px; margin: -1px 0 0 -4px; border-radius: 1px; background: currentColor; transition: transform .2s ease, opacity .2s ease; }
+.ch::after { transform: rotate(90deg); } /* the upright bar: a + */
+[aria-expanded="true"] .ch::after { transform: rotate(0); opacity: 0; } /* turns flat and fades: a - */
+[aria-expanded="true"] .ch::before { transform: rotate(180deg); }
+.ldh.fold:hover .ch, .zfold:hover .ch, .sechead:hover .ch, #actList tr.grp:hover .ch { color: var(--lm-text); border-color: currentColor; }
+.zfold .ch { margin-right: 0; vertical-align: middle; }
+#actList .ch { width: 16px; height: 16px; margin: 0 0 0 4px; }
+@media (prefers-reduced-motion: reduce) { .ch::before, .ch::after { transition: none; } }
 .ldbody[hidden] { display: none; }

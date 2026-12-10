@@ -155,10 +155,16 @@ button:disabled { opacity: 0.4; cursor: default; }
    so their columns line up. */
 .grip { display: inline-flex; width: 15px; height: 15px; padding: 2px 4px; color: var(--faint); user-select: none; }
 .grip.handle { cursor: grab; }
-/* Folding an If or For each: the ▾ / ▸ before its name, and the note on a folded one. */
+/* Folding an If or For each: the +/- box before its name (as on the Live Map), and the note on a folded one. */
 .fb .fold { display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; margin: 0; width: 24px; height: 24px; color: var(--muted); line-height: 1; cursor: pointer; }
-.fb .fold svg { display: block; }
+.fb .fold .ch { position: relative; display: block; width: 18px; height: 18px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 4px; }
+.fb .fold .ch::before, .fb .fold .ch::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 2px; margin: -1px 0 0 -4px; border-radius: 1px; background: currentColor; transition: transform .2s ease, opacity .2s ease; }
+.fb .fold .ch::after { transform: rotate(90deg); } /* a + while folded */
+.fb .fold[aria-expanded="true"] .ch::after { transform: rotate(0); opacity: 0; } /* a - while open */
+.fb .fold[aria-expanded="true"] .ch::before { transform: rotate(180deg); }
 .fb .fold:hover { color: var(--fg); }
+.fb .fold:hover .ch { border-color: currentColor; }
+@media (prefers-reduced-motion: reduce) { .fb .fold .ch::before, .fb .fold .ch::after { transition: none; } }
 .grip.handle::before { content: ""; width: 15px; height: 15px; background: radial-gradient(circle, currentColor 1.4px, transparent 1.7px) 0 0 / 5px 5px; }
 .num { color: var(--faint); font-size: 16px; font-variant-numeric: tabular-nums; width: 2ch; text-align: right; }
 .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -167,7 +173,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .fb .sentence input.text { flex: 1 1 220px; }
 .fb .sentence input.dur { width: 96px; font-family: var(--mono); font-size: 13px; }
 /* An If / Else if value: always on a line of its own, from the If label to the
-   end of the row (an If's fold arrow is outside .block's inner sentence). */
+   end of the row (an If's fold box is outside .block's inner sentence). */
 .fb .sentence input.val { flex: 1 1 100%; }
 .fb .sentence.block { flex-wrap: nowrap; }
 .fb .sentence.block > .sentence { flex: 1 1 auto; }
@@ -1425,11 +1431,6 @@ function findParent(root, target) {
 	return null;
 }
 
-// The fold arrows: triangles drawn in a 16px box and centered optically, on
-// their centroid (where they look centered) rather than their bounding box.
-// So the down arrow sits a little low and the right arrow a little right.
-const FOLD_DOWN = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.33h10L8 13.33z" fill="currentColor"/></svg>';
-const FOLD_RIGHT = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.33 3v10l8-5z" fill="currentColor"/></svg>';
 
 function renderSteps(key) {
 	const box = key === 'steps' ? $('steps') : $('onStop');
@@ -1457,7 +1458,7 @@ function renderSteps(key) {
 				const fold = el('button', { type: 'button', class: 'fold', 'aria-expanded': String(!folded),
 					title: folded ? 'Show the steps inside' : 'Hide the steps inside', 'aria-label': (folded ? 'Expand' : 'Collapse') + ' step ' + n,
 					onclick: () => { if (folded) collapsed.delete(s); else collapsed.add(s); changed(true); } });
-				fold.innerHTML = folded ? FOLD_RIGHT : FOLD_DOWN;
+				fold.innerHTML = '<span class="ch" aria-hidden="true"></span>';
 				sentence.prepend(fold);
 			}
 			const obj = s.type === 'if' ? s.branches[0] : s;
@@ -1470,7 +1471,7 @@ function renderSteps(key) {
 					(c.bad.length ? ' (error: step' + (c.bad.length === 1 ? ' ' : 's ') + c.bad.join(', ') + ')' : '');
 				if (c.bad.length) sentence.dataset.errInside = '1';
 			}
-			// An If or For each: the fold arrow on its own, centered on the row like the grip, and
+			// An If or For each: the fold box on its own, centered on the row like the grip, and
 			// the label, fields and value (which wraps to a second line) beside it.
 			if (isBlock(s)) {
 				const fold = sentence.firstChild, inner = el('div', { class: 'sentence' });

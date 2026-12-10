@@ -261,7 +261,7 @@ function toggleSec(k) { secOpen[k] = !secOpen[k]; setLayerPref('sec.' + k, secOp
 function secHead(k, label) {
 	const open = secOpen[k];
 	return '<button type="button" class="irow sechead' + (open ? ' open' : '') + '" onclick="toggleSec(\'' + k + '\')" aria-expanded="' + open + '" title="' + (open ? 'Hide' : 'Show') + '">' +
-		'<span class="sl">' + (open ? '▾' : '▸') + ' ' + label + '</span><span class="nm"></span><span class="ex"></span></button>';
+		'<span class="sl"><span class="ch"></span>' + label + '</span><span class="nm"></span><span class="ex"></span></button>';
 }
 
 function damageBlock(zones) {
