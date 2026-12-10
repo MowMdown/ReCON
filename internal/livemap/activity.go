@@ -155,11 +155,7 @@ func recordActivity(players map[string]Player, events []Event, done []CommandSta
 		// (By "PvE") are automatic, so they stay out of the log.
 		if c.Status == "done" && c.GUID != "" && c.By == "" {
 			if p, ok := players[c.GUID]; ok {
-				t := adminNotice(c.Command)
-				if t == "" {
-					t = c.Action
-				}
-				add(c.GUID, ActEvent{Kind: "admin", X: p.X, Z: p.Z, Text: "Admin: " + t})
+				add(c.GUID, ActEvent{Kind: "admin", X: p.X, Z: p.Z, Text: "Admin: " + adminActText(c.Command)})
 			}
 		}
 	}
@@ -277,7 +273,9 @@ func eventRows(e Event, now time.Time, staff map[string]int) []actRow {
 	}
 	switch e.Type {
 	case "hit":
-		if e.Damage < 0.5 { // no Health damage (would show "0 dmg"), e.g. most infected hits
+		// No health damage (would show "0 dmg"), or from infected: left out,
+		// only a death by infected is logged.
+		if e.Damage < 0.5 || strings.HasPrefix(strings.ToLower(e.Weapon), "zmb") {
 			break
 		}
 		d := map[string]any{"zone": e.Zone, "ammo": e.Ammo, "damage": round1(e.Damage), "blood": math.Round(e.BloodLoss),
@@ -339,6 +337,29 @@ func eventRows(e Event, now time.Time, staff map[string]int) []actRow {
 var causeText = map[string]string{"suicide": "Suicide", "admin": "Admin", "vehicle": "Vehicle", "infected": "Infected", "animal": "Animal",
 	"explosion": "Explosion", "trap": "Trap", "fall": "Fall", "fire": "Fire", "drowned": "Drowned", "bleeding": "Bled Out",
 	"dehydration": "Thirst", "starvation": "Starved", "cold": "Cold", "illness": "Illness"}
+
+// adminActText is an admin action as the log shows it after "Admin: ": the
+// item's name on a spawn or equip ("Spawn M4-A1 ×5").
+func adminActText(c Command) string {
+	switch c.Action {
+	case "spawn", "equip":
+		if c.Text != "" {
+			t := "Spawn "
+			if c.Action == "equip" {
+				t = "Equip "
+			}
+			t += weaponName(c.Text)
+			if c.Action == "spawn" && c.Value > 1 {
+				t += fmt.Sprintf(" ×%.0f", c.Value)
+			}
+			return t
+		}
+	}
+	if t := adminNotice(c); t != "" {
+		return t
+	}
+	return c.Action
+}
 
 func meters(d float64) string {
 	if d >= 1000 {

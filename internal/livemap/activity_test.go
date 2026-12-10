@@ -105,3 +105,45 @@ func TestActivityRespawn(t *testing.T) {
 		t.Errorf("Mossy: %s", got)
 	}
 }
+
+// An admin's spawn names the item and how many; other actions keep their notice.
+func TestAdminActText(t *testing.T) {
+	state.Lock()
+	old := state.catalogTypes
+	state.catalogTypes = map[string]CatalogItem{"M4A1": {Type: "M4A1", Name: "M4-A1", Kind: "weapon"}}
+	state.Unlock()
+	t.Cleanup(func() { state.Lock(); state.catalogTypes = old; state.Unlock() })
+	for _, c := range []struct {
+		cmd  Command
+		want string
+	}{
+		{Command{Action: "spawn", Text: "M4A1", Value: 1}, "Spawn M4-A1"},
+		{Command{Action: "spawn", Text: "M4A1", Value: 5}, "Spawn M4-A1 ×5"},
+		{Command{Action: "equip", Text: "M4A1"}, "Equip M4-A1"},
+		{Command{Action: "spawn", Text: "Unknown_Thing", Value: 1}, "Spawn Unknown_Thing"},
+		{Command{Action: "heal"}, "Healed"},
+		{Command{Action: "oddThing"}, "oddThing"},
+	} {
+		if got := adminActText(c.cmd); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.cmd, got, c.want)
+		}
+	}
+}
+
+// Damage from infected isn't logged; a death by them is.
+func TestInfectedHitsLeftOut(t *testing.T) {
+	now := time.Now()
+	hit := Event{Type: "hit", Victim: "76561198000000001", VictimName: "Ann", Weapon: "ZmbM_HermitSkinny_Beige", Damage: 12}
+	if rows := eventRows(hit, now, nil); len(rows) != 0 {
+		t.Errorf("an infected's hit logged: %+v", rows)
+	}
+	kill := Event{Type: "kill", Victim: "76561198000000001", VictimName: "Ann", Weapon: "ZmbM_HermitSkinny_Beige", Cause: "infected"}
+	rows := eventRows(kill, now, nil)
+	if len(rows) != 1 || rows[0].e.Text != "Died: Infected" {
+		t.Errorf("death by infected: %+v", rows)
+	}
+	fall := Event{Type: "hit", Victim: "76561198000000001", VictimName: "Ann", Damage: 20}
+	if rows := eventRows(fall, now, nil); len(rows) != 1 || !strings.HasPrefix(rows[0].e.Text, "Hurt") {
+		t.Errorf("other damage still logged: %+v", rows)
+	}
+}

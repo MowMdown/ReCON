@@ -52,14 +52,18 @@ function renderActivity() {
 	setHTML(document.getElementById('actDeathKinds'), DEATH_KINDS.map(([k, t]) =>
 		'<button type="button" data-deathkind="' + k + '"' + (actKind === 'death' && k === deathKind ? ' class="on"' : '') +
 		(actKind !== 'death' || (k && !counts[k]) ? ' disabled' : '') + '>' + t + ' ' + (k ? counts[k] || 0 : deaths.length) + '</button>').join(''));
-	const shown = a.events.filter(e => !actKind || (actKind === 'flag' ? e.flag : ACT_GROUP[e.kind] === actKind) &&
-		(actKind !== 'death' || !deathKind || deathKindOf(e) === deathKind)).reverse();
-	// Hits and hurts in a row from the same one (5 hits by infected, none
-	// more than 10 s apart) are one row, the newest, "×5".
+	// Damage from infected isn't listed (older logs have it): only a death by them.
+	const shown = a.events.filter(e => !(e.kind === 'hurt' && actShort(e) === 'Hurt - Infected') &&
+		(!actKind || (actKind === 'flag' ? e.flag : ACT_GROUP[e.kind] === actKind) &&
+		(actKind !== 'death' || !deathKind || deathKindOf(e) === deathKind))).reverse();
+	// Hits and hurts in a row from the same one (5 hits by a player, none
+	// more than 10 s apart), and admin actions in a row (none more than 5 min
+	// apart), are one row, the newest, "×5".
 	const runs = [];
 	for (const e of shown) {
-		const r = runs[runs.length - 1], last = r && r[r.length - 1];
-		if (last && (e.kind === 'hurt' || e.kind === 'hit') && e.kind === last.kind && actShort(e) === actShort(last) && Date.parse(last.at) - Date.parse(e.at) <= 10000) r.push(e); // at: a date string
+		const r = runs[runs.length - 1], last = r && r[r.length - 1], gap = last && Date.parse(last.at) - Date.parse(e.at); // at: a date string
+		if (last && (e.kind === 'hurt' || e.kind === 'hit') && e.kind === last.kind && actShort(e) === actShort(last) && gap <= 10000) r.push(e);
+		else if (last && e.kind === 'admin' && last.kind === 'admin' && gap <= 300000) r.push(e);
 		else runs.push([e]);
 	}
 	// A row for one event (sub: one inside an opened group).
@@ -76,7 +80,7 @@ function renderActivity() {
 	const grpRow = run => {
 		const e = run[0], [sym, col] = ACT_MARK[e.kind] || ['•', 'var(--lm-muted)'], open = actOpen.has(e.id);
 		return '<tr data-actgrp="' + e.id + '" class="grp' + (open ? ' open' : '') + '"><td class="muted when">' + new Date(e.at).toLocaleDateString() + ' <span>' + new Date(e.at).toLocaleTimeString() + '</span></td>' +
-			'<td title="' + esc(run.map(x => x.text + ' · ' + new Date(x.at).toLocaleTimeString()).join('\n')) + '"><span style="color:' + col + '">' + sym + '</span> ' + esc(actShort(e) + ' ×' + run.length) +
+			'<td title="' + esc(run.map(x => x.text + ' · ' + new Date(x.at).toLocaleTimeString()).join('\n')) + '"><span style="color:' + col + '">' + sym + '</span> ' + esc((e.kind === 'admin' ? 'Admin' : actShort(e)) + ' ×' + run.length) +
 			' <span class="caret">' + (open ? '▾' : '▸') + '</span></td><td class="muted">' + grid(e.x, e.z) + '</td><td class="rcol"></td></tr>' +
 			(open ? run.map(x => evRow(x, true)).join('') : '');
 	};
