@@ -29,7 +29,12 @@ function toggleWeatherFx() {
 	wxKick();
 }
 
-function wxButton() { layerButton('wxBtn', wxOn, 'Weather'); }
+// wxButton shows the setting on its two buttons: Layers' Weather and the Time & Weather dialog's.
+function wxButton() {
+	layerButton('wxBtn', wxOn, 'Weather');
+	const b = document.getElementById('wxFxBtn'); // a plain button: its text says what a click does
+	b.textContent = wxOn ? 'Turn off' : 'Turn on'; b.title = wxOn ? 'Hide the weather around the map' : 'Show the weather around the map';
+}
 
 // weatherFx takes the weather from the latest poll (made the first time,
 // once the map is there).

@@ -57,6 +57,7 @@ function buildWorld() {
 function openWorld() {
 	if (!mod || !mod.connected) return;
 	moved = {}; lightningMoved = false;
+	wxButton(); // the map effects' on/off
 	document.getElementById('wErr').textContent = '';
 	const d = mod.date;
 	document.getElementById('wDate').value = d[0] + '-' + pad(d[1]) + '-' + pad(d[2]);

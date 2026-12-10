@@ -267,6 +267,8 @@
 			<div class="inl" id="rainRange" style="margin-top:12px">Rain falls between <input id="rMin" size="3" value="60" inputmode="numeric" aria-label="Lowest overcast %">% and
 				<input id="rMax" size="3" value="100" inputmode="numeric" aria-label="Highest overcast %">% overcast, and stops within <input id="rStop" size="3" value="30" inputmode="numeric" aria-label="Seconds"> seconds
 				<button type="button" class="go" onclick="setRainRange()">Set</button></div>
+			<div class="inl" style="margin-top:12px">Weather effects around the map (only on this browser)<span style="flex:1"></span>
+				<button type="button" id="wxFxBtn" onclick="toggleWeatherFx()"></button></div>
 		</div>
 		<div class="dlg-err" id="wErr"></div>
 		<div class="dfoot"><span class="muted" id="wLast"></span></div>
