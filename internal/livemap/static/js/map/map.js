@@ -183,6 +183,9 @@ function initMap() {
 	map.getPane('gridlabels').style.pointerEvents = 'none';
 	gridLayer = L.layerGroup().addTo(map);
 	labelLayer = L.layerGroup().addTo(map);
+	// The grid numbers follow the view as it moves (a drag, its glide after, a zoom), once a frame, not only when it stops.
+	let labelFrame = 0;
+	map.on('move zoom', () => { if (!labelFrame) labelFrame = requestAnimationFrame(() => { labelFrame = 0; drawLabels(); }); });
 	map.on('moveend zoomend', drawLabels);
 	map.on('moveend zoomend', () => drawFineGrid());
 	map.on('mousemove', e => {
@@ -428,7 +431,8 @@ function setWorld(w, s) {
 	drawLabels();
 }
 
-// drawLabels writes the grid's numbers along the bottom and left edges of the view:
+// drawLabels writes the grid's numbers along all four edges of the view (just
+// outside the map's edge instead, where there's room between it and the view's):
 // two digits on the 1 km lines ("01"), and once the 100 m lines show (drawFineGrid),
 // three digits on every line, big or small ("010", "011").
 function drawLabels() {
@@ -441,6 +445,20 @@ function drawLabels() {
 	const west = Math.max(0, b.getWest()), east = Math.min(size, b.getEast());
 	const south = Math.max(0, b.getSouth()), north = Math.min(size, b.getNorth());
 	const left = gridX0() > 0; // counting leftward from the right edge: each number sits just left of its line
-	for (const g of gridXs(west, east, step)) label([b.getSouth(), g], num(Math.abs(g - gridX0())), [left ? 0 : -3, 24], left ? 'lft' : '');
-	for (const g of gridZs(south, north, step)) label([g, b.getWest()], num(Math.abs(g - gridZ0())), [-4, gridZ0() === 0 ? 20 : -3]); // counting up from 00 at the bottom: each number sits just over its line (down from the top: just under it)
+	// Room (px) between the view's edge and the map's on each side: 30 fits a label outside the map.
+	const sz = map.getSize(), lo = map.latLngToContainerPoint([0, 0]), hi = map.latLngToContainerPoint([size, size]);
+	const out = { w: lo.x >= 30, e: sz.x - hi.x >= 30, s: sz.y - lo.y >= 30, n: hi.y >= 30 };
+	// A top or bottom number that would run past the map's side into that side's numbers (outside it) is left out.
+	const px = g => map.latLngToContainerPoint([0, g]).x;
+	for (const g of gridXs(west, east, step)) {
+		if (left ? out.w && px(g) - lo.x < 26 : out.e && hi.x - px(g) < 26) continue;
+		const t = num(Math.abs(g - gridX0())), x = left ? 0 : -3, cls = left ? 'lft' : '';
+		label([out.s ? 0 : b.getSouth(), g], t, [x, out.s ? -4 : 24], cls);
+		label([out.n ? size : b.getNorth(), g], t, [x, out.n ? 20 : -4], cls);
+	}
+	for (const g of gridZs(south, north, step)) { // counting up from 00 at the bottom: each number sits just over its line (down from the top: just under it)
+		const t = num(Math.abs(g - gridZ0())), y = gridZ0() === 0 ? 20 : -3;
+		label([g, out.w ? 0 : b.getWest()], t, out.w ? [4, y] : [-4, y], out.w ? 'rgt' : ''); // rgt: its right end at x
+		label([g, out.e ? size : b.getEast()], t, out.e ? [-4, y] : [4, y], out.e ? '' : 'rgt');
+	}
 }
