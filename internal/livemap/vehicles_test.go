@@ -147,7 +147,7 @@ func TestWritesVehicleFileOnce(t *testing.T) {
 	now := time.Now()
 	syncCatalog("DeerIsle", deerisle, now)
 	maybeWriteVehicleFile(now)
-	p := filepath.Join(dataDir, "maps", "deerisle", "vehicles.json")
+	p := filepath.Join(dataDir, "deerisle", "vehicles.json")
 	f, err := LoadVehicleFile(p, "deerisle")
 	if err != nil || f.Count() != 13 {
 		t.Fatalf("written: %v %d", err, f.Count())
@@ -165,7 +165,7 @@ func TestWritesVehicleFileOnce(t *testing.T) {
 	later := now.Add(time.Hour)
 	syncCatalog("chernarusplus", deerisle, later)
 	maybeWriteVehicleFile(later)
-	if _, err := os.Stat(filepath.Join(dataDir, "maps", "chernarusplus", "vehicles.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(dataDir, "chernarusplus", "vehicles.json")); err != nil {
 		t.Errorf("chernarusplus: %v", err)
 	}
 	if data, _ := os.ReadFile(p); string(data) != edited {
@@ -178,8 +178,8 @@ func TestNoVehicleFileWithoutMod(t *testing.T) {
 	dataDir = t.TempDir()
 	now := time.Now()
 	maybeWriteVehicleFile(now)
-	if _, err := os.Stat(filepath.Join(dataDir, "maps")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("maps folder made without the mod: %v", err)
+	if es, _ := os.ReadDir(dataDir); len(es) != 0 {
+		t.Errorf("a map folder made without the mod: %v", es)
 	}
 	if _, _, err := VehicleChoices(now); err == nil || err.Error() != "recon-mod isn't running on this server" {
 		t.Errorf("got %v", err)
@@ -208,7 +208,7 @@ func TestVehicleChoicesAndUnlisted(t *testing.T) {
 	if err != nil || world != "deerisle" || f["car"]["olga"] == nil {
 		t.Fatalf("got %v %q %v", f, world, err)
 	}
-	writeFile(t, filepath.Join(dataDir, "maps", "deerisle", "vehicles.json"), `{"car":{"olga":{"default":"civiliansedan"}}}`)
+	writeFile(t, filepath.Join(dataDir, "deerisle", "vehicles.json"), `{"car":{"olga":{"default":"civiliansedan"}}}`)
 	un := UnlistedVehicles(now)
 	if len(un) != 41 {
 		t.Errorf("unlisted %d, want 41", len(un))

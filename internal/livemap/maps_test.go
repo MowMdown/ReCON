@@ -1,6 +1,7 @@
 package livemap
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -32,10 +33,11 @@ func TestLastWorldRemembered(t *testing.T) {
 
 func TestMapsInDataFolder(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "maps", "deerisle", "tiles.json"), `{}`)
-	writeFile(t, filepath.Join(dir, "maps", "ChernarusPlus.jpg"), "x")
-	writeFile(t, filepath.Join(dir, "maps", "notes.txt"), "x")
-	writeFile(t, filepath.Join(dir, "maps", "empty", "readme"), "x")
+	writeFile(t, filepath.Join(dir, "deerisle", "tiles.json"), `{}`)
+	writeFile(t, filepath.Join(dir, "chernarusplus", "map.jpg"), "x")
+	writeFile(t, filepath.Join(dir, "notes.txt"), "x")
+	writeFile(t, filepath.Join(dir, "empty", "readme"), "x")
+	writeFile(t, filepath.Join(dir, "icons", "map.png"), "x") // the data folder's own
 	if got := mapsIn(dir); !reflect.DeepEqual(got, []string{"chernarusplus", "deerisle"}) {
 		t.Errorf("got %v", got)
 	}
@@ -46,13 +48,13 @@ func TestMapsInDataFolder(t *testing.T) {
 
 func TestMapTiles(t *testing.T) {
 	dir := t.TempDir()
-	tiles := filepath.Join(dir, "maps", "namalsk")
+	tiles := filepath.Join(dir, "namalsk")
 	os.MkdirAll(filepath.Join(tiles, "3"), 0o755)
 	os.WriteFile(filepath.Join(tiles, "tiles.json"), []byte(`{"px":4000,"tile":500,"levels":4,"ext":"jpg"}`), 0o644)
 	os.WriteFile(filepath.Join(tiles, "3", "7_2.jpg"), []byte("jpeg 7_2"), 0o644)
 	os.WriteFile(filepath.Join(tiles, "3", "notes.txt"), []byte("x"), 0o644)
-	os.MkdirAll(filepath.Join(dir, "maps", "enoch"), 0o755)
-	os.WriteFile(filepath.Join(dir, "maps", "enoch", "tiles.json"), []byte(`{"px":0}`), 0o644)
+	os.MkdirAll(filepath.Join(dir, "enoch"), 0o755)
+	os.WriteFile(filepath.Join(dir, "enoch", "tiles.json"), []byte(`{"px":0}`), 0o644)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/mod/map/{world}/tiles", mapTileList(dir))
 	mux.HandleFunc("GET /api/mod/map/{world}/tile/{level}/{file}", mapTile(dir))
@@ -139,7 +141,7 @@ func TestCalibration(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/mod/map/{world}/calibration", calibration(dir))
 	mux.HandleFunc("POST /api/mod/map/{world}/calibration", setCalibration(dir))
-	file := filepath.Join(dir, "maps", "deerisle", "calibration.json")
+	file := filepath.Join(dir, "deerisle", "calibration.json")
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
@@ -186,5 +188,41 @@ func TestCalibration(t *testing.T) {
 	os.WriteFile(file, []byte("not json"), 0o644)
 	if w := do("GET", "/api/mod/map/deerisle/calibration", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"points":[]`) {
 		t.Errorf("a broken file: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestMoveOldMaps(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "maps", "deerisle", "tiles.json"), `{}`)
+	writeFile(t, filepath.Join(dir, "maps", "Namalsk.png"), "png")
+	writeFile(t, filepath.Join(dir, "maps", "enoch", "locations.json"), "old")
+	writeFile(t, filepath.Join(dir, "maps", "enoch", "vehicles.json"), "v")
+	writeFile(t, filepath.Join(dir, "enoch", "locations.json"), "new") // already moved: kept
+	writeFile(t, filepath.Join(dir, gasFile), "gas")
+	writeFile(t, filepath.Join(dir, loadoutFile), "loadouts")
+	moveOldMaps(dir, "deerisle")
+	for p, want := range map[string]string{
+		"deerisle/tiles.json":       "{}",
+		"namalsk/map.png":           "png",
+		"enoch/locations.json":      "new",
+		"enoch/vehicles.json":       "v",
+		"maps/enoch/locations.json": "old",
+		"deerisle/" + gasFile:       "gas",
+		"deerisle/" + loadoutFile:   "loadouts",
+	} {
+		if b, err := os.ReadFile(filepath.Join(dir, p)); err != nil || string(b) != want {
+			t.Errorf("%s: %q %v, want %q", p, b, err, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "maps", "deerisle")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("maps/deerisle is still there: %v", err)
+	}
+
+	// No map known yet: gas zones and loadouts stay at the top.
+	dir = t.TempDir()
+	writeFile(t, filepath.Join(dir, gasFile), "gas")
+	moveOldMaps(dir, "")
+	if _, err := os.Stat(filepath.Join(dir, gasFile)); err != nil {
+		t.Errorf("gaszones.json moved without a map: %v", err)
 	}
 }

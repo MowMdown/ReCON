@@ -11,15 +11,16 @@ import (
 
 func loadoutSetup(t *testing.T) {
 	t.Helper()
-	old := dataDir
+	old, oldWorld := dataDir, worldNow()
 	dataDir = t.TempDir()
+	mapWorld.Store("chernarusplus")
 	reset := func() {
 		ld.Lock()
-		ld.m, ld.mod, ld.err, ld.tried = nil, time.Time{}, "", false
+		ld.m, ld.mod, ld.err, ld.tried, ld.path = nil, time.Time{}, "", false, ""
 		ld.Unlock()
 	}
 	reset()
-	t.Cleanup(func() { reset(); dataDir = old })
+	t.Cleanup(func() { reset(); dataDir = old; mapWorld.Store(oldWorld) })
 }
 
 func TestLoadoutsSaveMoveDelete(t *testing.T) {

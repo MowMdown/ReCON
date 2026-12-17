@@ -16,7 +16,7 @@ import (
 )
 
 // locations.json: a map's place names as the admin wants them on the Live
-// Map, in <data>/maps/<world>/locations.json. ReCON writes it the first time
+// Map, in <data>/<world>/locations.json. ReCON writes it the first time
 // the mod sends the map's names (when the file isn't there) and never
 // touches it again. Once it exists it is the list shown: edit a name or type,
 // delete a line to hide a place, add a line to name one. Delete the file to
@@ -35,7 +35,7 @@ var locationsHelp = []string{
 }
 
 func locationsPath(world string) string {
-	return filepath.Join(dataDir, "maps", strings.ToLower(world), "locations.json")
+	return filepath.Join(dataDir, strings.ToLower(world), "locations.json")
 }
 
 func validWorld(world string) bool {

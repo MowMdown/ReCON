@@ -30,8 +30,8 @@
 //	        waiting, so a busy restart costs one pass, not one per player
 //	        (steamAutoBatch).
 //
-// steam2guid tables (STEAM_TABLE_DIR, default the folder players.db is in,
-// so /data): if a table built
+// steam2guid tables (STEAM_TABLE_DIR, default the data folder's steamtables,
+// so /data/steamtables): if a table built
 // by the steam2guid tool is in that folder, each pass looks every GUID up in
 // it first (a disk read, well under a millisecond for 4- and 8-byte tables)
 // and only brute-forces what the table can't answer: account IDs at or above
@@ -98,14 +98,14 @@ func environmentOrDefault(key, def string) string {
 }
 
 // steamTableDir is where to look for a steam2guid table: STEAM_TABLE_DIR if
-// set (any folder), otherwise the database's folder, so the part files sit
-// next to players.db (/data with the default DB_PATH).
-var steamTableDir = func() string {
+// set (any folder), otherwise the data folder's steamtables (DATA_DIR, set
+// by main before any search runs).
+func steamTableDir() string {
 	if d := strings.TrimSpace(os.Getenv("STEAM_TABLE_DIR")); d != "" {
 		return d
 	}
-	return filepath.Dir(environmentOrDefault("DB_PATH", "/data/players.db"))
-}()
+	return filepath.Join(environmentOrDefault("DATA_DIR", "/data"), "steamtables")
+}
 
 const (
 	steamTableMagic      = "STM2GUID"
@@ -180,13 +180,14 @@ type steamTable struct {
 // openSteamTable opens the table in steamTableDir, or returns nil when there
 // isn't one or it can't be used (logged: the search then runs without it).
 func openSteamTable() *steamTable {
-	names, _ := filepath.Glob(filepath.Join(steamTableDir, steamTableGlob))
+	dir := steamTableDir()
+	names, _ := filepath.Glob(filepath.Join(dir, steamTableGlob))
 	if len(names) == 0 {
 		return nil
 	}
 	t, err := openSteamTableFiles(names)
 	if err != nil {
-		log.Printf("steam: ignoring the table in %s: %v", steamTableDir, err)
+		log.Printf("steam: ignoring the table in %s: %v", dir, err)
 		return nil
 	}
 	return t

@@ -2,7 +2,6 @@ package livemap
 
 import (
 	"math"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -494,22 +493,21 @@ func TestPvPRelaxedFightBack(t *testing.T) {
 func gmSetup(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, loadoutFile), []byte(`{"1":{"name":"Rifle","items":[{"type":"AKM","slot":"Hands"}]},"2":{"name":"Empty","items":[]}}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	old := dataDir
+	writeFile(t, filepath.Join(dir, "chernarusplus", loadoutFile), `{"1":{"name":"Rifle","items":[{"type":"AKM","slot":"Hands"}]},"2":{"name":"Empty","items":[]}}`)
+	old, oldWorld := dataDir, worldNow()
 	dataDir = dir
+	mapWorld.Store("chernarusplus")
 	resetDM := func() {
 		gm.Lock()
 		gmReset()
 		gm.players, gm.score, gm.winner = nil, nil, ""
 		gm.Unlock()
 		ld.Lock()
-		ld.m, ld.mod, ld.err, ld.tried = nil, time.Time{}, "", false
+		ld.m, ld.mod, ld.err, ld.tried, ld.path = nil, time.Time{}, "", false, ""
 		ld.Unlock()
 	}
 	resetDM()
-	t.Cleanup(func() { resetDM(); dataDir = old })
+	t.Cleanup(func() { resetDM(); dataDir = old; mapWorld.Store(oldWorld) })
 	pveSetup(t, PvESettings{Mode: pveDM,
 		DMGroups: []PvPGroup{{ID: 1, Name: "Desert", Spawns: []DMSpawn{{1000, 1000}}}, {ID: 2, Name: "Town", Spawns: []DMSpawn{{3000, 3000}}}},
 		DMZones:  []PvPZone{{ID: 1, X: 1000, Z: 1000, Radius: 100, Group: 1}, {ID: 2, X: 3000, Z: 3000, Radius: 100, Group: 2}}})

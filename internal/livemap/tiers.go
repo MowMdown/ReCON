@@ -30,7 +30,7 @@ import (
 // in the low nibble), 8 or 16 (little-endian).
 //
 // Where the grid comes from, best first: what the mod read from the mission
-// this connection, an areaflags.map put in <data>/maps/<world>/, else the one
+// this connection, an areaflags.map put in <data>/<world>/, else the one
 // built into ReCON for the maps it knows (tiers/*.json.gz, made by
 // cmd/tiersgen).
 
@@ -176,7 +176,7 @@ func defaultTiers(world string) *TierGrid {
 	return &g
 }
 
-// fileTiers holds the last <data>/maps/<world>/areaflags.map read, so it is
+// fileTiers holds the last <data>/<world>/areaflags.map read, so it is
 // decoded again only when it changes.
 var fileTiers struct {
 	sync.Mutex
@@ -190,7 +190,7 @@ func tiersFromFile(world string) *TierGrid {
 	if dataDir == "" {
 		return nil
 	}
-	p := filepath.Join(dataDir, "maps", world, "areaflags.map")
+	p := filepath.Join(dataDir, world, "areaflags.map")
 	st, err := os.Stat(p)
 	if err != nil || st.Size() > 256<<20 {
 		return nil

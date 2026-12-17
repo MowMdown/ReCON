@@ -10,9 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
+
+	"github.com/MowMdown/ReCON/internal/datadir"
 )
 
 // This part lets the Live Map show its map without the mod: the map the
@@ -37,7 +41,31 @@ func openMapState(d *sql.DB) error {
 	state.Lock()
 	state.lastWorld = w
 	state.Unlock()
+	mapWorld.Store(w)
 	return nil
+}
+
+// mapWorld is state.lastWorld, readable without state locked: gas zones
+// and loadouts, whose files are in the map's folder, run under that lock.
+var mapWorld atomic.Value // string
+
+// worldNow is the map the mod last reported (lowercase), "" before any.
+func worldNow() string {
+	w, _ := mapWorld.Load().(string)
+	return w
+}
+
+// errNoMap is why a map's file can't be saved before the mod has said which
+// map it is.
+var errNoMap = errors.New("the map isn't known yet: connect recon-mod first")
+
+// worldFile is file in the current map's folder, "" while no map is known.
+func worldFile(file string) string {
+	d, ok := tileDir(dataDir, worldNow())
+	if !ok {
+		return ""
+	}
+	return filepath.Join(d, file)
 }
 
 // saveLastWorld keeps the map the mod reported (lowercase).
@@ -50,35 +78,85 @@ func saveLastWorld(w string) {
 	}
 }
 
-// mapsIn is the maps with a picture in dataDir's maps folder (a folder of
-// tiles with tiles.json, or <world>.jpg|jpeg|png|webp), lowercase, sorted.
+// mapsIn is the maps with a picture in the data folder: a map's folder
+// (<world>/) with tiles (tiles.json) or a whole picture (map.jpg|jpeg|png|
+// webp), lowercase, sorted.
 func mapsIn(dataDir string) []string {
 	out := []string{}
-	entries, err := os.ReadDir(filepath.Join(dataDir, "maps"))
+	entries, err := os.ReadDir(dataDir)
 	if err != nil {
 		return out
 	}
 	seen := map[string]bool{}
 	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() {
-			if _, err := os.Stat(filepath.Join(dataDir, "maps", name, "tiles.json")); err != nil {
-				continue
-			}
-		} else {
-			ext := strings.ToLower(filepath.Ext(name))
-			if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
-				continue
-			}
-			name = strings.TrimSuffix(name, filepath.Ext(name))
+		d, ok := tileDir(dataDir, e.Name())
+		if !e.IsDir() || !ok {
+			continue
 		}
-		if n := strings.ToLower(name); !seen[n] {
+		if _, err := os.Stat(filepath.Join(d, "tiles.json")); err != nil && mapPicture(d) == "" {
+			continue
+		}
+		if n := strings.ToLower(e.Name()); !seen[n] {
 			seen[n] = true
 			out = append(out, n)
 		}
 	}
 	sort.Strings(out)
 	return out
+}
+
+// pictureExts are the whole map picture's file types, in the order looked for.
+var pictureExts = []string{".jpg", ".jpeg", ".png", ".webp"}
+
+// mapPicture is a map folder's whole picture (map.jpg|jpeg|png|webp), ""
+// when it has none.
+func mapPicture(dir string) string {
+	for _, ext := range pictureExts {
+		p := filepath.Join(dir, "map"+ext)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return ""
+}
+
+// moveOldMaps moves what older versions kept in the data folder's maps
+// folder into each map's own folder (maps/<world>/* into <world>/,
+// maps/<world>.jpg to <world>/map.jpg) and removes the emptied maps folder;
+// then gaszones.json and loadouts.json from the top of the data folder into
+// the last map's folder, once a map is known.
+func moveOldMaps(dataDir, world string) {
+	old := filepath.Join(dataDir, "maps")
+	entries, _ := os.ReadDir(old)
+	for _, e := range entries {
+		from := filepath.Join(old, e.Name())
+		if e.IsDir() {
+			to, ok := tileDir(dataDir, e.Name())
+			if !ok {
+				continue
+			}
+			if _, err := os.Stat(to); err != nil {
+				datadir.Move(from, to) // the whole folder
+				continue
+			}
+			files, _ := os.ReadDir(from) // into the one already there
+			for _, f := range files {
+				datadir.Move(filepath.Join(from, f.Name()), filepath.Join(to, f.Name()))
+			}
+			os.Remove(from) // only once it is empty
+			continue
+		}
+		ext := strings.ToLower(filepath.Ext(e.Name()))
+		if to, ok := tileDir(dataDir, strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))); ok && slices.Contains(pictureExts, ext) {
+			datadir.Move(from, filepath.Join(to, "map"+ext))
+		}
+	}
+	os.Remove(old) // only once it is empty
+	if d, ok := tileDir(dataDir, world); ok {
+		for _, f := range []string{gasFile, loadoutFile} {
+			datadir.Move(filepath.Join(dataDir, f), filepath.Join(d, f))
+		}
+	}
 }
 
 // mapList serves GET /api/mod/maps: the maps with a picture in the data folder.
@@ -89,13 +167,13 @@ func mapList(dataDir string) http.HandlerFunc {
 }
 
 // A map's picture can be sliced into tiles (satmap does it,
-// github.com/MowMdown/satmap): maps/<world>/<level>/<column>_<row>.jpg and
-// maps/<world>/tiles.json. Level 0 is the whole map in one tile, each level
+// github.com/MowMdown/satmap): <world>/<level>/<column>_<row>.jpg and
+// <world>/tiles.json in the data folder. Level 0 is the whole map in one tile, each level
 // after it twice the detail; the page draws only the tiles in view from
 // the least detailed level that is sharp enough. ReCON only lists and
 // serves them.
 
-// tileInfo is maps/<world>/tiles.json, as satmap writes it.
+// tileInfo is <world>/tiles.json, as satmap writes it.
 type tileInfo struct {
 	Px     int    `json:"px"`     // the picture's width and height
 	Tile   int    `json:"tile"`   // a tile's width and height (those on the east and south edges can be narrower)
@@ -107,15 +185,20 @@ var tileFile = regexp.MustCompile(`^\d{1,4}_\d{1,4}\.(jpg|jpeg|png|webp)$`)
 
 var tileLevel = regexp.MustCompile(`^\d{1,2}$`)
 
+// ownFolders are the data folder's folders that are not a map's.
+var ownFolders = map[string]bool{"databases": true, "steamtables": true, "icons": true, "@recon": true}
+
+// tileDir is a map's folder in the data folder, <world> (lowercase); false
+// when world can't be one (empty, a path, or one of ownFolders).
 func tileDir(dataDir, world string) (string, bool) {
 	world = strings.ToLower(world)
-	if dataDir == "" || world == "" || strings.ContainsAny(world, `/\.`) {
+	if dataDir == "" || world == "" || strings.ContainsAny(world, `/\.`) || ownFolders[world] {
 		return "", false
 	}
-	return filepath.Join(dataDir, "maps", world), true
+	return filepath.Join(dataDir, world), true
 }
 
-// mapTileList answers GET /api/mod/map/{world}/tiles: maps/<world>/tiles.json
+// mapTileList answers GET /api/mod/map/{world}/tiles: <world>/tiles.json
 // ("px", "tile", "levels", "ext") and a "version" for the tiles' URLs, 404
 // when there are no tiles.
 func mapTileList(dataDir string) http.HandlerFunc {
@@ -177,7 +260,7 @@ func mapTile(dataDir string) http.HandlerFunc {
 // as the mod reported) and where on the picture they really were (u from
 // its west edge, v from its north edge, each 0 to 1). The page works out
 // from them where the picture lies: one point shifts it, two far apart set
-// its size too. ReCON keeps them in maps/<world>/calibration.json, next to
+// its size too. ReCON keeps them in <world>/calibration.json, next to
 // the map's tiles (satmap leaves it there when it slices the map again).
 
 const calFile = "calibration.json"
@@ -227,7 +310,7 @@ func setCalibration(dataDir string) http.HandlerFunc {
 			return
 		}
 		if err := saveCalibration(dir, body.Points); err != nil {
-			fail(w, http.StatusInternalServerError, "saving the calibration: "+err.Error()+" (is ReCON's maps folder writable?)")
+			fail(w, http.StatusInternalServerError, "saving the calibration: "+err.Error()+" (is the map's folder writable?)")
 			return
 		}
 		if body.Points == nil {
@@ -300,24 +383,21 @@ func saveCalibration(dir string, pts []CalPoint) error {
 	return os.Rename(tmp, p)
 }
 
-// mapImage serves a picture of a map from dataDir/maps (404 when there is
+// mapImage serves a map's whole picture, <world>/map.jpg (404 when there is
 // none: the page then draws the grid alone).
 func mapImage(dataDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		world := strings.ToLower(r.PathValue("world"))
-		if dataDir == "" || world == "" || strings.ContainsAny(world, "/\\.") {
+		d, ok := tileDir(dataDir, r.PathValue("world"))
+		p := ""
+		if ok {
+			p = mapPicture(d)
+		}
+		if p == "" {
 			http.NotFound(w, r)
 			return
 		}
-		for _, ext := range []string{".jpg", ".jpeg", ".png", ".webp"} {
-			p := filepath.Join(dataDir, "maps", world+ext)
-			if st, err := os.Stat(p); err == nil && !st.IsDir() {
-				w.Header().Set("Cache-Control", "max-age=300")
-				http.ServeFile(w, r, p)
-				return
-			}
-		}
-		http.NotFound(w, r)
+		w.Header().Set("Cache-Control", "max-age=300")
+		http.ServeFile(w, r, p)
 	}
 }
 

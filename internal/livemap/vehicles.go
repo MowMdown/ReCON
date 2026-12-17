@@ -234,12 +234,12 @@ func CatalogClass(class string, now time.Time) (CatalogItem, bool) {
 	return CatalogItem{}, false
 }
 
-// dataDir is ReCON's data folder (Start sets it); each map's file is in
-// its maps folder.
+// dataDir is ReCON's data folder (Start sets it); each map's files are in
+// its own folder, <data>/<world>.
 var dataDir string
 
 func vehicleFilePath(world string) string {
-	return filepath.Join(dataDir, "maps", strings.ToLower(world), "vehicles.json")
+	return filepath.Join(dataDir, strings.ToLower(world), "vehicles.json")
 }
 
 // maybeWriteVehicleFile writes the map's first vehicles.json once the mod

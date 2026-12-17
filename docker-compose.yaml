@@ -13,7 +13,6 @@ services:
       RCON_HOST: 10.0.1.40
       RCON_PORT: "2305"
       RCON_PASSWORD: ${RCON_PASSWORD1}
-      DB_PATH: /data/players.db
       STEAM_API_KEY: ${STEAM_API_KEY}
       STEAM_SEARCH_MODE: "auto"
       STEAM_SEARCH_CORES: "4"
@@ -45,7 +44,6 @@ services:
       RCON_HOST: 10.0.1.40
       RCON_PORT: "2309"
       RCON_PASSWORD: ${RCON_PASSWORD2}
-      DB_PATH: /data/players.db
       STEAM_API_KEY: ${STEAM_API_KEY}
       STEAM_SEARCH_MODE: "auto"
       STEAM_SEARCH_CORES: "4"
@@ -77,7 +75,6 @@ services:
       RCON_HOST: 10.0.1.40
       RCON_PORT: "2313"
       RCON_PASSWORD: ${RCON_PASSWORD3}
-      DB_PATH: /data/players.db
       STEAM_API_KEY: ${STEAM_API_KEY}
       STEAM_SEARCH_MODE: "auto"
       STEAM_SEARCH_CORES: "4"

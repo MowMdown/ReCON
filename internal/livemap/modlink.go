@@ -175,6 +175,7 @@ func Sync(req SyncRequest, now time.Time) (SyncReply, error) {
 	state.Lock()
 	if w := strings.ToLower(req.World); w != "" && w != state.lastWorld {
 		state.lastWorld, saveWorld = w, w
+		mapWorld.Store(w)
 	}
 	fresh := state.lastSync.IsZero() || now.Sub(state.lastSync) > staleAfter
 	if fresh {
