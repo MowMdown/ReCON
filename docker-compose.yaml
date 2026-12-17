@@ -25,8 +25,9 @@ services:
       # SERVER_TIME: "2000/8/31/06/00"
       # SERVER_LATITUDE: "45"
     volumes:
-      - /mnt/user/appdata/recon/deerisle:/data
-      - /mnt/user/appdata/recon/maps:/data/maps     # shared map pictures, tiles and calibration: maps/<world>/
+      - /mnt/user/appdata/recon/servers/deerisle:/data       # databases/ and @ReCON/
+      - /mnt/user/appdata/recon/deerisle:/data/deerisle     # the map's tiles and files, shared
+      - /mnt/user/appdata/recon/steamtables:/data/steamtables:ro
     ports:
       - "9996:8080"
 
@@ -56,8 +57,9 @@ services:
       # SERVER_TIME: "2000/8/31/06/00"
       # SERVER_LATITUDE: "45"
     volumes:
-      - /mnt/user/appdata/recon/namalsk:/data
-      - /mnt/user/appdata/recon/maps:/data/maps     # shared map pictures, tiles and calibration: maps/<world>/
+      - /mnt/user/appdata/recon/servers/namalsk:/data       # databases/ and @ReCON/
+      - /mnt/user/appdata/recon/namalsk:/data/namalsk     # the map's tiles and files, shared
+      - /mnt/user/appdata/recon/steamtables:/data/steamtables:ro
     ports:
       - "9997:8080"
 
@@ -87,8 +89,9 @@ services:
       # SERVER_TIME: "2000/8/31/06/00"
       # SERVER_LATITUDE: "45"
     volumes:
-      - /mnt/user/appdata/recon/nasdara:/data
-      - /mnt/user/appdata/recon/maps:/data/maps     # shared map pictures, tiles and calibration: maps/<world>/
+      - /mnt/user/appdata/recon/servers/nasdara:/data       # databases/ and @ReCON/
+      - /mnt/user/appdata/recon/nasdara:/data/nasdara     # the map's tiles and files, shared
+      - /mnt/user/appdata/recon/steamtables:/data/steamtables:ro
     ports:
       - "9998:8080"
 
