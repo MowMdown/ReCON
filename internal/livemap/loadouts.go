@@ -1,6 +1,7 @@
 package livemap
 
-// loadouts.go is deathmatch's loadouts: loadouts.json in the data folder,
+// loadouts.go is deathmatch's loadouts: loadouts.json in the map's folder
+// (<data>/<world>),
 // numbered slots each with a name and the items given (in the mod's item
 // shape). An admin can edit the file by hand (ReCON reads it again when it
 // changes) or use the Live Map's Loadouts tab: copy an online player's
@@ -93,26 +94,30 @@ var ld struct {
 	mod   time.Time
 	err   string
 	tried bool
+	path  string // the file they were read from (each map has its own)
 }
 
-func loadoutPath() string { return filepath.Join(dataDir, loadoutFile) }
+func loadoutPath() string { return worldFile(loadoutFile) }
 
 // loadoutsNow is loadouts.json (slot: loadout), read again when the file
 // changes, and what is wrong with it ("": nothing) (ld locked).
 func loadoutsNow() (map[string]DMLoadout, string) {
-	fi, err := os.Stat(loadoutPath())
+	if p := loadoutPath(); p != ld.path {
+		ld.path, ld.tried = p, false // another map: read its own
+	}
+	fi, err := os.Stat(ld.path)
 	if err != nil {
 		if !ld.tried || ld.err == "" {
-			log.Printf("deathmatch: no %s in the data folder; players keep their own gear", loadoutFile)
+			log.Printf("deathmatch: no %s in the map's folder; players keep their own gear", loadoutFile)
 		}
-		ld.m, ld.err, ld.mod, ld.tried = nil, "no "+loadoutFile+" in the data folder yet", time.Time{}, true
+		ld.m, ld.err, ld.mod, ld.tried = nil, "no "+loadoutFile+" in the map's folder yet", time.Time{}, true
 		return nil, ld.err
 	}
 	if ld.tried && fi.ModTime().Equal(ld.mod) {
 		return ld.m, ld.err
 	}
 	ld.tried, ld.mod = true, fi.ModTime()
-	b, err := os.ReadFile(loadoutPath())
+	b, err := os.ReadFile(ld.path)
 	var raw map[string]loadFileSlot
 	if err == nil {
 		err = json.Unmarshal(b, &raw)
@@ -204,11 +209,18 @@ func writeLoadouts(m map[string]DMLoadout) error {
 	if err != nil {
 		return err
 	}
-	tmp := loadoutPath() + ".tmp"
+	p := loadoutPath()
+	if p == "" {
+		return errNoMap
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
+	}
+	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, loadoutPath()); err != nil {
+	if err := os.Rename(tmp, p); err != nil {
 		os.Remove(tmp)
 		return err
 	}

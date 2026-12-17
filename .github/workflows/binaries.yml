@@ -7,7 +7,7 @@
 #
 # Each holds the program and the @ReCON mod named in recon-mod.version. Run
 # it from the folder it's unpacked to: the database and settings go in a
-# data folder next to it (DB_PATH moves them), and @ReCON is copied there
+# data folder next to it (DATA_DIR moves it), and @ReCON is copied there
 # for the game server. Docker is built by docker-image.yml.
 #
 # Releases whose tag doesn't start with "v" are skipped.

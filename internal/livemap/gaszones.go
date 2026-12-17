@@ -1,7 +1,7 @@
 package livemap
 
 // gaszones.go is the gas zones placed from the Live Map: kept in
-// gaszones.json in the data folder, sent to the mod (gasZone), and placed
+// gaszones.json in the map's folder (<data>/<world>), sent to the mod (gasZone), and placed
 // again when the mod's world events stop showing one (a server restart
 // doesn't keep them). Removing one drops it from the file. A zone tied to
 // a game mode arena is up only while that arena is being played: when the
@@ -87,18 +87,21 @@ var gas struct {
 	groups   []GasGroup
 	zones    []GasZone
 	loaded   bool
+	world    string               // the map they were read for
 	sent     map[string]time.Time // tag: when gasZone was last queued
 	sentWant map[string]bool      // tag: whether that was gasZone (true) or gasZoneRemove
 }
 
-func gasPath() string { return filepath.Join(dataDir, gasFile) }
+func gasPath() string { return worldFile(gasFile) }
 
-// gasLoad reads gaszones.json once (gas locked).
+// gasLoad reads the map's gaszones.json once, and again when the map
+// changes (gas locked).
 func gasLoad() {
-	if gas.loaded {
+	w := worldNow()
+	if gas.loaded && gas.world == w {
 		return
 	}
-	gas.loaded, gas.sent, gas.sentWant = true, map[string]time.Time{}, map[string]bool{}
+	gas.loaded, gas.world, gas.sent, gas.sentWant = true, w, map[string]time.Time{}, map[string]bool{}
 	b, err := os.ReadFile(gasPath())
 	var f gasFileData
 	if err == nil {
@@ -116,11 +119,18 @@ func gasSave() error {
 	if err != nil {
 		return err
 	}
-	tmp := gasPath() + ".tmp"
+	p := gasPath()
+	if p == "" {
+		return errNoMap
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
+	}
+	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, gasPath())
+	return os.Rename(tmp, p)
 }
 
 // GasZones is the gas zones ReCON placed, each marked Up when the mod's

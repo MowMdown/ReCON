@@ -100,7 +100,7 @@ RCON_HOST=192.168.1.10 RCON_PORT=2305 RCON_PASSWORD=secret ./recon
 $env:RCON_HOST="192.168.1.10"; $env:RCON_PORT="2305"; $env:RCON_PASSWORD="secret"; .\recon.exe
 ```
 
-The database and settings go in a `data` folder next to the program (`DB_PATH` moves them), and the bundled `@ReCON` is copied there for the game server. To update, unpack the new download over the old one; `data` is kept. On macOS, if it's blocked as from an unidentified developer, run `xattr -d com.apple.quarantine recon` once.
+The database and settings go in a `data` folder next to the program (`DATA_DIR` moves it), and the bundled `@ReCON` is copied there for the game server. To update, unpack the new download over the old one; `data` is kept. On macOS, if it's blocked as from an unidentified developer, run `xattr -d com.apple.quarantine recon` once.
 
 ### With recon-mod
 
@@ -134,7 +134,7 @@ Everything is set with environment variables.
 | `RCON_HOST`             | `127.0.0.1`        | IP or hostname of the DayZ server |
 | `RCON_PORT`             | `2306`             | BattlEye RCON UDP port (`RConPort` in `BEServer_x64.cfg`) |
 | `LISTEN_ADDR`           | `:8080`            | Address the web server listens on inside the container |
-| `DB_PATH`               | `/data/players.db` | The SQLite database: players, sessions, IPs, chat, notes, roles, permanent bans, flows and settings (timed bans and RCON Settings are kept in memory only) |
+| `DATA_DIR`              | `/data`            | ReCON's data folder (see below). Its `databases/players.db` is the SQLite database: players, sessions, IPs, chat, notes, roles, permanent bans, flows and settings (timed bans and RCON Settings are kept in memory only) |
 | `TZ`                    | `UTC`              | Time zone for flow schedules and the times shown, e.g. `America/New_York` |
 | `STEAM_API_KEY`         | none               | Turns on the full Steam Profile tab. Free at [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey) |
 | `STEAM_SEARCH_MODE`     | `manual`           | How SteamIDs the steam2guid table can't answer are searched for (the table, if you have one, is always read first, as soon as a player joins). `manual`: when you press **Search Steam ID**. `auto`: by itself, in one search for everyone waiting, starting 60s after the first join (+30s per join, at most 3 minutes or 15 players). Either way a search covers every player still missing a SteamID |
@@ -142,7 +142,8 @@ Everything is set with environment variables.
 | `STEAM_SEARCH_PRIORITY` | `medium`           | How much of each core it uses: `low` 33%, `medium` 66%, `high` 99% |
 | `MAXMIND_ACCOUNT_ID`    | none               | With `MAXMIND_LICENSE_KEY`, turns on the country flags next to IPs (below). Both are on your free [MaxMind](https://www.maxmind.com/en/geolite2/signup) account's *Manage License Keys* page |
 | `MAXMIND_LICENSE_KEY`   | none               | MaxMind license key, for downloading the GeoLite2-City database |
-| `GEOIP_DIR`             | the folder `DB_PATH` is in | Where `GeoLite2-City.mmdb` is kept |
+| `GEOIP_DIR`             | the data folder's `databases` | Where `GeoLite2-City.mmdb` is kept |
+| `STEAM_TABLE_DIR`       | the data folder's `steamtables` | Where steam2guid tables (`steam2guid-*.bin`) are read from |
 | `QUERY_PORT`            | `27016`            | The server's Steam query port (`steamQueryPort` in `serverDZ.cfg`), for the Server Info page. The query goes to the RCON host (`RCON_HOST`, or RCON Settings) |
 | `SERVER_TIME`           | `SystemTime`       | Your `serverTime` from `serverDZ.cfg`: `2000/8/31/06/00` (YYYY/MM/DD/HH/MM) or `SystemTime`. Its date and the map's latitude give sunrise and sunset on the Server Info page |
 | `SERVER_LATITUDE`       | the map's (45 when unknown) | The map's latitude in degrees north, for sunrise and sunset on a map ReCON doesn't know (it knows Chernarus) |
@@ -150,6 +151,27 @@ Everything is set with environment variables.
 `RCON_HOST`, `RCON_PORT` and `RCON_PASSWORD` are the defaults: **Settings** on the Players page can override any of them without editing `docker-compose.yaml` (see below).
 
 Mount `/data` as a volume, or everything ReCON has recorded is lost when the container is recreated. The container runs as UID 99 / GID 100, so the data folder must be writable by that user.
+
+The data folder:
+
+```
+data/
+├── databases/        players.db, GeoLite2-City.mmdb
+├── steamtables/      steam2guid-*.bin
+├── icons/            icons.json and the item icons
+├── @ReCON/           recon-mod, to copy to the game server
+└── <world>/          one per map (chernarusplus, enoch, namalsk, ...)
+    ├── tiles.json, 0/, 1/, ...   the map's tiles
+    ├── map.jpg       the whole map picture (or .png, .webp)
+    ├── calibration.json
+    ├── locations.json
+    ├── vehicles.json
+    ├── areaflags.map loot tiers
+    ├── gaszones.json
+    └── loadouts.json
+```
+
+ReCON moves files from where older versions kept them (`players.db`, `GeoLite2-City.mmdb` and `steam2guid-*.bin` at the top, `maps/<world>/`, `maps/<world>.jpg`, and `gaszones.json` and `loadouts.json` at the top, into the last map's folder) when it starts, and logs each move. A file already in its new place is left alone. A `DB_PATH` from an older setup is read as `DATA_DIR`, its folder.
 
 ---
 
@@ -303,13 +325,13 @@ The last action and its result show at the bottom of the dialog. **Open in Playe
 
 #### Map pictures
 
-The picture and grid don't need the mod: while it isn't connected the page shows the map it last reported (ReCON remembers it, across restarts), or, before it ever has, the only map picture in the data folder. The page draws a 1 km grid with the map's coordinates; to draw the terrain under it, put the map's picture in the data folder's `maps` folder (with Docker, the `maps` folder next to the database): `maps/<world>.jpg` (or `.png`, `.webp`; square, north up) and its tiles, `maps/<world>/`. `<world>` is the world name the mod reports (`chernarusplus`, `enoch`, `sakhal`, `namalsk`, ...). The pictures come from the game's or the map mod's files, so they can't be shared: [satmap](https://github.com/MowMdown/satmap) makes them from your own copy of the game. Use one only if you have the right to: many DayZ map images online belong to their makers.
+The picture and grid don't need the mod: while it isn't connected the page shows the map it last reported (ReCON remembers it, across restarts), or, before it ever has, the only map picture in the data folder. The page draws a 1 km grid with the map's coordinates; to draw the terrain under it, put the map's tiles in its folder in the data folder, `<world>/`, or a whole picture, `<world>/map.jpg` (or `.png`, `.webp`; square, north up). `<world>` is the world name the mod reports (`chernarusplus`, `enoch`, `sakhal`, `namalsk`, ...). The pictures come from the game's or the map mod's files, so they can't be shared: [satmap](https://github.com/MowMdown/satmap) makes them from your own copy of the game. Use one only if you have the right to: many DayZ map images online belong to their makers.
 
-The tiles are levels: `maps/<world>/0/` is the whole map in one tile, each level after it has twice the columns and rows (`<column>_<row>.jpg`, column 0 at the west edge, row 0 at the north) and the last has the picture's own pixels; `maps/<world>/tiles.json` (`px`, `tile`, `levels`, `ext`) describes them. Whatever the zoom, the page loads only the few tiles in view, from the least detailed level sharp enough, and draws a coarser one under any still loading. When there are tiles it never loads `maps/<world>.jpg`: a big whole picture (15360 px is about 1 GB once a browser decodes it) can crash the page, on a phone especially.
+The tiles are levels: `<world>/0/` is the whole map in one tile, each level after it has twice the columns and rows (`<column>_<row>.jpg`, column 0 at the west edge, row 0 at the north) and the last has the picture's own pixels; `<world>/tiles.json` (`px`, `tile`, `levels`, `ext`) describes them. Whatever the zoom, the page loads only the few tiles in view, from the least detailed level sharp enough, and draws a coarser one under any still loading. When there are tiles it never loads `<world>/map.jpg`: a big whole picture (15360 px is about 1 GB once a browser decodes it) can crash the page, on a phone especially.
 
-**Place names.** The first time the mod sends a map's place names, ReCON writes them to `maps/<world>/locations.json` (one place a line) and from then on shows that file: change a name or type, delete a line to hide a place, add a line to name one. ReCON never rewrites it; delete it to have it made again from the game. Names have the first letter of each word capitalized.
+**Place names.** The first time the mod sends a map's place names, ReCON writes them to `<world>/locations.json` (one place a line) and from then on shows that file: change a name or type, delete a line to hide a place, add a line to name one. ReCON never rewrites it; delete it to have it made again from the game. Names have the first letter of each word capitalized.
 
-**Calibrating.** If players aren't drawn where they are on the picture, calibrate it: stand somewhere you can pick out on the picture (a crossroads, a pier), open your own dialog (click your arrow, then **Info**), click **Calibrate** on the mini-map and click where you really are. One point moves the picture; do it again at a second spot 1 km or more away (the farther the better, such as across the map) and it is resized too. Calibrating near a point replaces it, and **Reset** (shown while calibrating) forgets them. The points are saved in `maps/<world>/calibration.json`, so the `maps` folder must be writable by ReCON (user 1001 in the container; don't mount it `:ro`). Re-slicing the map with satmap keeps the file, and it still fits: the points are where on the picture, not which tile. With several servers sharing one `maps` folder, each calibrates its own map. A picture within 2% of the map's size is taken as 1 px a meter from the map's north-west corner until it is calibrated (Deer Isle's picture is 16512 px for its 16384 m), any other is stretched over the whole map.
+**Calibrating.** If players aren't drawn where they are on the picture, calibrate it: stand somewhere you can pick out on the picture (a crossroads, a pier), open your own dialog (click your arrow, then **Info**), click **Calibrate** on the mini-map and click where you really are. One point moves the picture; do it again at a second spot 1 km or more away (the farther the better, such as across the map) and it is resized too. Calibrating near a point replaces it, and **Reset** (shown while calibrating) forgets them. The points are saved in `<world>/calibration.json`, so the map's folder must be writable by ReCON (user 1001 in the container; don't mount it `:ro`). Re-slicing the map with satmap keeps the file, and it still fits: the points are where on the picture, not which tile. With several servers sharing a map's folder, the calibration is shared too. A picture within 2% of the map's size is taken as 1 px a meter from the map's north-west corner until it is calibrated (Deer Isle's picture is 16512 px for its 16384 m), any other is stretched over the whole map.
 
 The HUD colors and thresholds for health, blood, water, food and temperature are DayZ's, from its scripts (Bohemia Interactive, [DayZ Public License](https://www.bohemia.net/en/licenses/dayz-public-license-dpl)).
 ---
@@ -512,7 +534,7 @@ Players type these in game chat. They start with `!` because DayZ drops chat mes
 - Every mod and admin online is told about each kick, ban and warning. With **Announce** on, everyone is told.
 - **Warnings:** each `!warning` is sent to the player with its reason and adds one to their warnings. Warnings are counted per visit: they start again at 0 when the player leaves. The warning that reaches the threshold (**Warnings until**, 2 by default, 1 or more) is followed 5 seconds later by a kick or a permanent ban with that warning's reason, whichever the **Kick / Ban** setting next to it says at that moment, and the count starts again.
 - Only a command that works gets a reply. A typo or a missing permission is silently ignored, though the line still appears in the player's chat history. Exceptions: a command cooling down tells the player how long is left, and the vehicle commands say why they couldn't spawn one.
-- **Vehicles** (`!car olga black`) come from the map's `maps/<map>/vehicles.json` in ReCON's data folder: category (`car`, `truck`, `boat`, `vehicle`), then a short name, then colors, each naming a class:
+- **Vehicles** (`!car olga black`) come from the map's `<world>/vehicles.json` in ReCON's data folder: category (`car`, `truck`, `boat`, `vehicle`), then a short name, then colors, each naming a class:
 
   ```json
   {"car": {"olga": {"default": "CivilianSedan", "black": "CivilianSedan_Black"}}}

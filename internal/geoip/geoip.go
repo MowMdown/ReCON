@@ -3,8 +3,8 @@
 // Players page, and its city and map location, for the map in Details' IPs
 // tab.
 //
-// The database is GeoLite2-City.mmdb in GEOIP_DIR (default the folder
-// players.db is in, so /data). With MAXMIND_ACCOUNT_ID and
+// The database is GeoLite2-City.mmdb in GEOIP_DIR (default the data
+// folder's databases, so /data/databases). With MAXMIND_ACCOUNT_ID and
 // MAXMIND_LICENSE_KEY set, ReCON downloads it when it is missing or older
 // than refreshAfter, and checks again every checkEvery; MaxMind updates it
 // twice a week. Without them nothing is downloaded: a database already in the
@@ -60,8 +60,8 @@ type Config struct {
 	Dir, AccountID, LicenseKey string
 }
 
-// ConfigFromEnv reads GEOIP_DIR (default dbDir, the folder players.db is
-// in), MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY.
+// ConfigFromEnv reads GEOIP_DIR (default dbDir, the data folder's
+// databases), MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY.
 func ConfigFromEnv(dbDir string) Config {
 	c := Config{
 		Dir:        strings.TrimSpace(os.Getenv("GEOIP_DIR")),

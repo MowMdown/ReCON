@@ -9,7 +9,7 @@
 //	recon -i                interactive console
 //
 // Settings come from the environment: RCON_HOST, RCON_PORT, RCON_PASSWORD,
-// DB_PATH, LISTEN_ADDR, TZ, the STEAM_* and MAXMIND_* variables and GEOIP_DIR
+// DATA_DIR, LISTEN_ADDR, TZ, the STEAM_* and MAXMIND_* variables and GEOIP_DIR
 // (see the README).
 package main
 
@@ -23,6 +23,7 @@ import (
 	"syscall"
 
 	"github.com/MowMdown/ReCON/internal/battleye"
+	"github.com/MowMdown/ReCON/internal/datadir"
 	"github.com/MowMdown/ReCON/internal/flows"
 	"github.com/MowMdown/ReCON/internal/game"
 	"github.com/MowMdown/ReCON/internal/geoip"
@@ -42,25 +43,52 @@ func environmentOrDefault(key, def string) string {
 	return def
 }
 
-// defaultDBPath is /data/players.db in the image (or wherever /data exists),
-// else data/players.db next to the program (a release download).
-func defaultDBPath() string {
+// dataDirectory is ReCON's data folder: DATA_DIR; else the folder of an
+// older DB_PATH (<folder>/players.db); else /data in the image (or wherever
+// /data exists), or data next to the program (a release download).
+func dataDirectory() string {
+	if d := os.Getenv("DATA_DIR"); d != "" {
+		return d
+	}
+	if p := os.Getenv("DB_PATH"); p != "" {
+		log.Printf("DB_PATH is replaced by DATA_DIR: using %s as the data folder", filepath.Dir(p))
+		return filepath.Dir(p)
+	}
 	if fi, err := os.Stat("/data"); err == nil && fi.IsDir() {
-		return "/data/players.db"
+		return "/data"
 	}
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Join(filepath.Dir(exe), "data")
 		if err := os.MkdirAll(dir, 0o755); err == nil {
-			return filepath.Join(dir, "players.db")
+			return dir
 		}
 	}
-	return "/data/players.db"
+	return "/data"
+}
+
+// moveDatabases moves what older versions kept at the top of the data
+// folder: players.db (with SQLite's -wal and -shm) and the GeoLite2
+// databases into databases/, steam2guid tables into steamtables/.
+func moveDatabases(dir string) {
+	db := filepath.Join(dir, "databases")
+	if datadir.Move(filepath.Join(dir, "players.db"), filepath.Join(db, "players.db")) {
+		for _, n := range []string{"players.db-wal", "players.db-shm"} {
+			datadir.Move(filepath.Join(dir, n), filepath.Join(db, n))
+		}
+	}
+	for _, n := range []string{geoip.FileName, "GeoLite2-Country.mmdb"} { // and the one older versions downloaded
+		datadir.Move(filepath.Join(dir, n), filepath.Join(db, n))
+	}
+	tables, _ := filepath.Glob(filepath.Join(dir, "steam2guid-*.bin"))
+	for _, p := range tables {
+		datadir.Move(p, filepath.Join(dir, "steamtables", filepath.Base(p)))
+	}
 }
 
 // main wires everything together:
-//  1. Opens the player database (DB_PATH, default /data/players.db, or
-//     data/players.db next to the program outside the image) and
-//     hands it to every package that uses it.
+//  1. Opens the player database (databases/players.db in the data folder:
+//     DATA_DIR, default /data, or data next to the program outside the
+//     image) and hands it to every package that uses it.
 //  2. Works out where the game server's RCON is: the environment's
 //     RCON_HOST, RCON_PORT and RCON_PASSWORD (game.Settings).
 //  3. If command-line args were given, runs CLI mode and returns.
@@ -69,9 +97,13 @@ func defaultDBPath() string {
 //     scheduler, the server watch, the GeoIP database (country flags) and
 //     the Steam query poller (Server Info), and serves HTTP forever.
 func main() {
-	dbPath := environmentOrDefault("DB_PATH", defaultDBPath())
-	os.Setenv("DB_PATH", dbPath) // so every package finds the same data folder
-	db, err := store.OpenPlayerDatabase(dbPath)
+	dataDir := dataDirectory()
+	os.Setenv("DATA_DIR", dataDir) // so every package finds the same data folder
+	moveDatabases(dataDir)
+	if err := os.MkdirAll(filepath.Join(dataDir, "databases"), 0o755); err != nil {
+		log.Fatalf("failed to create the databases folder: %v", err)
+	}
+	db, err := store.OpenPlayerDatabase(filepath.Join(dataDir, "databases", "players.db"))
 	if err != nil {
 		log.Fatalf("failed to initialize database: %v", err)
 	}
@@ -94,7 +126,6 @@ func main() {
 	}
 	// The recon-mod this ReCON needs, into the data folder for the admin to
 	// copy to the game server (from the image, or a release download's @ReCON).
-	dataDir := filepath.Dir(dbPath)
 	if written, v, err := modbundle.Install(modbundle.BundleDir(), dataDir); err != nil {
 		log.Printf("writing recon-mod to %s: %v", filepath.Join(dataDir, "@ReCON"), err)
 	} else if written {
@@ -119,11 +150,11 @@ func main() {
 	// The player tracker hands players who finished joining to the join
 	// flows, and every new session to the SteamID lookup.
 	game.SetPlayerHooks(flows.StartJoinFlows, steam.PlayerJoined)
-	game.StartChatRecorder()                               // chat history from the console log
-	game.StartTracker()                                    // sessions from the console log
-	game.RefreshBanExpiry()                                // when the next timed ban runs out
-	game.StartWatch()                                      // keeps RCON logged in, polls players and bans
-	geoip.Start(geoip.ConfigFromEnv(filepath.Dir(dbPath))) // country flags next to IPs
+	game.StartChatRecorder()                                              // chat history from the console log
+	game.StartTracker()                                                   // sessions from the console log
+	game.RefreshBanExpiry()                                               // when the next timed ban runs out
+	game.StartWatch()                                                     // keeps RCON logged in, polls players and bans
+	geoip.Start(geoip.ConfigFromEnv(filepath.Join(dataDir, "databases"))) // country flags next to IPs
 	// The Steam query goes to the same host as RCON, whatever RCON Settings
 	// say now.
 	serverinfo.SetHostSource(func() string {

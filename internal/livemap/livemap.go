@@ -69,8 +69,8 @@ type Host struct {
 	Page func(files fs.FS, name string) http.HandlerFunc
 	// SetGameDate gives Server Info the in-game date ("2026/11/20/14/05").
 	SetGameDate func(func() (string, bool))
-	// DataDir is ReCON's data folder; a picture of a map in its maps
-	// folder (maps/chernarusplus.jpg) is drawn under the Live Map's grid.
+	// DataDir is ReCON's data folder; a map's tiles or picture in its
+	// folder (chernarusplus/) are drawn under the Live Map's grid.
 	DataDir string
 	// Kick and Ban are PvE mode's kick and ban (a ban reaches an offline
 	// player too; minutes 0 is permanent).
@@ -114,6 +114,7 @@ func Start(h Host) error {
 	keySource, saveSteamID = h.RCONPassword, h.SaveSteamID
 	pve.kick, pve.ban = h.Kick, h.Ban
 	dataDir = h.DataDir
+	moveOldMaps(dataDir, worldNow())
 
 	page, err := fs.Sub(templateFiles, "templates")
 	if err != nil {
@@ -131,10 +132,10 @@ func Start(h Host) error {
 	h.AddRoute("GET /live/static/live.css", css) // the page's CSS and JS, each joined into one file
 	h.AddRoute("GET /live/static/live.js", js)
 	h.AddRoute("GET /api/mod/maps", mapList(h.DataDir))                            // the maps with a picture in the data folder
-	h.AddRoute("GET /api/mod/map/{world}", mapImage(h.DataDir))                    // maps/<world>.jpg|png|webp from the data folder
-	h.AddRoute("GET /api/mod/map/{world}/tiles", mapTileList(h.DataDir))           // maps/<world>/tiles.json: the tiles' levels and size
-	h.AddRoute("GET /api/mod/map/{world}/tile/{level}/{file}", mapTile(h.DataDir)) // one of them: maps/<world>/<level>/<column>_<row>.jpg
-	h.AddRoute("GET /api/mod/map/{world}/calibration", calibration(h.DataDir))     // maps/<world>/calibration.json: {"points"}
+	h.AddRoute("GET /api/mod/map/{world}", mapImage(h.DataDir))                    // <world>/map.jpg|png|webp from the data folder
+	h.AddRoute("GET /api/mod/map/{world}/tiles", mapTileList(h.DataDir))           // <world>/tiles.json: the tiles' levels and size
+	h.AddRoute("GET /api/mod/map/{world}/tile/{level}/{file}", mapTile(h.DataDir)) // one of them: <world>/<level>/<column>_<row>.jpg
+	h.AddRoute("GET /api/mod/map/{world}/calibration", calibration(h.DataDir))     // <world>/calibration.json: {"points"}
 	h.AddRoute("POST /api/mod/map/{world}/calibration", setCalibration(h.DataDir)) // {"points"}: set them (none: not calibrated)
 	h.AddRoute("GET /api/mod/icons", iconList(h.DataDir))                          // icons/icons.json: each item class's icon, 404 when there are none
 	h.AddRoute("GET /api/mod/icon/{file}", iconImage(h.DataDir))                   // one icon: icons/<name>.png
@@ -157,28 +158,28 @@ func Start(h Host) error {
 	h.AddRoute("GET /api/mod/placed/{id}", handleModPlacedOne)                     // one, with what is in it (?ask=1)
 	h.AddRoute("GET /api/mod/predators", handleModPredators)                       // bears, wolves and guard dogs
 	h.AddRoute("GET /api/mod/tiers", handleModTiers)
-	h.AddRoute("GET /api/mod/places", handleModPlaces)                    // the map's place names
-	h.AddRoute("GET /api/mod/deaths", handleModDeaths)                    // every death in the last ?hours=
-	h.AddRoute("GET /api/mod/vehicles/{id}", handleModVehicle)            // one, with its damage zones, parts and cargo
-	h.AddRoute("GET /api/mod/items", handleModItems)                      // every item the server can spawn
-	h.AddRoute("GET /api/mod/players", handleModPlayers)                  // every online player's live state, the weather
-	h.AddRoute("GET /api/mod/players/{guid}", handleModPlayer)            // one player's live state, kills, commands
-	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction)  // Actions
-	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)            // WorldActions
-	h.AddRoute("GET /api/mod/players/{guid}/activity", handleModActivity) // their trail, events and stats (?hours=)
-	h.AddRoute("GET /api/mod/cleanup/{id}", handleModCleanup)             // a cleanup's status and what its search found
-	h.AddRoute("GET /api/mod/settings", handleModSettings)                // server-wide settings: {"raidAlerts"}
-	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)            // set them
-	h.AddRoute("GET /api/mod/pve", handlePvE)                             // PvE mode's settings
-	h.AddRoute("POST /api/mod/pve", handlePvESet)                         // replace them
-	h.AddRoute("GET /api/mod/notices", handleNotices)                     // the players' popups: each kind, and what's set
-	h.AddRoute("POST /api/mod/notices", handleNoticesSet)                 // change some
-	h.AddRoute("GET /api/mod/gm", handleGM)                               // the deathmatch in play
-	h.AddRoute("POST /api/mod/gm/next", handleGMNext)                     // end the match (or the break) now
-	h.AddRoute("GET /api/mod/loadouts", handleLoadouts)                   // deathmatch's loadouts (loadouts.json)
-	h.AddRoute("PUT /api/mod/loadouts/{slot}", handleLoadoutSave)         // save one ({name, items, from})
-	h.AddRoute("DELETE /api/mod/loadouts/{slot}", handleLoadoutDelete)    // remove one
-	h.AddRoute("POST /api/mod/loadouts/{slot}/copy", handleLoadoutCopy)   // an online player's inventory as that slot ({guid, name})
+	h.AddRoute("GET /api/mod/places", handleModPlaces)                           // the map's place names
+	h.AddRoute("GET /api/mod/deaths", handleModDeaths)                           // every death in the last ?hours=
+	h.AddRoute("GET /api/mod/vehicles/{id}", handleModVehicle)                   // one, with its damage zones, parts and cargo
+	h.AddRoute("GET /api/mod/items", handleModItems)                             // every item the server can spawn
+	h.AddRoute("GET /api/mod/players", handleModPlayers)                         // every online player's live state, the weather
+	h.AddRoute("GET /api/mod/players/{guid}", handleModPlayer)                   // one player's live state, kills, commands
+	h.AddRoute("POST /api/mod/players/{guid}/{action}", handleModAction)         // Actions
+	h.AddRoute("POST /api/mod/world/{action}", handleModWorld)                   // WorldActions
+	h.AddRoute("GET /api/mod/players/{guid}/activity", handleModActivity)        // their trail, events and stats (?hours=)
+	h.AddRoute("GET /api/mod/cleanup/{id}", handleModCleanup)                    // a cleanup's status and what its search found
+	h.AddRoute("GET /api/mod/settings", handleModSettings)                       // server-wide settings: {"raidAlerts"}
+	h.AddRoute("POST /api/mod/settings", handleModSettingsSet)                   // set them
+	h.AddRoute("GET /api/mod/pve", handlePvE)                                    // PvE mode's settings
+	h.AddRoute("POST /api/mod/pve", handlePvESet)                                // replace them
+	h.AddRoute("GET /api/mod/notices", handleNotices)                            // the players' popups: each kind, and what's set
+	h.AddRoute("POST /api/mod/notices", handleNoticesSet)                        // change some
+	h.AddRoute("GET /api/mod/gm", handleGM)                                      // the deathmatch in play
+	h.AddRoute("POST /api/mod/gm/next", handleGMNext)                            // end the match (or the break) now
+	h.AddRoute("GET /api/mod/loadouts", handleLoadouts)                          // deathmatch's loadouts (loadouts.json)
+	h.AddRoute("PUT /api/mod/loadouts/{slot}", handleLoadoutSave)                // save one ({name, items, from})
+	h.AddRoute("DELETE /api/mod/loadouts/{slot}", handleLoadoutDelete)           // remove one
+	h.AddRoute("POST /api/mod/loadouts/{slot}/copy", handleLoadoutCopy)          // an online player's inventory as that slot ({guid, name})
 	h.AddRoute("POST /api/mod/players/{guid}/loadout/{slot}", handleGiveLoadout) // replace what they have with a loadout
 	if h.AddNavLink != nil {
 		h.AddNavLink("live", "Live Map", "/live")

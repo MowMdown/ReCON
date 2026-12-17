@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"path/filepath"
+	"os"
 	"time"
 
 	"github.com/MowMdown/ReCON/internal/battleye"
@@ -34,7 +34,7 @@ func init() {
 			AddQuiet:    web.AddQuiet,
 			Page:        web.AddonPage,
 			SetGameDate: web.SetGameDate,
-			DataDir:     filepath.Dir(environmentOrDefault("DB_PATH", defaultDBPath())),
+			DataDir:     os.Getenv("DATA_DIR"),
 			Kick: func(guid, reason string) error {
 				p, ok := game.PlayerByGUID(guid)
 				if !ok {
