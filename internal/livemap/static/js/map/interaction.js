@@ -429,7 +429,7 @@ function cleanupCat(f) {
 		case 'zombie': return 'infected';
 		case 'vehicle': case 'animal': return f.kind;
 		case 'base': case 'tent': case 'storage': case 'trap': return 'placed';
-		case 'item': { const it = catalogBy[f.type]; return it && ['weapon', 'magazine', 'ammo', 'clothing', 'item'].includes(it.kind) ? it.kind : ''; }
+		case 'item': { const it = catalogBy[f.type]; return it && ['weapon', 'magazine', 'ammo', 'clothing', 'food', 'tool', 'explosive', 'building', 'container', 'item'].includes(it.kind) ? it.kind : ''; }
 	}
 	return '';
 }

@@ -123,7 +123,7 @@ type Vehicle struct {
 type CatalogItem struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
-	Kind string `json:"kind"` // weapon, magazine, ammo, clothing, vehicle, animal or item
+	Kind string `json:"kind"` // weapon, magazine, ammo, clothing, food, tool, explosive, building, container, vehicle, animal, infected or item
 	// What fits where, from the item's config (recon-mod 1.1.0 on; none for
 	// vehicles, animals and infected).
 	Slots   []string `json:"slots,omitempty"`   // the slots it can go in

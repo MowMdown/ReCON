@@ -227,7 +227,7 @@ document.getElementById('miniFollow').addEventListener('click', () => { mini.fol
 
 let catalog = null, catalogBy = {}, spSel = null;
 
-const KIND_TEXT = { weapon: 'Weapon', magazine: 'Magazine', ammo: 'Ammo', clothing: 'Clothing', vehicle: 'Vehicle', animal: 'Animal', infected: 'Infected', item: 'Item' };
+const KIND_TEXT = { weapon: 'Weapon', magazine: 'Magazine', ammo: 'Ammo', clothing: 'Clothing', food: 'Food & drink', tool: 'Tool', explosive: 'Explosive', building: 'Base building', container: 'Container', vehicle: 'Vehicle', animal: 'Animal', infected: 'Infected', item: 'Item' };
 
 function catName(it) { return it.name && it.name[0] !== '$' ? it.name : item(it.type); }
 
