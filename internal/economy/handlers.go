@@ -189,7 +189,7 @@ func importHandler(s *Store) http.HandlerFunc {
 		}
 		files := r.MultipartForm.File["files"]
 		if len(files) == 0 {
-			economyError(w, http.StatusBadRequest, errors.New("select XML files or one ZIP archive"))
+			economyError(w, http.StatusBadRequest, errors.New("select XML or JSON files, or one ZIP archive"))
 			return
 		}
 		var got []Imported
@@ -236,7 +236,7 @@ func importHandler(s *Store) http.HandlerFunc {
 			if inStorage(name) {
 				continue
 			}
-			if name == "" || !strings.EqualFold(path.Ext(name), ".xml") {
+			if name == "" || !editable(name) {
 				economyError(w, http.StatusBadRequest, fmt.Errorf("unsupported filename %q", header.Filename))
 				return
 			}
@@ -353,7 +353,7 @@ func missionRoot(entries []*zip.File) string {
 	return ""
 }
 
-// importZip imports the XML files in a ZIP of a mission folder. Files over
+// importZip imports the XML and JSON files in a ZIP of a mission folder. Files over
 // the size limit (Deer Isle's mapgroupcluster*.xml are 3-5 MiB) are skipped
 // and named, not fatal, so a whole mission ZIP still imports.
 func importZip(data []byte) ([]Imported, []string, error) {
@@ -366,7 +366,7 @@ func importZip(data []byte) ([]Imported, []string, error) {
 	var skipped []string
 	total := 0 // unpacked bytes kept, capped so a ZIP bomb can't fill memory
 	for _, entry := range reader.File {
-		if entry.FileInfo().IsDir() || !strings.EqualFold(path.Ext(entry.Name), ".xml") {
+		if entry.FileInfo().IsDir() || !editable(entry.Name) {
 			continue
 		}
 		raw := strings.ReplaceAll(entry.Name, "\\", "/")
@@ -406,7 +406,7 @@ func importZip(data []byte) ([]Imported, []string, error) {
 		imported = append(imported, Imported{name, string(content)})
 	}
 	if len(imported) == 0 && len(skipped) == 0 {
-		return nil, nil, errors.New("ZIP contains no XML files")
+		return nil, nil, errors.New("ZIP contains no XML or JSON files")
 	}
 	return imported, skipped, nil
 }
@@ -426,10 +426,10 @@ func exportHandler(s *Store) http.HandlerFunc {
 			economyError(w, http.StatusNotFound, errors.New("there are no changed files to export"))
 			return
 		}
-		// Nothing broken goes out: every file must be valid XML.
+		// Nothing broken goes out: every file must parse (XML or JSON).
 		var broken []string
 		for _, item := range files {
-			if _, err := ParseXML(item.Content); err != nil {
+			if err := checkContent(item.Path, item.Content); err != nil {
 				broken = append(broken, item.Path+": "+err.Error())
 			}
 		}

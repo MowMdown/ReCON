@@ -13,12 +13,16 @@
 #modeBtn { min-width: 5.5em; }
 .eco-side button, .eco-side button span { text-transform: none !important; }
 .eco-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-.eco-side { flex: 1 1 200px; max-width: 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
-	position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; }
-/* Narrow: the list wraps above the table, so it must scroll away with the page
-   instead of sticking over the table (200px list + 24px gap + 560px main). */
-.eco-layout { container-type: inline-size; }
-@container (max-width: 783px) { .eco-side { position: static; max-height: none; max-width: none; } }
+.eco-side { flex: 1 1 200px; max-width: 280px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* Wide: the two columns fill the window below the toolbar (--eco-top, set by
+   fitLayout) and each scrolls on its own; the page itself doesn't. Narrow
+   (200px list + 24px gap + 560px main + the body's margins): the list wraps
+   above the table and the page scrolls as usual. */
+@media (min-width: 832px) {
+	.eco-layout { flex-wrap: nowrap; align-items: stretch; height: calc(100dvh - var(--eco-top, 160px) - 24px); min-height: 360px; }
+	.eco-side, .eco-main { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+	.eco-main { padding-right: 4px; }
+}
 .eco-side .tkids { display: flex; flex-direction: column; gap: 2px; padding-left: 14px; margin-bottom: 4px; }
 .eco-side .tkids button { min-height: 34px; padding: 6px 10px; font-size: 13px; }
 .eco-side .tnode .tw { width: 12px; flex: none; color: #888; font-size: 11px; }
@@ -75,6 +79,7 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 .eco-table { overflow-x: auto; border: 1px solid #333; border-radius: 6px; }
 .eco-table table { min-width: 620px; table-layout: auto; }
 .eco-table tbody tr:hover td { background: #1b1b1b; }
+.eco-table tbody tr[data-i] { cursor: pointer; }
 .eco-table tr.sel td { background: #1d2533; }
 /* Status (Edited, Check) is 150px wide. On a wide screen the Items list's
    other columns keep set widths too, so the room comes out of Item. */
@@ -123,7 +128,7 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 .eco-detail .sg-group { border: 1px solid #333; border-radius: 6px; padding: 12px; gap: 8px; }
 .eco-detail .sg-group legend { padding: 0 6px; margin: 0; }
 .eco-detail .sg-items { display: flex; flex-direction: column; gap: 6px; }
-.eco-detail .sg-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ccc; }
+.eco-detail .sg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #ccc; }
 .eco-detail .sg-row input { margin: 0; padding: 6px 8px; min-width: 0; }
 .eco-detail .sg-row button { margin: 0; }
 .eco-detail input.pct { width: 88px; flex: none; text-align: left; }
@@ -144,6 +149,71 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 .gl-in span { font-size: 13px; color: #aaa; min-width: 28px; }
 .gl-was { grid-column: 2; color: #8ab4f8 !important; font-size: 12px !important; }
 .gl-was:empty { display: none; }
+/* Settings screens: rows with several labeled fields, sub-headings, lists of spots. */
+.sf-body { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+.gl-row.wide { grid-template-columns: minmax(0, 1fr) auto; }
+.gl-row.wide .gl-was { grid-column: 1 / -1; }
+/* Many fields (months, wetness levels): under the label, in a grid. */
+.gl-row.stack { grid-template-columns: minmax(0, 1fr); }
+.gl-row.stack .gl-in.multi { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.gl-row.stack .mi input { width: 100%; }
+.gl-in.multi { flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.mi { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #aaa; }
+.gl-in input[type=number] { width: 96px; }
+.gl-in input.wide { width: min(460px, 60vw); }
+.gl-sub.first { border-top: 0; }
+/* Headings: group title, then its note, then sub-headings, then rows. */
+.gl-group h2 { display: flex; justify-content: space-between; align-items: center; font-size: 17px; }
+.gl-hint { margin-top: -6px; padding: 0 16px 12px; font-size: 13px; color: #aaa; }
+.gl-sub { padding: 18px 16px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8ab4f8; border-top: 1px solid #333; }
+.gl-sub + .gl-row { border-top: 0; }
+.sf-body .gl-row b { font-size: 14px; font-weight: 600; }
+.gl-in.multi > span { align-self: flex-end; padding-bottom: 10px; }
+.gl-del { margin: 0; font-size: 13px; }
+.warn-box { border-color: #fdd663; color: #fdd663; }
+.sp-lists { display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 12px; }
+.sp-list summary { cursor: pointer; padding: 6px 0; } .sp-list summary small { color: #aaa; }
+.sp-list table { width: auto; margin: 4px 0 8px; } .sp-list td { padding: 2px 8px 2px 0; } .sp-list td input { margin: 0; width: 110px; }
+.eco-table .ctr { text-align: center; }
+.sg-nested { flex-basis: 100%; color: #aaa; font-size: 12px; }
+.map-tab { display: flex; flex-direction: column; gap: 10px; }
+.map-tab .emap { height: calc(100dvh - var(--eco-top, 120px) - 150px); min-height: 360px; }
+/* The Layers menu, as on the Live Map. */
+.emap .ovwrap { position: relative; }
+.emap .ovbtn { padding: 4px 10px; font-size: 12px; }
+.emap .ovmenu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 2; min-width: 260px; display: flex; flex-direction: column; gap: 2px; padding: 5px; overflow-y: auto; overscroll-behavior: contain;
+	background: #1a1a1a; border: 1px solid #333; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.emap .ovmenu[hidden] { display: none; }
+.emap .ovmenu button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; text-align: left; white-space: nowrap; border-color: transparent; background: transparent; padding: 5px 8px; font-size: 13px; }
+.emap .ovmenu button::before { content: ''; flex: none; width: 11px; height: 11px; border: 1px solid #555; border-radius: 3px; }
+.emap .ovmenu button.on::before { background: #e0e0e0; border-color: #e0e0e0; box-shadow: inset 0 0 0 2px #1a1a1a; }
+.emap .ovmenu button:hover { background: #383838; }
+.emap .ovmenu button small { margin-left: auto; color: #999; }
+.emap .ovmenu button.ovhead::before { content: '\25B8'; width: 11px; height: auto; border: 0; border-radius: 0; background: none; box-shadow: none; color: #999; font-size: 11px; line-height: 1; text-align: center; }
+.emap .ovmenu button.ovhead.open::before { content: '\25BE'; }
+.emap .ovmenu .ovsub { display: flex; flex-direction: column; gap: 1px; padding-left: 18px; } .emap .ovmenu .ovsub[hidden] { display: none; }
+.emap .ovmenu .ovsub button { padding: 3px 8px; font-size: 12px; }
+.emap .ovmenu .ovpair { display: flex; gap: 2px; } .emap .ovmenu .ovpair button::before { display: none; }
+.emap .ovmenu .tsw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+/* The Live Map's cursors: a chevron pointer over the map, the grab hand only while dragging,
+   a crosshair in a circle over anything that can be clicked. */
+.emap .leaflet-container.leaflet-grab, .emap.leaflet-container.leaflet-grab { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 3L20 9.5L12 12L9.5 20Z' fill='%23fff' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 3 3, default; }
+.emap.leaflet-dragging .leaflet-grab, .emap.leaflet-dragging .leaflet-grab .leaflet-interactive { cursor: grabbing; }
+.emap .leaflet-interactive, .emap .leaflet-interactive * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='3.2'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Cpath d='M12 2v20M2 12h20'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff' stroke-width='1.4'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3Cpath d='M12 2v20M2 12h20'/%3E%3C/g%3E%3C/svg%3E") 12 12, crosshair; }
+.emap.leaflet-dragging .leaflet-interactive, .emap.leaflet-dragging .leaflet-interactive * { cursor: grabbing; }
+.emap .gridlbl span { display: inline-block; white-space: nowrap; font-size: 10.5px; line-height: 1.3; padding: 1px 5px; color: #ddd; background: rgba(17, 17, 17, 0.8); border: 1px solid #555; border-radius: 4px; }
+.emap .gridlbl.rgt span { transform: translateX(-100%); }
+.emap-btns { display: flex; gap: 6px; } .emap-btns button { padding: 4px 10px; font-size: 12px; }
+#mapBox.full { position: fixed; inset: 0; z-index: 900; background: #15171c; }
+#mapBox.full .emap { height: 100% !important; min-height: 0; border: none; border-radius: 0; }
+.emap-note { background: rgba(21, 23, 28, 0.85); color: #ccc; font-size: 12px; padding: 4px 8px; border-radius: 6px; }
+.emap { height: 380px; border: 1px solid #333; border-radius: 8px; background: #15171c; overflow: hidden; }
+.emap .leaflet-container, .emap.leaflet-container { background: #15171c; }
+.emk { position: relative; } .emk svg { display: block; overflow: visible; }
+.emk b { position: absolute; left: 13px; top: 0; font: 600 11px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; white-space: nowrap; }
+.flash { animation: flash 1.2s ease-out; } @keyframes flash { from { background: rgba(253, 214, 99, 0.35); } to { background: transparent; } }
+.xml-ed { width: 100%; min-height: 50vh; box-sizing: border-box; margin: 0; padding: 10px; resize: vertical; font: 13px/20px ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre; tab-size: 4;
+	background: #141414; color: var(--color-text, #eee); border: 1px solid #333; border-radius: 6px; }
 .pro { border: 1px solid #333; border-radius: 6px; background: #161616; display: flex; flex-direction: column; min-width: 0; }
 .pro-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 0 12px; border-bottom: 1px solid #333; }
 .tabs { display: flex; }
@@ -167,6 +237,13 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 .problems .where { color: #aaa; font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
 .problems p { margin: 0; padding: 16px 12px; color: #aaa; }
 .pro-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid #333; font-size: 12px; color: #aaa; }
+.busy { position: fixed; inset: 0; z-index: 2100; display: flex; align-items: center; justify-content: center; background: #000a; }
+.busy-card { min-width: 300px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 28px; border: 1px solid #555; border-radius: 10px; background: var(--color-surface, #222); }
+.busy-card small { color: #aaa; font-size: 13px; min-height: 1em; }
+.busy-bar { width: 100%; height: 8px; border-radius: 4px; background: #333; overflow: hidden; }
+.busy-bar > div { height: 100%; width: 0; background: #8ab4f8; transition: width .15s; }
+.spin { width: 32px; height: 32px; border: 3px solid #444; border-top-color: #8ab4f8; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .dropzone { position: fixed; inset: 12px; z-index: 2000; display: flex; align-items: center; justify-content: center; pointer-events: none;
 	border: 3px dashed #8ab4f8; border-radius: 12px; background: #111d; }
 .dropzone[hidden] { display: none; }
@@ -196,6 +273,8 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 #helpDlg p, #helpDlg li { font-size: 13px; line-height: 1.6; color: #ccc; }
 #helpDlg p { margin: 0 0 8px; }
 #helpDlg .helppane > p:last-child { margin-top: 8px; }
+#gpDoc details { border-top: 1px solid #333; padding: 6px 0; } #gpDoc summary { cursor: pointer; font-weight: 600; } #gpDoc summary code { font-weight: 400; color: #888; font-size: 12px; }
+#gpDoc dl { margin: 6px 0 0; } #gpDoc dt code { font-size: 12px; } #gpDoc dd { margin: 0 0 6px 14px; color: #bbb; }
 @media (max-width: 600px) {
 	#helpDlg dl { grid-template-columns: 1fr; gap: 2px; }
 	#helpDlg dd { margin-bottom: 8px; }
@@ -210,7 +289,9 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 	<div>
 		<button type="button" id="modeBtn" title="Switch between Easy and Pro (raw XML)">Easy</button>
 		<button type="button" id="importBtn">Import</button>
-		<input id="importFiles" type="file" accept=".xml,.zip,application/xml,application/zip" multiple hidden>
+		<input id="importFiles" type="file" accept=".xml,.json,.zip,application/xml,application/json,application/zip" multiple hidden>
+		<button type="button" id="importDirBtn" title="Pick the mission folder. Your browser asks to confirm; dragging the folder onto the page doesn't.">Import folder</button>
+		<input id="importDir" type="file" webkitdirectory hidden>
 		<button type="button" id="downloadBtn" title="A ZIP of the changed files to copy into the server's mission folder">Export</button>
 		<button type="button" id="unloadBtn" title="Remove the imported files from ReCON">Unload</button>
 		<button type="button" id="helpBtn" aria-haspopup="dialog">Help</button>
@@ -220,6 +301,8 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 	<span id="wsLine">Loading the economy workspace…</span>
 	<span id="msgLine" aria-live="polite"></span>
 </div>
+<div id="busy" class="busy" hidden role="status" aria-live="polite"><div class="busy-card"><div class="spin" aria-hidden="true"></div><b id="busyLabel"></b>
+	<div id="busyBar" class="busy-bar" hidden><div id="busyFill"></div></div><small id="busyNote"></small></div></div>
 <div id="dropZone" class="dropzone" hidden><div>Drop to import<small>XML files, a ZIP, or the mission folder</small></div></div>
 <div class="eco-layout">
 	<aside class="eco-side" id="side"></aside>
@@ -235,13 +318,19 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 		<button type="button" role="tab" id="htab-spawn" aria-controls="hpan-spawn" data-help="spawn">Spawn gear</button>
 		<button type="button" role="tab" id="htab-world" aria-controls="hpan-world" data-help="world">World settings</button>
 		<button type="button" role="tab" id="htab-areas" aria-controls="hpan-areas" data-help="areas">Map areas</button>
+		<button type="button" role="tab" id="htab-weather" aria-controls="hpan-weather" data-help="weather">Weather</button>
+		<button type="button" role="tab" id="htab-persist" aria-controls="hpan-persist" data-help="persist">Persistence</button>
+		<button type="button" role="tab" id="htab-spawns" aria-controls="hpan-spawns" data-help="spawns">Spawn points</button>
+		<button type="button" role="tab" id="htab-messages" aria-controls="hpan-messages" data-help="messages">Messages</button>
+		<button type="button" role="tab" id="htab-ignore" aria-controls="hpan-ignore" data-help="ignore">Ignored items</button>
+		<button type="button" role="tab" id="htab-gameplay" aria-controls="hpan-gameplay" data-help="gameplay">Gameplay</button>
 	</div>
 	<div class="helppanes">
 		<div role="tabpanel" class="helppane" id="hpan-start" aria-labelledby="htab-start" hidden>
 			<p>DayZ's Central Economy (CE) keeps the world stocked: it counts every item and spawns more when there are too few. These files tell it what, how many and where.</p>
 			<ol>
-				<li><b>Import</b> your mission's XML files, or a ZIP of the mission folder. A whole mission replaces the files loaded before; single files replace just those. <b>Unload</b> removes them all.</li>
-				<li><b>Edit</b> in Easy (forms) or Pro (the raw XML). Both change the same files.</li>
+				<li><b>Import</b> XML files or a ZIP, or <b>Import folder</b> for the whole mission folder. A whole mission replaces the files loaded before; single files replace just those. <b>Unload</b> removes them all.</li>
+				<li><b>Edit</b> in Easy (forms) or Pro (the raw XML). Both change the same files. In a popup, <b>XML</b> shows that entry's XML to edit.</li>
 				<li>Press <b>Save</b> to keep your edits in ReCON until it restarts. Nothing on the server changes.</li>
 				<li><b>Export</b> gives you a ZIP of the changed files, in their mission folders.</li>
 				<li><b>Copy them into the server's mission folder</b>, replacing the old ones. Keep a copy of the old files if you might want them back.</li>
@@ -258,6 +347,7 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 				<dt>Spawn priority <code>cost</code></dt><dd>Its place in the spawn queue. 100 is normal; leave it unless you have a reason.</dd>
 				<dt>Quantity <code>quantmin / quantmax</code></dt><dd>How full it spawns, in percent: rounds in a magazine, water in a bottle. -1 uses the default.</dd>
 				<dt>Category <code>category</code></dt><dd>The kind of item. Spawn points in buildings take only some categories.</dd>
+				<dt>Tags <code>tag</code></dt><dd>Where it sits: floor, shelves, ground. Some maps (Namalsk) use tags for the kinds of places instead.</dd>
 				<dt>Spawn places <code>usage</code></dt><dd>Kinds of buildings and areas it appears in: Military, Police, Town… None means any.</dd>
 				<dt>Loot Tiers <code>value</code></dt><dd>Map zones, usually Tier 1 on the coast up to Tier 4 inland. None means any. Some maps have more; see them on the Live Map under Layers › Loot Tiers.</dd>
 				<dt>Lying on the map <code>count_in_map</code></dt><dd>Items on the ground or in buildings count toward the amount.</dd>
@@ -310,6 +400,52 @@ html[data-theme]:not([data-theme="default"]) .chips.az { --az-bg: var(--color-su
 			</dl>
 			<p>An event spawns only at its spots when it's set to fixed spots in Events.</p>
 		</div>
+		<div role="tabpanel" class="helppane" id="hpan-weather" aria-labelledby="htab-weather" hidden>
+			<p>The weather, from <code>cfgweather.xml</code>.</p>
+			<dl>
+				<dt>Use this file <code>enable</code></dt><dd>Off: the server ignores the file and makes its own weather.</dd>
+				<dt>Ignore saved weather <code>reset</code></dt><dd>On: start from these settings, not the weather saved at shutdown.</dd>
+				<dt>At server start <code>current</code></dt><dd>The value it heads for, seconds to get there, seconds it stays.</dd>
+				<dt>Range, change time, change size</dt><dd>How low and high it goes, how long a change takes, how far one moves it.</dd>
+				<dt>Needs clouds <code>thresholds</code></dt><dd>Rain or snow only falls while clouds are in this range.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" class="helppane" id="hpan-persist" aria-labelledby="htab-persist" hidden>
+			<p>What the server keeps between restarts, from <code>db/economy.xml</code>.</p>
+			<dl>
+				<dt>Spawn at start <code>init</code></dt><dd>Placed when the server starts.</dd>
+				<dt>Load saved <code>load</code></dt><dd>Brought back from the last save.</dd>
+				<dt>Respawn <code>respawn</code></dt><dd>Replaced over time.</dd>
+				<dt>Save <code>save</code></dt><dd>Kept across restarts.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" class="helppane" id="hpan-spawns" aria-labelledby="htab-spawns" hidden>
+			<p>Where players start, from <code>cfgplayerspawnpoints.xml</code>.</p>
+			<dl>
+				<dt>New characters, Server hoppers <code>fresh, hop</code></dt><dd>Each has its own settings and spots.</dd>
+				<dt>Distances</dt><dd>How far a spot must be from infected, players and buildings.</dd>
+				<dt>Groups <code>group_params</code></dt><dd>Spots are used a group at a time, switching after the lifetime or uses.</dd>
+				<dt>Spots <code>pos</code></dt><dd>Meters east (x) and north (z). Add or remove them in each list.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" class="helppane" id="hpan-messages" aria-labelledby="htab-messages" hidden>
+			<p>Messages to players, from <code>db/messages.xml</code>.</p>
+			<dl>
+				<dt>Show on join <code>onconnect</code></dt><dd>Each player sees it as they join.</dd>
+				<dt>First shown after, repeat every <code>delay, repeat</code></dt><dd>Minutes; repeat 0 shows it once.</dd>
+				<dt>Countdown <code>deadline</code></dt><dd>Minutes; <code>#tmin</code> in the text shows the time left.</dd>
+				<dt>Shut down at zero <code>shutdown</code></dt><dd>The server shuts down when the countdown ends.</dd>
+			</dl>
+		</div>
+		<div role="tabpanel" class="helppane" id="hpan-ignore" aria-labelledby="htab-ignore" hidden>
+			<p>Items the CE doesn&#39;t manage, from <code>cfgignorelist.xml</code>: it won&#39;t spawn or count them.</p>
+		</div>
+		<div role="tabpanel" class="helppane" id="hpan-gameplay" aria-labelledby="htab-gameplay" hidden>
+			<p>Gameplay rules, from <code>cfggameplay.json</code>: base damage, stamina, building checks, the map, temperatures.</p>
+			<p>The server reads it only if <code>serverDZ.cfg</code> has <code>enableCfgGameplayFile = 1;</code></p>
+			<p>Every setting, from the game's scripts:</p>
+			<div id="gpDoc"></div>
+		</div>
 	</div>
 	<div class="buttons"><button type="button" id="helpClose">Close</button></div>
 </dialog>
@@ -337,13 +473,15 @@ function msg(text, kind) { const el = $('msgLine'); el.textContent = text || '';
 const S = {
 	files: [], docs: {}, mode: store('mode') === 'pro' ? 'pro' : 'easy',
 	section: store('section') || 'items', proFile: store('proFile') || '', proTab: 'editor',
-	sel: null, cat: 'all', letter: '', q: '', shown: 200, problems: [], downloaded: false,
+	sel: null, cat: 'all', letter: '', q: '', problems: [], downloaded: false,
 	itab: 'qty', sec: {}, ev: { sel: null, kind: 'All', q: '' }, sg: { sel: null, q: '', shown: 200, cat: 'all', letter: '' }, gl: { tab: 'all' }, ma: { sel: null, q: '' },
-	fileFilter: null, focus: null, jumpTo: null, closedDirs: new Set((store('closedDirs') || '').split('|').filter(Boolean)),
+	fileFilter: null, focus: null, jumpTo: null, closedDirs: new Set(['db', 'env', '/']), // Pro mode's folders start shut
 };
 const SECTIONS = [
 	['items', 'Items', 'types.xml'], ['events', 'Events', 'events.xml'], ['spawn', 'Spawn gear', 'cfgspawnabletypes'],
-	['globals', 'World settings', 'globals.xml'], ['areas', 'Map areas', 'cfgeventspawns'],
+	['globals', 'World settings', 'globals.xml'], ['areas', 'Map areas', 'cfgeventspawns'], ['weather', 'Weather', 'cfgweather.xml'],
+	['persist', 'Persistence', 'economy.xml'], ['spawns', 'Spawn points', 'cfgplayerspawnpoints.xml'], ['messages', 'Messages', 'messages.xml'], ['ignore', 'Ignored items', 'cfgignorelist.xml'],
+	['gameplay', 'Gameplay', 'cfggameplay.json'], ['map', 'Map', 'spots on the map'],
 ];
 const has = p => S.files.some(f => f.path === p);
 // resetCaches drops what the Easy sections read, to read the files again.
@@ -356,9 +494,11 @@ const anyDirty = () => Object.values(S.docs).some(d => d.dirty);
 function parseDoc(text) {
 	const bom = text.charCodeAt(0) === 0xfeff ? '﻿' : '';
 	const body = bom ? text.slice(1) : text;
-	const decl = (body.match(/^\s*<\?xml[^>]*\?>[ \t]*\r?\n?/) || [''])[0];
+	// The declaration, with any comments before it (Namalsk's cfgweather.xml
+	// has one; DayZ reads it, a browser won't), kept as text.
+	const decl = (body.match(/^\s*(?:<!--[\s\S]*?-->\s*)*<\?xml[^>]*\?>[ \t]*\r?\n?/) || [''])[0];
 	const tail = (body.match(/\s*$/) || [''])[0];
-	const dom = new DOMParser().parseFromString(body, 'application/xml');
+	const dom = new DOMParser().parseFromString(body.slice(decl.length), 'application/xml');
 	const err = dom.getElementsByTagName('parsererror')[0];
 	if (err) throw new Error((err.textContent || 'not valid XML').split('\n').filter(Boolean).slice(0, 2).join(' '));
 	return { dom, bom, decl, tail };
@@ -486,11 +626,20 @@ function renderTop() {
 
 // ---- Layout: side list and main area ----------------------------------------
 function render() {
+	if (!SECTIONS.some(x => x[0] === S.section)) S.section = 'items'; // a saved section that's gone
 	renderTop();
 	renderSide();
 	closeSheet();
 	if (!S.files.length) { $('main').innerHTML = '<div class="eco-empty">Import your mission\'s economy files to start: the XML files from <b>db/</b> and the mission folder, or a ZIP of the whole mission folder. XML files over 100 MiB are skipped.</div>'; return; }
+	$('main').oninput = $('main').onclick = null; // the settings screens' handlers
 	if (S.mode === 'pro') return renderPro();
+	if (S.section === 'weather') return renderWeather();
+	if (S.section === 'persist') return renderPersist();
+	if (S.section === 'spawns') return renderSpawns();
+	if (S.section === 'messages') return renderMessages();
+	if (S.section === 'ignore') return renderIgnore();
+	if (S.section === 'gameplay') return renderGameplay();
+	if (S.section === 'map') return renderMap();
 	if (S.section === 'events') return renderEvents();
 	if (S.section === 'spawn') return renderSpawn();
 	if (S.section === 'globals') return renderGlobals();
@@ -506,8 +655,10 @@ function renderSide() {
 	if (S.mode === 'easy') {
 		const sf = S.secFiles || {};
 		// With no file picked, every file of the open section is lit (all show).
-		const list = SECTIONS.map(([k]) => (sf[k] || []).map(p => file(p, p, 'data-sec="' + k + '" data-ff="' + esc(p) + '"', S.section === k && (!S.fileFilter || S.fileFilter === p))).join('')).join('');
-		side.innerHTML = '<span class="label">Mission files</span>' + (list || '<span class="none">' + (S.secFiles ? 'None yet' : '…') + '</span>');
+		let list = SECTIONS.map(([k]) => (sf[k] || []).map(p => file(p, p, 'data-sec="' + k + '" data-ff="' + esc(p) + '"', S.section === k && (!S.fileFilter || S.fileFilter === p))).join('')).join('');
+		const canMap = has('cfgeventspawns.xml') || has('cfgplayerspawnpoints.xml');
+		side.innerHTML = '<span class="label">Mission files</span>' + (list || '<span class="none">' + (S.secFiles ? 'None yet' : '…') + '</span>') +
+			(canMap ? '<span class="label">Views</span><button type="button" data-sec="map"' + (S.section === 'map' ? ' class="on"' : '') + '><span>Map</span><small>event spots, spawn points</small></button>' : '');
 		if (!S.secFiles) sectionFiles().then(() => { if (S.mode === 'easy') renderSide(); });
 		return;
 	}
@@ -526,7 +677,10 @@ async function sectionFiles() {
 	if (S.secFiles) return S.secFiles;
 	const sf = {
 		items: await typeFiles(), events: await ceFilesOfType('events', ['db/events.xml']), spawn: await ceFilesOfType('spawnabletypes', ['cfgspawnabletypes.xml']),
-		globals: ['db/globals.xml'].filter(has), areas: ['cfgeventspawns.xml'].filter(has),
+		globals: ['db/globals.xml'].filter(has), areas: ['cfgeventspawns.xml'].filter(has), weather: ['cfgweather.xml'].filter(has),
+		persist: ['db/economy.xml'].filter(has), spawns: ['cfgplayerspawnpoints.xml'].filter(has), messages: ['db/messages.xml'].filter(has),
+		ignore: S.files.map(f => f.path).filter(p => p.toLowerCase() === 'cfgignorelist.xml'), // cfgIgnoreList.xml too (Deer Isle has both)
+		gameplay: ['cfggameplay.json'].filter(has),
 	};
 	S.secFiles = sf;
 	return sf;
@@ -534,8 +688,8 @@ async function sectionFiles() {
 $('side').addEventListener('click', e => {
 	const b = e.target.closest('button');
 	if (!b) return;
-	if (b.dataset.dir) { const d = b.dataset.dir; if (S.closedDirs.has(d)) S.closedDirs.delete(d); else S.closedDirs.add(d); store('closedDirs', [...S.closedDirs].join('|')); renderSide(); return; }
-	if (b.dataset.sec) { S.section = b.dataset.sec; S.fileFilter = b.dataset.ff || null; store('section', S.section); render(); }
+	if (b.dataset.dir) { const d = b.dataset.dir; if (S.closedDirs.has(d)) S.closedDirs.delete(d); else S.closedDirs.add(d); renderSide(); return; }
+	if (b.dataset.sec) { S.section = b.dataset.sec; S.fileFilter = b.dataset.ff || null; store('section', S.section); $('main').scrollTop = 0; render(); }
 	if (b.dataset.file) { syncProText(); S.proFile = b.dataset.file; store('proFile', S.proFile); S.problems = []; render(); }
 });
 
@@ -553,6 +707,7 @@ async function setMode(m) {
 		resetCaches();
 	} else {
 		for (const p in S.docs) docText(p);
+		S.closedDirs = new Set(['db', 'env', '/']);
 		if (S.focus && has(S.focus.file)) { S.proFile = S.focus.file; store('proFile', S.proFile); S.proTab = 'editor'; S.jumpTo = S.focus; }
 	}
 	S.mode = m; store('mode', m); msg('');
@@ -585,10 +740,10 @@ async function typeFiles() {
 // and the named groups of them (cfglimitsdefinitionuser.xml: Tier12 is
 // Tier1 + Tier2), which items name as <value user="Tier12"/>.
 async function limits() {
-	const L = { usage: [], value: [], category: [], usageUser: [], valueUser: [] };
+	const L = { usage: [], value: [], category: [], tag: [], usageUser: [], valueUser: [] };
 	const read = async p => { if (!has(p)) return null; try { await getDoc(p); return docTree(p).dom; } catch (e) { return null; } };
 	const base = await read('cfglimitsdefinition.xml');
-	if (base) for (const [list, tag] of [['usage', 'usageflags'], ['value', 'valueflags'], ['category', 'categories']])
+	if (base) for (const [list, tag] of [['usage', 'usageflags'], ['value', 'valueflags'], ['category', 'categories'], ['tag', 'tags']])
 		for (const g of base.getElementsByTagName(tag)) for (const c of g.children) { const n = c.getAttribute('name'); if (n && !L[list].includes(n)) L[list].push(n); }
 	const user = await read('cfglimitsdefinitionuser.xml');
 	if (user) for (const [list, tag, member] of [['usageUser', 'usageflags', 'usage'], ['valueUser', 'valueflags', 'value']])
@@ -692,8 +847,9 @@ async function loadItems() {
 		for (const el of kids(tree.dom.documentElement, 'type')) { const name = el.getAttribute('name') || ''; seen[name] = (seen[name] || 0) + 1; items.push({ el, file: p, name, tag: 'type', ord: seen[name] - 1 }); }
 	}
 	const L = await limits();
-	const seen = { usage: new Set(L.usage), value: new Set(L.value), category: new Set(L.category) };
+	const seen = { usage: new Set(L.usage), value: new Set(L.value), category: new Set(L.category), tag: new Set(L.tag) };
 	for (const it of items) {
+		for (const t of names(it.el, 'tag')) if (!seen.tag.has(t)) { seen.tag.add(t); L.tag.push(t); }
 		for (const u of names(it.el, 'usage')) if (!seen.usage.has(u)) { seen.usage.add(u); L.usage.push(u); }
 		for (const v of names(it.el, 'value')) if (!seen.value.has(v)) { seen.value.add(v); L.value.push(v); }
 		for (const [list, tag] of [['usageUser', 'usage'], ['valueUser', 'value']])
@@ -726,10 +882,10 @@ async function renderItems() {
 		letterChips('letterChips', S.letter) +
 		'<div class="eco-table"><table id="itemTable"><thead><tr><th>Item</th><th>Category</th><th class="num">On map</th><th class="num">Respawn below</th><th class="num">Despawn</th><th class="stat">Status</th><th></th></tr></thead>' +
 		'<tbody id="itemRows"></tbody></table></div><div class="eco-more" id="itemMore"></div>';
-	$('itemQ').addEventListener('input', e => { S.q = e.target.value; S.shown = 200; renderRows(); });
-	$('catPick').addEventListener('change', e => { S.cat = e.target.value; S.shown = 200; renderRows(); });
-	wireLetters('letterChips', l => { S.letter = l; S.shown = 200; renderRows(); });
-	$('itemRows').addEventListener('click', e => { const b = e.target.closest('button[data-edit]'); if (b) selectItem(+b.dataset.edit); });
+	$('itemQ').addEventListener('input', e => { S.q = e.target.value; renderRows(); });
+	$('catPick').addEventListener('change', e => { S.cat = e.target.value; renderRows(); });
+	wireLetters('letterChips', l => { S.letter = l; renderRows(); });
+	$('itemRows').addEventListener('click', e => { if (pickRow(e, S, data.items, patchRow)) renderDetail(); });
 	renderRows();
 	if (S.sel != null && data.items[S.sel] && $('entryDlg').open) renderDetail();
 }
@@ -775,21 +931,13 @@ function rowHTML(i) {
 		'<td>' + itemBadge(it) + '</td><td><button type="button" data-edit="' + i + '" aria-label="Edit ' + esc(it.name) + '">Edit</button></td></tr>';
 }
 function renderRows() {
-	const list = filteredItems(), shown = list.slice(0, S.shown);
-	$('itemRows').innerHTML = shown.map(rowHTML).join('') || '<tr><td colspan="7" style="color:#aaa">No items match.</td></tr>';
-	$('itemMore').innerHTML = 'Showing ' + shown.length + ' of ' + list.length + ' items' +
-		(list.length > shown.length ? ' <button type="button" id="moreBtn">Show more</button>' : '') + ' · press Edit to change an item';
-	const m = $('moreBtn'); if (m) m.onclick = () => { S.shown += 400; renderRows(); };
+	const list = filteredItems();
+	$('itemRows').innerHTML = list.map(rowHTML).join('') || '<tr><td colspan="7" style="color:#aaa">No items match.</td></tr>';
+	$('itemMore').textContent = list.length + (list.length === 1 ? ' item' : ' items') + ' · press Edit to change an item';
 }
 function patchRow(i) {
 	const tr = document.querySelector('#itemRows tr[data-i="' + i + '"]');
 	if (tr) tr.outerHTML = rowHTML(i);
-}
-function selectItem(i) {
-	const prev = S.sel; S.sel = i;
-	if (prev != null) patchRow(prev);
-	patchRow(i);
-	renderDetail();
 }
 // itemSummary is the item in five fixed lines (long ones are cut, full on hover).
 function itemSummary(it, L) {
@@ -797,7 +945,7 @@ function itemSummary(it, L) {
 	const grp = (list, n) => L[list].find(x => x.name === n) || { name: n, members: [] };
 	const where = expanded(it.el, 'usage', L.usageUser), tiers = expanded(it.el, 'value', L.valueUser).map(v => v.replace(/^Tier(\d+)$/, '$1'));
 	const rows = [['On the map', 'up to ' + num(it.el, 'nominal', 0)], ['Respawns below', String(num(it.el, 'min', 0))],
-		['Despawns after', hours(num(it.el, 'lifetime', 0))], ['Spawns in', where.length ? where.join(', ') : 'Any area'],
+		['Despawns after', hours(num(it.el, 'lifetime', 0))], ['Spawns in', where.length ? where.join(', ') : L.usage.length || !names(it.el, 'tag').length ? 'Any area' : names(it.el, 'tag').join(', ')],
 		['Tiers', tiers.length ? tiers.join(', ') : 'Any']];
 	return rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd title="' + esc(v) + '">' + esc(v) + '</dd>').join('');
 }
@@ -823,7 +971,7 @@ const ipane = k => '<div class="ipane" role="tabpanel" data-pane="' + k + '"' + 
 function renderDetail(it0, L0, after) {
 	const it = it0 || S.itemsCache.items[S.sel], el = it.el, L = L0 || S.itemsCache.L, o = origEl(it), det = $('detail');
 	const was = (tag, scale) => { if (!o) return ''; const a = num(o, tag, null), b = num(el, tag, null); return a !== b && a != null ? 'was ' + (Math.round(a / scale * 10) / 10) : ''; };
-	const usage = expanded(el, 'usage', L.usageUser), value = expanded(el, 'value', L.valueUser), flags = kid(el, 'flags');
+	const usage = expanded(el, 'usage', L.usageUser), value = expanded(el, 'value', L.valueUser), tags = names(el, 'tag'), flags = kid(el, 'flags');
 	const chip = (on, data, val, label) => '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" ' + data + '="' + esc(val) + '" title="' + esc(label) + '">' + esc(label) + '</button>';
 	focusOn(it);
 	openSheet(
@@ -837,11 +985,13 @@ function renderDetail(it0, L0, after) {
 			'<small data-was="' + tag + '">' + esc(was(tag, scale) || note) + '</small></label>').join('') +
 		'<label>Category<select data-cat="1" style="margin:0">' + ['', ...L.category].map(c => '<option value="' + esc(c) + '"' + (c === itemCat(it) ? ' selected' : '') + '>' + esc(c ? catLabel(c) : 'None') + '</option>').join('') + '</select><small>category</small></label>' +
 		'</div></div>' +
-		ipane('loc') + '<span class="sub">Kinds of buildings and areas it spawns in. None picked means any.</span><div class="chips grid4">' + L.usage.map(u => chip(usage.includes(u), 'data-usage', u, u)).join('') + '</div></div>' +
+		ipane('loc') + (L.usage.length ? '<span class="sub">Kinds of buildings and areas it spawns in. None picked means any.</span><div class="chips grid4">' + L.usage.map(u => chip(usage.includes(u), 'data-usage', u, u)).join('') + '</div>' : '') +
+		(L.tag.length ? '<span class="sub">Tags: where it sits (floor, shelves)' + (L.usage.length ? '' : ', and on this map the kinds of places it spawns in') + '.</span><div class="chips grid4">' + L.tag.map(t => chip(tags.includes(t), 'data-tag', t, t)).join('') + '</div>' : '') +
+		(L.usage.length || L.tag.length ? '' : '<span class="sub">This mission\'s cfglimitsdefinition.xml lists no places or tags.</span>') + '</div>' +
 		ipane('tier') + '<span class="sub">Map zones it spawns in. None picked means any.</span><div class="chips grid4">' + L.value.map(v => chip(value.includes(v), 'data-value', v, v.replace(/^Tier(\d+)$/, 'Tier $1'))).join('') + '</div></div>' +
 		ipane('count') + '<span class="sub">What counts toward the amount on the map.</span><div class="checks2">' + FLAGS.map(([k, label]) =>
 			'<label class="check"><input type="checkbox" data-flag="' + k + '"' + (flags && flags.getAttribute(k) === '1' ? ' checked' : '') + '>' + esc(label) + '</label>').join('') + '</div></div>' +
-		'<div class="acts"><button type="button" class="xmlBtn" data-xml="1" title="Show this entry in its file in Pro mode">XML</button><button type="button" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button>' +
+		'<div class="acts"><button type="button" class="xmlBtn" data-xml="1" title="Show and edit this entry&#39;s XML">XML</button><button type="button" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="revertItem"' + (itemEdited(it) ? '' : ' disabled') + '>Revert item</button>' +
 		'<button type="button" id="closeItem" class="closeBtn">Close</button></div>');
 	det.oninput = e => {
 		const t = e.target;
@@ -876,13 +1026,14 @@ function renderDetail(it0, L0, after) {
 			return;
 		}
 		const toggle = (tag, val) => {
-			ungroup(el, tag, tag === 'usage' ? L.usageUser : L.valueUser);
+			ungroup(el, tag, tag === 'usage' ? L.usageUser : tag === 'value' ? L.valueUser : []);
 			const ex = kids(el, tag).find(c => c.getAttribute('name') === val);
 			if (ex) removeKid(ex); else addKid(el, tag, { name: val });
 			const on = !ex; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
 			itemChanged(it, L, after);
 		};
 		if (b.dataset.usage) toggle('usage', b.dataset.usage);
+		if (b.dataset.tag) toggle('tag', b.dataset.tag);
 		if (b.dataset.value) {
 			const on = setTier(it, L, b.dataset.value);
 			b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
@@ -997,9 +1148,20 @@ function openSheet(html) {
 }
 function closeSheet() { const dlg = $('entryDlg'); if (dlg.open) dlg.close(); }
 $('entryDlg').addEventListener('click', e => { if (e.target === $('entryDlg')) closeSheet(); });
-// focusOn remembers the entry last opened, for Pro mode to open at it.
-function focusOn(it) { S.focus = { file: it.file, tag: it.tag, name: it.name, ord: it.ord }; }
-const sheetActs = (revertId, edited, label) => '<div class="acts"><button type="button" class="xmlBtn" data-xml="1" title="Show this entry in its file in Pro mode">XML</button><button type="button" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="' + revertId + '"' + (edited ? '' : ' disabled') + '>' + esc(label) + '</button>' +
+// focusOn remembers the entry last picked, for Pro mode to open at it.
+function focusOn(it) { S.focus = { file: it.file, tag: it.tag, name: it.name, ord: it.ord }; S.sheetIt = it; }
+// pickRow highlights the clicked row of a list (st.sel) and makes it the
+// entry Pro mode opens at; true when its Edit button was the click.
+function pickRow(e, st, list, patch) {
+	const tr = e.target.closest('tr[data-i]');
+	if (!tr) return false;
+	const i = +tr.dataset.i, prev = st.sel; st.sel = i;
+	if (prev != null && prev !== i) patch(prev);
+	patch(i);
+	focusOn(list[i]);
+	return !!e.target.closest('button[data-edit]');
+}
+const sheetActs = (revertId, edited, label) => '<div class="acts"><button type="button" class="xmlBtn" data-xml="1" title="Show and edit this entry&#39;s XML">XML</button><button type="button" data-save="1"' + (anyDirty() ? '' : ' disabled') + '>Save</button><button type="button" id="' + revertId + '"' + (edited ? '' : ' disabled') + '>' + esc(label) + '</button>' +
 	'<button type="button" class="closeBtn" data-close="1">Close</button></div>';
 
 // ---- Easy: Events (events.xml) -------------------------------------------------
@@ -1035,7 +1197,7 @@ async function renderEvents() {
 		'<div class="eco-more" id="evMore"></div>';
 	$('evQ').addEventListener('input', e => { S.ev.q = e.target.value; evRows(); });
 	$('evKind').addEventListener('change', e => { S.ev.kind = e.target.value; evRows(); });
-	$('evRows').addEventListener('click', e => { const b = e.target.closest('button[data-edit]'); if (b) { const p = S.ev.sel; S.ev.sel = +b.dataset.edit; if (p != null) evPatch(p); evPatch(S.ev.sel); evDetail(); } });
+	$('evRows').addEventListener('click', e => { if (pickRow(e, S.ev, c.list, evPatch)) evDetail(); });
 	evRows();
 	if (S.ev.sel != null && c.list[S.ev.sel] && $('entryDlg').open) evDetail();
 }
@@ -1159,7 +1321,7 @@ async function renderSpawn() {
 	$('sgQ').addEventListener('input', e => { S.sg.q = e.target.value; S.sg.shown = 200; sgRows(); });
 	$('sgCat').addEventListener('change', e => { S.sg.cat = e.target.value; S.sg.shown = 200; sgRows(); });
 	wireLetters('sgLetters', l => { S.sg.letter = l; S.sg.shown = 200; sgRows(); });
-	$('sgRows').addEventListener('click', e => { const b = e.target.closest('button[data-edit]'); if (b) { const p = S.sg.sel; S.sg.sel = +b.dataset.edit; if (p != null) sgPatch(p); sgPatch(S.sg.sel); sgDetail(); } });
+	$('sgRows').addEventListener('click', e => { if (pickRow(e, S.sg, c.list, sgPatch)) sgDetail(); });
 	sgRows();
 	if (S.sg.sel != null && c.list[S.sg.sel] && $('entryDlg').open) sgDetail();
 }
@@ -1207,7 +1369,8 @@ function sgDetail(it0, after) {
 				'<div class="sg-row"><span style="flex:1">Chance this group spawns</span><input type="number" class="pct" min="0" max="100" data-gc="' + gi + '" value="' + pct(g.getAttribute('chance')) + '" aria-label="Group chance"><span>%</span></div>' +
 				kids(g, 'item').map((x, ii) => '<div class="sg-row">' + classPick('data-gi="' + gi + ':' + ii + '" data-k="name"', 'Item class', (x.getAttribute('name') || '').trim(), names) +
 					'<input type="number" class="pct" min="0" max="100" data-gi="' + gi + ':' + ii + '" data-k="chance" value="' + pct(x.getAttribute('chance')) + '" aria-label="Item chance"><span>%</span>' +
-					'<button type="button" class="x" data-rmi="' + gi + ':' + ii + '" aria-label="Remove item">×</button></div>').join('') +
+					'<button type="button" class="x" data-rmi="' + gi + ':' + ii + '" aria-label="Remove item">×</button>' +
+					(x.children.length ? '<small class="sg-nested">+ ' + x.children.length + ' inside it (cargo, damage): edit with XML</small>' : '') + '</div>').join('') +
 				'<div class="sg-row"><button type="button" data-addi="' + gi + '">Add item</button><span style="flex:1"></span><button type="button" data-rmg="' + gi + '">Remove group</button></div>') +
 				'</fieldset>';
 		}).join('') +
@@ -1315,6 +1478,840 @@ async function renderGlobals() {
 }
 function glWas(it) { const o = entryOrig(it); const a = o && o.getAttribute('value'); return a != null && a !== it.el.getAttribute('value') ? 'was ' + a : ''; }
 
+// ---- Easy: settings files (weather, persistence, fresh spawns, messages, ignored items)
+// These files have no named entries, so an edit rewrites the whole file
+// (comments and layout kept). "was" notes compare with the file as last
+// imported or exported.
+let SF = []; // the fields on screen: { p, el, a (attribute, or null for text), kind, lab, parent, tag }
+function baseDom(p) {
+	const d = S.docs[p];
+	if (d.baseFor !== d.source) { d.baseFor = d.source; try { d.base = parseDoc(d.source).dom; } catch (e) { d.base = null; } }
+	return d.base;
+}
+function pathOf(el) { const out = []; for (let e = el; e.parentElement; e = e.parentElement) out.unshift([e.tagName, kids(e.parentElement, e.tagName).indexOf(e)]); return out; }
+function baseOf(p, el) { const b = baseDom(p); let cur = b && b.documentElement; for (const [t, i] of pathOf(el)) cur = cur && kids(cur, t)[i]; return cur || null; }
+const valOf = (el, a) => !el ? '' : a ? (el.getAttribute(a) || '') : el.textContent.trim();
+function wasOf(p, el, a) { const b = el && baseOf(p, el); if (!b) return ''; const o = valOf(b, a); return o !== valOf(el, a) ? 'was ' + (o === '' ? 'empty' : o) : ''; }
+const isOn = v => /^(1|true|yes)$/i.test(String(v).trim());
+const boolText = (old, on) => /^(true|false)$/i.test(old) ? String(on) : /^(yes|no)$/i.test(old) ? (on ? 'yes' : 'no') : (on ? '1' : '0');
+// fInput is one field's input; f: { el, a, kind (num, bool or text), lab },
+// or { parent, tag } for a child that isn't there yet (made on first edit).
+function fInput(p, f) {
+	const i = SF.push(Object.assign({ p }, f)) - 1, v = valOf(f.el, f.a);
+	const inp = f.kind === 'bool' ? '<input type="checkbox" data-sf="' + i + '"' + (isOn(v) ? ' checked' : '') + (f.lab ? '' : ' aria-label="' + esc(f.aria || '') + '"') + '>' :
+		'<input type="' + (f.kind === 'num' ? 'number" step="any' : 'text') + '" data-sf="' + i + '" value="' + esc(v) + '"' + (f.kind === 'text' ? ' class="wide"' : '') + '>';
+	return f.lab ? '<label class="mi"><span>' + esc(f.lab) + '</span>' + inp + '</label>' : inp;
+}
+const fieldsWas = (p, fields) => fields.map(f => { const w = wasOf(p, f.el, f.a); return w ? (f.lab ? f.lab + ' ' : '') + w : ''; }).filter(Boolean).join(' · ');
+// sRow is a settings row: label and hint on the left, its fields on the right.
+function sRow(p, label, hint, fields, unit) {
+	const ins = fields.map(f => fInput(p, f)).join('');
+	return '<div class="gl-row' + (fields.length > 1 || fields.some(f => f.kind === 'text') ? ' wide' : '') + (fields.length > 4 ? ' stack' : '') + '" data-wasrow><span><b>' + esc(label) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</span>' +
+		'<span class="gl-in multi">' + ins + (unit ? '<span>' + esc(unit) + '</span>' : '') + '</span><small class="gl-was" data-was>' + esc(fieldsWas(p, fields)) + '</small></div>';
+}
+// addJumps puts a Group chip row (All, then each section's title) over a
+// settings screen, as World settings has, showing one section at a time.
+function addJumps(key) {
+	const body = document.querySelector('#main .sf-body'), secs = body ? Array.from(body.querySelectorAll(':scope > section.gl-group')) : [];
+	if (secs.length < 3) return;
+	const titles = secs.map(x => (x.querySelector('h2').firstChild.textContent || '').trim());
+	// Keyed by position (two sections can share a title); remembered by
+	// title so a re-render keeps the same section open.
+	S.jump = S.jump || {};
+	const at = titles.indexOf(S.jump[key]);
+	let cur = at < 0 ? 'all' : String(at);
+	body.insertAdjacentHTML('afterbegin', chipRow('jump-' + key, 'Group', [['all', 'All']].concat(titles.map((t, i) => [String(i), t])), cur));
+	const show = () => secs.forEach((x, i) => { x.hidden = cur !== 'all' && String(i) !== cur; });
+	wireChips('jump-' + key, k => { cur = k; S.jump[key] = k === 'all' ? '' : titles[+k]; show(); $('main').scrollTop = 0; });
+	show();
+}
+const sGroup = (title, rows, extra) => '<section class="gl-group"><h2>' + esc(title) + (extra || '') + '</h2>' + rows + '</section>';
+// sfInput applies an edit to its field; true when the event was one.
+function sfInput(e) {
+	const t = e.target, f = SF[+t.dataset.sf];
+	if (!t.dataset.sf || !f) return false;
+	let v;
+	if (f.kind === 'bool') v = boolText(valOf(f.el, f.a), t.checked);
+	else { v = t.value.trim(); if (f.kind === 'num' && (v === '' || isNaN(+v))) return true; }
+	if (!f.el) f.el = addKid(f.parent, f.tag, null, '');
+	if (f.a) f.el.setAttribute(f.a, v); else f.el.textContent = v;
+	touched(f.p);
+	const row = t.closest('[data-wasrow]'), w = row && row.querySelector('[data-was]');
+	if (w) w.textContent = fieldsWas(f.p, Array.from(row.querySelectorAll('[data-sf]')).map(x => SF[+x.dataset.sf]));
+	renderSide();
+	return true;
+}
+// settingsDoc reads a settings file for its screen; null (with the screen
+// saying why) when it isn't there or isn't valid XML.
+async function settingsDoc(p, what, key) {
+	const main = $('main');
+	if (!p) { main.innerHTML = emptyBox('Import <b>' + esc(what) + '</b> to edit this.'); return null; }
+	try { await getDoc(p); const dom = docTree(p).dom; return S.mode === 'easy' && S.section === key ? dom : null; }
+	catch (e) { main.innerHTML = emptyBox(esc(p + ' isn\'t valid XML: ' + e.message + '. Fix it in Pro mode.')); return null; }
+}
+// newKid adds a child element that will hold children of its own, indented
+// one step in from its siblings.
+function newKid(parent, tag) {
+	const ind = indentOf(parent), c = addKid(parent, tag, null, null);
+	c.appendChild(c.ownerDocument.createTextNode('\n' + ind + '    '));
+	return { c, done: () => { if (c.lastChild && c.lastChild.nodeType === 3) c.lastChild.nodeValue = '\n' + ind; } };
+}
+
+// Weather (cfgweather.xml): each part (clouds, fog, rain…) and its settings,
+// read from the file, so older layouts (Deer Isle's <wind>) work too.
+const WX_GROUPS = { overcast: 'Clouds', fog: 'Fog', rain: 'Rain', snowfall: 'Snow', windMagnitude: 'Wind speed', windDirection: 'Wind direction', wind: 'Wind', storm: 'Storms' };
+const WX_ROWS = {
+	current: ['At server start', 'The value it heads for, seconds to get there and seconds it stays.', { actual: 'value', time: 'reach (s)', duration: 'stay (s)' }],
+	limits: ['Range', 'Lowest and highest it can go.', { min: 'min', max: 'max' }],
+	timelimits: ['Change time', 'Seconds one change takes.', { min: 'min (s)', max: 'max (s)' }],
+	changelimits: ['Change size', 'How far one change can move it.', { min: 'min', max: 'max' }],
+	thresholds: ['Needs clouds', 'Only falls while clouds are in this range; stops within "end" seconds otherwise.', { min: 'min', max: 'max', end: 'end (s)' }],
+	maxspeed: ['Top speed', 'Fastest wind (m/s).', null],
+	params: ['Gusts', 'Wind strength range and how often it changes.', { min: 'min', max: 'max', frequency: 'frequency' }],
+};
+const WX_STORM = ['Lightning', 'Strike amount (0 to 1), clouds needed to start and seconds between strikes.', { density: 'amount', threshold: 'clouds', timeout: 'every (s)' }];
+const attrFields = (el, labels) => el.getAttributeNames().map(a => ({ el, a, kind: 'num', lab: (labels && labels[a]) || a }));
+async function renderWeather() {
+	const p = (S.secFiles && S.secFiles.weather || [])[0], dom = await settingsDoc(p, 'cfgweather.xml', 'weather');
+	if (!dom) return;
+	SF = [];
+	const root = dom.documentElement, on = isOn(root.getAttribute('enable') || '1');
+	let html = sGroup('This file', sRow(p, 'Use this file', 'Off: the server ignores this file and makes its own weather.', [{ el: root, a: 'enable', kind: 'bool', aria: 'Use this file', rerender: 1 }]) +
+		sRow(p, 'Ignore saved weather', 'On: start from these settings instead of the weather saved at the last shutdown.', [{ el: root, a: 'reset', kind: 'bool', aria: 'Ignore saved weather' }]));
+	if (!on) html = '<div class="eco-empty warn-box">This file is <b>off</b>, so the server ignores everything below. Turn on <b>Use this file</b> for these settings to work.</div>' + html;
+	for (const g of root.children) {
+		const subs = Array.from(g.children);
+		const rows = subs.length ? subs.map(sub => {
+			const spec = WX_ROWS[sub.tagName], fields = sub.getAttributeNames().length ? attrFields(sub, spec && spec[2]) : [{ el: sub, a: null, kind: 'num', aria: sub.tagName }];
+			return sRow(p, spec ? spec[0] : sub.tagName, spec ? spec[1] : '', fields);
+		}).join('') : sRow(p, g.tagName === 'storm' ? WX_STORM[0] : g.tagName, g.tagName === 'storm' ? WX_STORM[1] : '', attrFields(g, g.tagName === 'storm' && WX_STORM[2]));
+		html += sGroup(WX_GROUPS[g.tagName] || g.tagName, rows);
+	}
+	$('main').innerHTML = '<div class="sf-body">' + html + '</div>';
+	addJumps('weather');
+	$('main').oninput = e => { if (sfInput(e) && SF[+e.target.dataset.sf].rerender) renderWeather(); };
+}
+
+// Persistence (db/economy.xml): what the economy spawns, loads, respawns
+// and saves, per kind of thing.
+const PERSIST = { dynamic: ['Loot', 'Items on the map and in containers.'], animals: ['Animals', ''], zombies: ['Infected', ''], vehicles: ['Vehicles', ''],
+	randoms: ['Random spawns', ''], custom: ['Custom', 'Things placed by scripts and mods.'], building: ['Bases', 'Built bases, tents and stashes.'], player: ['Players', 'Characters and what they carry.'] };
+const PERSIST_COLS = [['init', 'Spawn at start'], ['load', 'Load saved'], ['respawn', 'Respawn'], ['save', 'Save']];
+async function renderPersist() {
+	const p = (S.secFiles && S.secFiles.persist || [])[0], dom = await settingsDoc(p, 'db/economy.xml', 'persist');
+	if (!dom) return;
+	SF = [];
+	const rows = Array.from(dom.documentElement.children).map(el => {
+		const [label, hint] = PERSIST[el.tagName] || [el.tagName, ''];
+		const fields = PERSIST_COLS.map(([a, l]) => ({ el, a, kind: 'bool', aria: label + ': ' + l }));
+		return '<tr data-wasrow><td><div>' + esc(label) + '</div><div class="cls" style="font-size:12px;color:#aaa">' + esc(el.tagName) + (hint ? ' · ' + esc(hint) : '') + '</div></td>' +
+			fields.map(f => '<td class="ctr">' + fInput(p, f) + '</td>').join('') + '<td class="gl-was" data-was>' + esc(fieldsWas(p, fields.map(f => Object.assign({ lab: f.a }, f)))) + '</td></tr>';
+	}).join('');
+	$('main').innerHTML = '<div class="eco-table"><table><thead><tr><th>Kind</th>' + PERSIST_COLS.map(([, l]) => '<th class="ctr">' + esc(l) + '</th>').join('') + '<th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+		'<div class="eco-more">Spawn at start: placed when the server starts. Load saved: brought back from the last save. Respawn: replaced over time. Save: kept across restarts.</div>';
+	$('main').oninput = e => {
+		if (!sfInput(e)) return;
+		const row = e.target.closest('[data-wasrow]');
+		row.querySelector('[data-was]').textContent = fieldsWas(p, Array.from(row.querySelectorAll('[data-sf]')).map(x => Object.assign({ lab: SF[+x.dataset.sf].a }, SF[+x.dataset.sf])));
+	};
+}
+
+// Spawn points (cfgplayerspawnpoints.xml): how spots are picked, and the
+// spots themselves, in named groups (vanilla) or one list (older files).
+const SPAWN_KINDS = { fresh: ['New characters', 'Where a fresh spawn starts.'], hop: ['Server hoppers', 'Players who just came from another server.'], travel: ['Travelers', ''] };
+const SPAWN_PARAMS = { spawn_params: 'Picking a spot', generator_params: 'Spot grid', group_params: 'Spawn groups' };
+const SPAWN_PAIRS = { dist_trigger: ['Distance from trigger areas', 'm'], dist_infected: ['Distance from infected', 'm'], dist_player: ['Distance from players', 'm'], dist_static: ['Distance from buildings and objects', 'm'], steepness: ['Slope', '°'] };
+// [label, unit, hint]
+const SPAWN_ONE = { grid_density: ['Grid density', '', ''], grid_width: ['Grid width', 'm', ''], grid_height: ['Grid height', 'm', ''], enablegroups: ['Use groups', '', 'Spawn in the named groups of spots below.'],
+	groups_as_regular: ['Groups as regular spots', '', ''], allow_in_water: ['Allow in water', '', 'Grid points can be in water.'], lifetime: ['Group lifetime', 's', 'How long a group stays picked before another is used.'], counter: ['Group uses', '', 'Spawns in a group before another is used.'] };
+let SP_POS = [], SP_LISTS = [];
+function paramRows(p, el) {
+	const out = [], done = new Set(), grid = el.tagName === 'generator_params';
+	for (const c of el.children) {
+		if (done.has(c)) continue;
+		const m = c.tagName.match(/^(min|max)_(.+)$/), pair = m && kid(el, (m[1] === 'min' ? 'max_' : 'min_') + m[2]);
+		if (pair) {
+			const mn = m[1] === 'min' ? c : pair, mx = m[1] === 'min' ? pair : c;
+			let [label, unit] = SPAWN_PAIRS[m[2]] || [m[2], ''];
+			if (grid && m[2] === 'dist_static') label = 'Grid points from buildings and objects';
+			done.add(pair);
+			out.push(sRow(p, label, '', [{ el: mn, a: null, kind: 'num', lab: 'min' }, { el: mx, a: null, kind: 'num', lab: 'max' }], unit));
+			continue;
+		}
+		const [label, unit, hint] = SPAWN_ONE[c.tagName] || [c.tagName, '', ''], v = c.textContent.trim();
+		out.push(sRow(p, label, hint, [{ el: c, a: null, kind: /^(true|false|yes|no)$/i.test(v) ? 'bool' : 'num', aria: label }], unit));
+	}
+	return out.join('');
+}
+function spotTable(list, title, extra) {
+	const li = SP_LISTS.push(list) - 1, pos = kids(list, 'pos');
+	return '<details class="sp-list"' + (pos.length <= 12 ? ' open' : '') + '><summary>' + esc(title) + ' <small>' + pos.length + (pos.length === 1 ? ' spot' : ' spots') + (extra || '') + '</small></summary>' +
+		'<table><thead><tr><th>East (x)</th><th>North (z)</th><th></th></tr></thead><tbody>' + pos.map(el => {
+			const pi = SP_POS.push(el) - 1;
+			return '<tr data-wasrow><td>' + fInput(S.spFile, { el, a: 'x', kind: 'num', aria: 'x' }) + '</td><td>' + fInput(S.spFile, { el, a: 'z', kind: 'num', aria: 'z' }) + '</td>' +
+				'<td><button type="button" data-delpos="' + pi + '" aria-label="Remove spot">Remove</button><small class="gl-was" data-was></small></td></tr>';
+		}).join('') + '</tbody></table><button type="button" data-addpos="' + li + '">Add spot</button></details>';
+}
+async function renderSpawns() {
+	const p = (S.secFiles && S.secFiles.spawns || [])[0], dom = await settingsDoc(p, 'cfgplayerspawnpoints.xml', 'spawns');
+	if (!dom) return;
+	SF = []; SP_POS = []; SP_LISTS = []; S.spFile = p;
+	let html = '';
+	for (const k of Array.from(dom.documentElement.children)) {
+		const [title, hint] = SPAWN_KINDS[k.tagName] || [k.tagName, ''];
+		let rows = hint ? '<div class="gl-hint">' + esc(hint) + '</div>' : '';
+		for (const c of k.children) if (SPAWN_PARAMS[c.tagName]) rows += '<div class="gl-sub">' + esc(SPAWN_PARAMS[c.tagName]) + '</div>' + paramRows(p, c);
+		const bub = kid(k, 'generator_posbubbles');
+		if (bub) {
+			const groups = kids(bub, 'group');
+			rows += '<div class="gl-sub">Spots</div><div class="sp-lists">' + (groups.length ? groups.map(g => spotTable(g, g.getAttribute('name') || 'Group', g.getAttribute('lifetime') ? ' · lifetime ' + g.getAttribute('lifetime') + ' s' : '')).join('') : spotTable(bub, 'All spots')) + '</div>';
+		}
+		html += sGroup(title, rows);
+	}
+	$('main').innerHTML = '<div class="sf-body">' + html + '</div>';
+	addJumps('spawns');
+	$('main').oninput = sfInput;
+	$('main').onclick = e => {
+		const add = e.target.closest('[data-addpos]'), del = e.target.closest('[data-delpos]');
+		if (add) { addKid(SP_LISTS[+add.dataset.addpos], 'pos', { x: '0', z: '0' }); touched(p); renderSide(); keepOpen(renderSpawns); }
+		if (del) { removeKid(SP_POS[+del.dataset.delpos]); touched(p); renderSide(); keepOpen(renderSpawns); }
+	};
+}
+// keepOpen redraws a screen with the same lists open and scroll place.
+async function keepOpen(draw) {
+	const open = Array.from(document.querySelectorAll('#main details')).map(d => d.open), top = $('main').scrollTop;
+	await draw();
+	document.querySelectorAll('#main details').forEach((d, i) => { if (i < open.length) d.open = open[i]; });
+	$('main').scrollTop = top;
+}
+
+// Messages (db/messages.xml): notices shown to players, on join, on a
+// timer or counting down to a restart.
+const MSG_FIELDS = [['text', 'Message', 'text', '#name is the server name; #tmin the minutes left in a countdown.'], ['delay', 'First shown after', 'num', 'Minutes after the server starts.'],
+	['repeat', 'Repeat every', 'num', 'Minutes; 0 shows it once.'], ['deadline', 'Countdown', 'num', 'Minutes; 0 for none. Shown counting down.'],
+	['onconnect', 'Show on join', 'bool', 'Shown to each player as they join.'], ['shutdown', 'Shut down at zero', 'bool', 'The server shuts down when the countdown ends.']];
+async function renderMessages() {
+	const p = (S.secFiles && S.secFiles.messages || [])[0], dom = await settingsDoc(p, 'db/messages.xml', 'messages');
+	if (!dom) return;
+	SF = [];
+	const list = kids(dom.documentElement, 'message');
+	const html = list.map((m, i) => sGroup('Message ' + (i + 1), MSG_FIELDS.map(([tag, label, kind, hint]) =>
+		sRow(p, label, hint, [{ el: kid(m, tag) || null, parent: m, tag, a: null, kind, aria: label }], kind === 'num' ? 'min' : '')).join(''),
+		' <button type="button" class="gl-del" data-delmsg="' + i + '">Remove</button>')).join('');
+	$('main').innerHTML = '<div class="sf-body">' + (html || emptyBox('No messages yet.')) + '<div><button type="button" id="addMsg">Add message</button></div></div>';
+	$('main').oninput = sfInput;
+	$('main').onclick = e => {
+		const del = e.target.closest('[data-delmsg]');
+		if (del) { removeKid(list[+del.dataset.delmsg]); touched(p); renderSide(); keepOpen(renderMessages); }
+		if (e.target.id === 'addMsg') {
+			const m = newKid(dom.documentElement, 'message');
+			for (const [tag, v] of [['delay', '0'], ['repeat', '0'], ['deadline', '0'], ['onconnect', '0'], ['shutdown', '0'], ['text', '']]) addKid(m.c, tag, null, v);
+			m.done(); touched(p); renderSide();
+			renderMessages().then(() => { $('main').scrollTop = $('main').scrollHeight; });
+		}
+	};
+}
+
+// Ignored items (cfgignorelist.xml): classes the economy leaves alone.
+async function renderIgnore() {
+	const files = S.secFiles && S.secFiles.ignore || [], p = files.find(f => f === 'cfgignorelist.xml') || files[0];
+	const dom = await settingsDoc(p, 'cfgignorelist.xml', 'ignore');
+	if (!dom) return;
+	let items = [];
+	try { items = (await loadItems()).items.map(it => it.name); } catch (e) { }
+	if (S.mode !== 'easy' || S.section !== 'ignore') return;
+	const list = kids(dom.documentElement, 'type'), base = baseDom(p), was = new Set(base ? kids(base.documentElement, 'type').map(t => t.getAttribute('name')) : []);
+	const warn = files.length > 1 ? '<div class="eco-empty warn-box">This mission has ' + files.map(f => '<b>' + esc(f) + '</b>').join(' and ') + '. Only one is read: DayZ looks for <b>cfgignorelist.xml</b>, and a Linux server treats names that differ in case as different files. Editing <b>' + esc(p) + '</b>.</div>' : '';
+	$('main').innerHTML = warn + '<div class="findrow"><input id="ignAdd" list="ignNames" placeholder="Add an item class, e.g. Bandage" autocomplete="off"><button type="button" id="ignBtn">Add</button></div>' +
+		'<datalist id="ignNames">' + items.slice(0, 5000).map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
+		'<div class="eco-table"><table><thead><tr><th>Item</th><th class="stat">Status</th><th></th></tr></thead><tbody>' + list.map((t, i) => {
+			const n = t.getAttribute('name') || '';
+			return '<tr><td class="cls">' + esc(n) + '</td><td>' + (was.has(n) ? '' : '<span class="badge ed">Added</span>') + '</td><td><button type="button" data-delign="' + i + '">Remove</button></td></tr>';
+		}).join('') + '</tbody></table></div>' + (was.size && [...was].some(n => !list.some(t => t.getAttribute('name') === n)) ? '<div class="eco-more">Removed: ' + esc([...was].filter(n => !list.some(t => t.getAttribute('name') === n)).join(', ')) + '</div>' : '');
+	const add = () => {
+		const n = $('ignAdd').value.trim();
+		if (!n) return;
+		if (list.some(t => t.getAttribute('name') === n)) { msg(n + ' is already in the list.', 'warn'); return; }
+		addKid(dom.documentElement, 'type', { name: n }, ''); touched(p); renderSide(); renderIgnore();
+	};
+	$('ignBtn').onclick = add;
+	$('ignAdd').onkeydown = e => { if (e.key === 'Enter') add(); };
+	$('main').oninput = null;
+	$('main').onclick = e => { const d = e.target.closest('[data-delign]'); if (d) { removeKid(list[+d.dataset.delign]); touched(p); renderSide(); keepOpen(renderIgnore); } };
+}
+
+// ---- Easy: Gameplay (cfggameplay.json) ------------------------------------------
+// Values are changed in place in the file's text (jsonSpans finds them), so
+// the rest stays as it was: number style such as 1.0, spacing and order.
+function jsonSpans(t) {
+	const out = new Map();
+	let i = t.charCodeAt(0) === 0xfeff ? 1 : 0;
+	const ws = () => { while (i < t.length && /\s/.test(t[i])) i++; };
+	const str = () => { const s = i++; while (i < t.length && t[i] !== '"') i += t[i] === '\\' ? 2 : 1; i++; return JSON.parse(t.slice(s, i)); };
+	function val(path) {
+		ws();
+		const s = i, c = t[i];
+		if (c === '{') {
+			i++; ws();
+			if (t[i] === '}') i++;
+			else for (;;) { ws(); const k = str(); ws(); i++; val(path ? path + '.' + k : k); ws(); if (t[i++] === '}') break; }
+		} else if (c === '[') {
+			i++; ws();
+			let n = 0;
+			if (t[i] === ']') i++;
+			else for (;;) { val(path + '.' + n++); ws(); if (t[i++] === ']') break; }
+		} else if (c === '"') str();
+		else while (i < t.length && /[^\s,\]}]/.test(t[i])) i++;
+		out.set(path, [s, i]);
+	}
+	val('');
+	return out;
+}
+const jsonParse = t => JSON.parse(t.charCodeAt(0) === 0xfeff ? t.slice(1) : t);
+const atPath = (o, path) => path.split('.').reduce((v, k) => v == null ? undefined : v[k], o);
+// jsonSet puts a literal in place of the value at path.
+function jsonSet(p, path, lit) {
+	const d = S.docs[p], t = docText(p), r = jsonSpans(t).get(path);
+	if (!r) return;
+	d.text = t.slice(0, r[0]) + lit + t.slice(r[1]);
+	d.ver = (d.ver || 0) + 1; d.dirty = d.text !== d.saved;
+	renderTop(); renderSide();
+}
+const GP_GROUPS = { GeneralData: 'General', PlayerData: 'Player', WorldsData: 'World', BaseBuildingData: 'Base building', UIData: 'Interface', MapData: 'Map', VehicleData: 'Vehicles',
+	StaminaData: 'Stamina', ShockHandlingData: 'Shock', MovementData: 'Movement', DrowningData: 'Drowning', WeaponObstructionData: 'Weapon obstruction',
+	HologramData: 'Placing checks', ConstructionData: 'Building checks', HitIndicationData: 'Hit indicator', ExternalLockData: 'External locks', SandstormData: 'Sandstorms' };
+// GP_DOC is every cfggameplay.json key the game reads (scripts/3_game/
+// cfggameplaydatajson.c), by group, with what it does and its default.
+// It feeds the screen's hints and the Help tab.
+const GP_DOC = [
+	['GeneralData', {
+		disableBaseDamage: 'Base parts (walls, gates, towers) take no damage.',
+		disableBaseDecay: 'Bases don\'t decay over time.',
+		disableContainerDamage: 'Tents, barrels and crates take no damage.',
+		disableRespawnDialog: 'No respawn screen; players respawn without picking a character.',
+		disableRespawnInUnconsciousness: 'Players can\'t respawn while knocked out.' }],
+	['PlayerData', {
+		disablePersonalLight: 'No faint glow around players at night.',
+		disable2dMap: 'Turns off the full-screen map.',
+		spawnGearPresetFiles: 'Gear preset files for fresh spawns; when set, they replace init.c\'s gear.' }],
+	['StaminaData', {
+		staminaWeightLimitThreshold: 'Weight carried with no stamina penalty, in grams. Default 6000.',
+		staminaMax: 'Size of the stamina bar. Default 100.',
+		staminaKgToStaminaPercentPenalty: 'How much the bar shrinks per kg over the limit. Default 1.75.',
+		staminaMinCap: 'Smallest the bar can shrink to from weight. Default 5.',
+		sprintStaminaModifierErc: 'Stamina used sprinting upright (1 is normal).',
+		sprintStaminaModifierCro: 'Stamina used sprinting crouched.',
+		sprintSwimmingStaminaModifier: 'Stamina used fast swimming.',
+		sprintLadderStaminaModifier: 'Stamina used climbing ladders fast.',
+		meleeStaminaModifier: 'Stamina used by melee attacks and dodging.',
+		obstacleTraversalStaminaModifier: 'Stamina used vaulting and climbing.',
+		holdBreathStaminaModifier: 'Stamina used holding breath while aiming.' }],
+	['ShockHandlingData', {
+		shockRefillSpeedConscious: 'How fast shock wears off while awake. Default 5.',
+		shockRefillSpeedUnconscious: 'How fast shock wears off while knocked out. Default 1.',
+		allowRefillSpeedModifier: 'Let the player\'s condition speed up or slow down that recovery. Default on.' }],
+	['MovementData', {
+		timeToStrafeJog: 'Seconds to blend into strafing while jogging. Default 0.1.',
+		rotationSpeedJog: 'How quickly the character turns while jogging. Default 0.15.',
+		timeToSprint: 'Seconds to reach a full sprint. Default 0.45.',
+		timeToStrafeSprint: 'Seconds to blend into strafing while sprinting. Default 0.3.',
+		rotationSpeedSprint: 'How quickly the character turns while sprinting. Default 0.15.',
+		allowStaminaAffectInertia: 'Low stamina makes movement feel heavier. Default on.' }],
+	['DrowningData', {
+		staminaDepletionSpeed: 'Stamina lost per second when drowning. Default 10.',
+		healthDepletionSpeed: 'Health lost per second when drowning. Default 10.',
+		shockDepletionSpeed: 'Shock taken per second when drowning. Default 10.' }],
+	['WeaponObstructionData', {
+		staticMode: 'Weapon near walls and other fixed objects: 0 only lifts, 1 pushes back then lifts, 2 pushes back and never lifts. Default 1.',
+		dynamicMode: 'The same for moving things like players and vehicles. Default 1.' }],
+	['WorldsData', {
+		lightingConfig: 'Night lighting: 0 bright, 1 dark.',
+		objectSpawnersArr: 'JSON files that place extra objects on the map.',
+		environmentMinTemps: 'Coldest temperature each month, °C. Needs all 12 months.',
+		environmentMaxTemps: 'Warmest temperature each month, °C. Needs all 12 months.',
+		wetnessWeightModifiers: 'How much heavier clothing gets: dry, damp, wet, soaked, drenched. Default 1, 1, 1.33, 1.66, 2.',
+		playerRestrictedAreaFiles: 'JSON files with areas players are kept out of.',
+		bunkerBroadcastEnabled: 'Turns on the bunker radio broadcasts (cfgbunkerbroadcast.json).' }],
+	['HologramData', {
+		disableIsCollidingBBoxCheck: 'Allow placing items that overlap other objects.',
+		disableIsCollidingPlayerCheck: 'Allow placing items on top of players.',
+		disableIsClippingRoofCheck: 'Allow placing items that clip into roofs.',
+		disableIsBaseViableCheck: 'Allow placing on surfaces that aren\'t suitable for building, like dynamic objects.',
+		disableIsCollidingGPlotCheck: 'Allow placing where the ground isn\'t a valid surface.',
+		disableIsCollidingAngleCheck: 'Allow placing on steep slopes.',
+		disableIsPlacementPermittedCheck: 'Allow placing where it\'s normally forbidden.',
+		disableHeightPlacementCheck: 'Allow placing at any height.',
+		disableIsUnderwaterCheck: 'Allow placing underwater.',
+		disableIsInTerrainCheck: 'Allow placing items that sink into the ground.',
+		disableColdAreaPlacementCheck: 'Allow placing in areas that are too cold (Sakhal).',
+		disableColdAreaBuildingCheck: 'Old name: the game now reads disableColdAreaPlacementCheck and ignores this.',
+		disallowedTypesInUnderground: 'Items that can\'t be placed underground, comma-separated.' }],
+	['ConstructionData', {
+		disablePerformRoofCheck: 'Allow building parts that clip into roofs.',
+		disableIsCollidingCheck: 'Allow building parts that collide with other objects.',
+		disableDistanceCheck: 'Allow building without standing close to the part.',
+		disableItemFalling: 'Items on a part don\'t fall when it\'s destroyed.',
+		disableDropAttachmentsOnFall: 'Attachments stay on when a part falls.',
+		disableRefundMaterialsOnFall: 'No materials back when a part falls.' }],
+	['UIData', {
+		use3DMap: 'The map is held in the hands instead of filling the screen.' }],
+	['HitIndicationData', {
+		hitDirectionOverrideEnabled: 'Use the settings below instead of each player\'s own.',
+		hitDirectionBehaviour: 'How the hit marker acts: 0 off, 1 static, 2 follows the attacker.',
+		hitDirectionStyle: 'Hit marker look: 0 splash, 1 spike, 2 arrow.',
+		hitDirectionIndicatorColorStr: 'Hit marker color, e.g. 0xffbb0a1e.',
+		hitDirectionMaxDuration: 'Seconds the hit marker stays on screen. Default 2.',
+		hitDirectionBreakPointRelative: 'Point in that time when it starts to fade, 0 to 1. Default 0.2.',
+		hitDirectionScatter: 'How far off the marker can point, in degrees. Default 10.',
+		hitIndicationPostProcessEnabled: 'Red screen flash when hit.' }],
+	['MapData', {
+		ignoreMapOwnership: 'Open the map without having one.',
+		ignoreNavItemsOwnership: 'Compass and GPS info without the items.',
+		displayPlayerPosition: 'Show the player\'s own position on the map.',
+		displayNavInfo: 'Show compass and GPS info on the map. Default on.' }],
+	['VehicleData', {
+		boatDecayMultiplier: 'How fast boats decay; 0 turns it off. Default 1.',
+		motorbikeDecayMultiplier: 'How fast motorbikes decay. Default 1.',
+		carDecayMultiplier: 'How fast cars decay. Default 0 (off).',
+		canDetachAttachedCarWheels: 'Wheels can be taken off cars. Default on.',
+		canDamageAttachedCarWheels: 'Wheels on cars can be damaged. Default on.',
+		canDetachAttachedBikeWheels: 'Wheels can be taken off bikes. Default on.',
+		canDamageAttachedBikeWheels: 'Wheels on bikes can be damaged. Default on.' }],
+	['ExternalLockData', {
+		protectionCountStageOne: 'Wrong codes on a code lock before it locks out for a while. Default 3.',
+		protectionCountStageTwo: 'Wrong codes after that before the longer lockout. Default 1.',
+		protectionTime: 'Seconds a code lock stays locked out. Default 30.',
+		protectionResetTime: 'Seconds until the wrong-code count resets. Default 3600.' }],
+	['SandstormData', {
+		sandstormFrequency: 'How often sandstorms come: 0 never, 1 normal, 2 twice as often.' }],
+];
+const GP_HINTS = Object.assign({}, ...GP_DOC.map(([, d]) => d));
+// The Help tab lists every key under its group, folded.
+document.getElementById('gpDoc').innerHTML = GP_DOC.map(([g, d]) => '<details><summary>' + esc(GP_GROUPS[g] || g) + ' <code>' + esc(g) + '</code></summary><dl>' +
+	Object.entries(d).map(([k, t]) => '<dt><code>' + esc(k) + '</code></dt><dd>' + esc(t) + '</dd>').join('') + '</dl></details>').join('');
+const GP_LABELS = { environmentMinTemps: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], wetnessWeightModifiers: ['dry', 'damp', 'wet', 'soaked', 'drenched'] };
+GP_LABELS.environmentMaxTemps = GP_LABELS.environmentMinTemps;
+const gpLabel = k => { const s = k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().replace(/^disable is /, 'disable '); return s[0].toUpperCase() + s.slice(1); };
+const gpLit = v => typeof v === 'string' ? v : JSON.stringify(v);
+async function renderGameplay() {
+	const p = (S.secFiles && S.secFiles.gameplay || [])[0], main = $('main');
+	if (!p) { main.innerHTML = emptyBox('Import <b>cfggameplay.json</b> to edit this.'); return; }
+	const d = await getDoc(p);
+	if (S.mode !== 'easy' || S.section !== 'gameplay') return;
+	let obj, base = null;
+	try { obj = jsonParse(docText(p)); } catch (e) { main.innerHTML = emptyBox(esc(p + ' isn\'t valid JSON: ' + e.message + '. Fix it in Pro mode.')); return; }
+	try { base = jsonParse(d.source); } catch (e) { }
+	const was = (path, v) => { const b = base && atPath(base, path); return b === undefined || JSON.stringify(b) === JSON.stringify(v) ? '' : 'was ' + (Array.isArray(b) ? b.join(', ') : gpLit(b)); };
+	const row = (path, k, v) => {
+		const lab = gpLabel(k), hint = GP_HINTS[k] || '', head = '<span><b>' + esc(lab) + '</b> <code>' + esc(k) + '</code>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</span>';
+		let ins;
+		if (typeof v === 'boolean') ins = '<input type="checkbox" data-gp="' + esc(path) + '" data-t="bool"' + (v ? ' checked' : '') + ' aria-label="' + esc(lab) + '">';
+		else if (typeof v === 'number') ins = '<input type="number" step="any" data-gp="' + esc(path) + '" data-t="num" value="' + esc(v) + '" aria-label="' + esc(lab) + '">';
+		else if (typeof v === 'string') ins = '<input type="text" class="wide" data-gp="' + esc(path) + '" data-t="str" value="' + esc(v) + '" aria-label="' + esc(lab) + '">';
+		else if (Array.isArray(v) && v.length && v.every(x => typeof x === 'number'))
+			ins = v.map((x, i) => '<label class="mi"><span>' + esc((GP_LABELS[k] || [])[i] || String(i + 1)) + '</span><input type="number" step="any" data-gp="' + esc(path + '.' + i) + '" data-t="num" value="' + esc(x) + '"></label>').join('');
+		else if (Array.isArray(v) && v.every(x => typeof x === 'string'))
+			ins = '<input type="text" class="wide" data-gp="' + esc(path) + '" data-t="list" value="' + esc(v.join(', ')) + '" aria-label="' + esc(lab) + '">';
+		else ins = '<small>' + (Array.isArray(v) ? v.length + (v.length === 1 ? ' entry' : ' entries') : 'A group') + ': edit it in Pro mode.</small>';
+		return '<div class="gl-row wide' + (Array.isArray(v) && v.length > 3 && typeof v[0] === 'number' ? ' stack' : '') + '" data-wasrow data-path="' + esc(path) + '">' + head + '<span class="gl-in multi">' + ins + '</span><small class="gl-was" data-was>' + esc(was(path, v)) + '</small></div>';
+	};
+	const rows = (o, path) => Object.keys(o).map(k => {
+		const v = o[k], pp = path ? path + '.' + k : k;
+		return v && typeof v === 'object' && !Array.isArray(v) ? '<div class="gl-sub">' + esc(GP_GROUPS[k] || gpLabel(k)) + '</div>' + rows(v, pp) : row(pp, k, v);
+	}).join('');
+	const groups = Object.keys(obj).filter(k => obj[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])).map(k => sGroup(GP_GROUPS[k] || gpLabel(k), rows(obj[k], k).replace(/^<div class="gl-sub">/, '<div class="gl-sub first">'))).join('');
+	main.innerHTML = '<div class="sf-body"><div class="eco-empty warn-box">The server reads this file only if <b>serverDZ.cfg</b> has <code>enableCfgGameplayFile = 1;</code></div>' + groups + '</div>';
+	addJumps('gameplay');
+	main.oninput = e => {
+		const t = e.target, path = t.dataset.gp;
+		if (!path) return;
+		const old = atPath(jsonParse(docText(p)), path);
+		let lit;
+		if (t.dataset.t === 'bool') lit = String(t.checked);
+		else if (t.dataset.t === 'num') {
+			const v = t.value.trim();
+			if (!/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(v)) return;
+			const r = jsonSpans(docText(p)).get(path), oldLit = r ? docText(p).slice(r[0], r[1]) : '';
+			lit = oldLit.includes('.') && !/[.eE]/.test(v) ? v + '.0' : v; // keep 1.0 a float
+		} else if (t.dataset.t === 'list') lit = JSON.stringify(t.value.split(',').map(x => x.trim()).filter(Boolean));
+		else lit = JSON.stringify(t.value);
+		if (old === undefined) return;
+		jsonSet(p, path, lit);
+		const rowEl = t.closest('[data-wasrow]'), rp = rowEl.dataset.path;
+		rowEl.querySelector('[data-was]').textContent = was(rp, atPath(jsonParse(docText(p)), rp));
+	};
+}
+
+// ---- Map: event spots and spawn points on the DayZ map --------------------
+// The Live Map's Leaflet and map pictures (<data>/<world>/tiles or map.jpg,
+// placed by its calibration), loaded the first time a map opens. Spots
+// (x east, z north, a facing in degrees clockwise from north) are arrows;
+// without a facing, dots. View only.
+const MAP_SIZES = { chernarusplus: 15360, enoch: 12800, namalsk: 12800, deerisle: 16384, sakhal: 15360, esseker: 12800, takistanplus: 12800, banov: 15360, chiemsee: 10240, pripyat: 20480, rostow: 14336, iztek: 8192, alteria: 8192, nasdara: 16384 };
+let leafletLoad = null, mapPics = null;
+function loadLeaflet() {
+	if (window.L && L.map) return Promise.resolve();
+	return leafletLoad || (leafletLoad = new Promise((ok, no) => {
+		const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/assets/leaflet/leaflet.css'; document.head.appendChild(css);
+		const js = document.createElement('script'); js.src = '/assets/leaflet/leaflet.js';
+		js.onload = ok; js.onerror = () => { leafletLoad = null; no(new Error('The map didn\'t load.')); };
+		document.head.appendChild(js);
+	}));
+}
+// The map is the one ReCON has loaded (the Live Map's). Before ReCON has
+// seen one, a guess: Namalsk has its own types file, else by how far the
+// spots reach.
+function mapGuess(pts) {
+	if (S.files.some(f => /types_dzn/i.test(f.path))) return 'namalsk';
+	const far = pts.reduce((m, p) => Math.max(m, p.x, p.z), 0);
+	return far > 15400 ? 'deerisle' : far > 12850 ? 'chernarusplus' : 'enoch';
+}
+// mapPlace is where the picture sits in meters (west edge W, north edge N,
+// side L), from its calibration points, as the Live Map places it.
+function mapPlace(size, px, p) {
+	const L0 = px && Math.abs(px - size) <= size * 0.02 ? px : size;
+	if (!p.length) return { W: 0, N: size, L: L0 };
+	let L = L0, use = [p[p.length - 1]];
+	if (p.length >= 2) {
+		const a = p[p.length - 2], b = p[p.length - 1], dw = Math.hypot(b.x - a.x, b.z - a.z), dp = Math.hypot(b.u - a.u, b.v - a.v);
+		if (dw >= 1000 && dp > 0) { L = dw / dp; use = [a, b]; }
+	}
+	let W = 0, N = 0;
+	for (const q of use) { W += q.x - q.u * L; N += q.z + q.v * L; }
+	return { W: W / use.length, N: N / use.length, L };
+}
+// mapPicture is a Leaflet layer drawing the world's picture, null without one.
+async function mapPicture(world, size) {
+	const base = '/api/mod/map/' + encodeURIComponent(world);
+	const [t, cal] = await Promise.all([api('GET', base + '/tiles').catch(() => null), api('GET', base + '/calibration').catch(() => ({}))]);
+	const cache = new Map();
+	const image = (url, again) => {
+		let im = cache.get(url);
+		if (!im) { im = new Image(); im.decoding = 'async'; im.onload = () => again && again(); im.src = url; cache.set(url, im); }
+		return im.complete && im.naturalWidth ? im : null;
+	};
+	let pic;
+	if (t) pic = { levels: t.levels, tile: t.tile, px: t.px, url: (k, c, r) => base + '/tile/' + k + '/' + c + '_' + r + '.' + t.ext + '?v=' + t.version };
+	else {
+		const im = await new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = base; });
+		if (!im) return null;
+		pic = { img: im, px: im.naturalWidth };
+	}
+	const P = mapPlace(size, pic.px, cal.points || []);
+	const draw = (cv, x0, z0, span, again) => {
+		const ctx = cv.getContext('2d'), f = cv.width / span;
+		ctx.clearRect(0, 0, cv.width, cv.height);
+		const put = (im, ix, iTop, w, h) => {
+			const vx0 = Math.max(x0, ix), vx1 = Math.min(x0 + span, ix + w), vt = Math.min(z0 + span, iTop), vb = Math.max(z0, iTop - h);
+			if (vx1 <= vx0 || vt <= vb) return;
+			const kx = im.naturalWidth / w, ky = im.naturalHeight / h;
+			ctx.drawImage(im, (vx0 - ix) * kx, (iTop - vt) * ky, (vx1 - vx0) * kx, (vt - vb) * ky, (vx0 - x0) * f, (z0 + span - vt) * f, (vx1 - vx0) * f + 0.5, (vt - vb) * f + 0.5);
+		};
+		if (pic.img) return put(pic.img, P.W, P.N, P.L, P.L);
+		const top = pic.levels - 1, m = k => Math.pow(2, top - k) * P.L / pic.px;
+		const lvl0 = image(pic.url(0, 0, 0), again);
+		if (lvl0) put(lvl0, P.W, P.N, lvl0.naturalWidth * m(0), lvl0.naturalHeight * m(0));
+		let k = 0;
+		while (k < top && m(k) > 1 / f) k++;
+		const T = pic.tile * m(k), n = Math.ceil(pic.px / Math.pow(2, top - k) / pic.tile);
+		const c0 = Math.max(0, Math.floor((x0 - P.W) / T)), c1 = Math.min(n - 1, Math.floor((x0 + span - P.W) / T));
+		const r0 = Math.max(0, Math.floor((P.N - z0 - span) / T)), r1 = Math.min(n - 1, Math.floor((P.N - z0) / T));
+		for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+			const im = k ? image(pic.url(k, c, r), again) : null;
+			if (im) put(im, P.W + c * T, P.N - r * T, im.naturalWidth * m(k), im.naturalHeight * m(k));
+		}
+	};
+	const Layer = L.GridLayer.extend({
+		createTile(c) {
+			const t = document.createElement('canvas'), ts = this.getTileSize().x, dpr = Math.min(window.devicePixelRatio || 1, 2);
+			t.width = t.height = Math.round(ts * dpr);
+			const span = ts / Math.pow(2, c.z), x0 = c.x * span, z0 = -(c.y + 1) * span;
+			const again = () => { if (t.isConnected) draw(t, x0, z0, span, again); };
+			draw(t, x0, z0, span, again);
+			return t;
+		},
+	});
+	return new Layer({ tileSize: 256, noWrap: true, minZoom: -6, maxZoom: 3, bounds: [[P.N - P.L, P.W], [P.N, P.W + P.L]] });
+}
+// mapZoom gives map m the Live Map's zoom: the wheel and a trackpad glide
+// about the cursor (1.2× a wheel click, faster pinching), and +, −,
+// double-click and keys step through the scale bar's lengths (100 px is
+// 25 m … 10 km), as map.js's smoothWheel and stepZoom do.
+const MAP_STEPS = [25, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+function mapZoom(m) {
+	const zFor = meters => Math.log2(100 / meters), barM = z => 100 / Math.pow(2, z);
+	const clamp = z => Math.max(m.getMinZoom(), Math.min(m.getMaxZoom(), z));
+	let target = null, around = null, frame = 0, idle = 0;
+	const perPx = Math.log2(1.2) / 100;
+	const step = () => {
+		frame = 0;
+		const z = m.getZoom(), next = Math.abs(target - z) < 0.002 ? target : z + (target - z) * 0.35;
+		const half = m.getSize().divideBy(2), scale = m.getZoomScale(next, z);
+		const c = around ? m.containerPointToLatLng(half.add(around.subtract(half).multiplyBy(1 - 1 / scale))) : m.getCenter();
+		m._move(m._limitCenter(c, next, m.options.maxBounds), next, { pinch: true, round: false });
+		if (next !== target) frame = requestAnimationFrame(step);
+		else { clearTimeout(idle); idle = setTimeout(end, 150); }
+	};
+	const end = () => {
+		if (frame) return;
+		target = null;
+		m._resetView(m.getCenter(), m.getZoom(), true);
+		m.fire('zoomend');
+	};
+	m.getContainer().addEventListener('wheel', e => {
+		e.preventDefault();
+		const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
+		if (target == null) { m._stop(); m._moveStart(true, false); target = m.getZoom(); }
+		target = clamp(target - px * perPx * (e.ctrlKey ? 4 : 1));
+		around = m.mouseEventToContainerPoint(e);
+		clearTimeout(idle);
+		if (!frame) frame = requestAnimationFrame(step);
+	}, { passive: false });
+	const stepZoom = (dir, at) => {
+		const cur = barM(m.getZoom());
+		const next = dir > 0 ? [...MAP_STEPS].reverse().find(v => v < cur * 0.99) : MAP_STEPS.find(v => v > cur * 1.01);
+		const z = clamp(next ? zFor(next) : dir > 0 ? m.getMaxZoom() : m.getMinZoom());
+		if (Math.abs(z - m.getZoom()) < 1e-6) return;
+		if (at) m.setZoomAround(at, z); else m.setZoom(z);
+	};
+	m.zoomIn = function () { stepZoom(1); return this; };
+	m.zoomOut = function () { stepZoom(-1); return this; };
+	m.on('dblclick', e => stepZoom(e.originalEvent.shiftKey ? -1 : 1, e.containerPoint));
+	m.getContainer().addEventListener('keydown', e => { if (e.key === '+' || e.key === '=') stepZoom(1); else if (e.key === '-' || e.key === '_') stepZoom(-1); });
+}
+// ecoMap fills box with a map of pts ({x, z, a?, label, color, tip}) on the
+// map ReCON has loaded; onPick(p, marker) runs when one is clicked. It
+// returns { set(pts) } to redraw them, e.g. as they're edited.
+async function ecoMap(box, pts, onPick) {
+	box.innerHTML = '<div class="emap"><span class="sub">Loading the map…</span></div>';
+	const holder = box.querySelector('.emap');
+	try { await loadLeaflet(); } catch (e) { holder.textContent = e.message; return null; }
+	if (!mapPics) mapPics = Promise.all([api('GET', '/api/mod/maps').then(d => d.maps || []).catch(() => []), api('GET', '/api/mod/places').then(d => d.world || '').catch(() => '')]);
+	const [pics, loaded] = await mapPics, world = (loaded || mapGuess(pts)).toLowerCase();
+	holder.innerHTML = '';
+	const m = L.map(holder, { crs: L.CRS.Simple, minZoom: -6, maxZoom: 2, zoomSnap: 0, scrollWheelZoom: false, doubleClickZoom: false, keyboardZoomOffset: 0, attributionControl: false, zoomControl: false });
+	mapZoom(m);
+	L.control.zoom({ position: 'bottomright' }).addTo(m);
+	const bg = L.layerGroup().addTo(m), grid = L.layerGroup().addTo(m), marks = L.layerGroup().addTo(m);
+	const size = MAP_SIZES[world] || Math.max(1024, Math.ceil(pts.reduce((a, p) => Math.max(a, p.x || 0, p.z || 0), 0) / 1024) * 1024);
+	// The Live Map's grid: 1 km lines counted as the game counts them (from
+	// the top edge, Livonia from the bottom), faint 100 m lines once the scale
+	// bar is 200 m or less, and numbers along the view's edges (outside the
+	// map where there's room), two digits a km, three once 100 m lines show.
+	const z0 = world === 'enoch' ? 0 : size, pad = (n, w) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
+	const linesFrom = (o, lo, hi, step) => { const out = []; for (let g = o - Math.floor((o - lo) / step) * step; g <= hi; g += step) out.push(g); return out; };
+	m.createPane('gridlabels').style.zIndex = 450; m.getPane('gridlabels').style.pointerEvents = 'none';
+	const fine = L.layerGroup().addTo(grid), labels = L.layerGroup().addTo(grid);
+	const line = { color: '#d0d0d0', opacity: 0.35, weight: 1, interactive: false }, fineLine = { color: '#d0d0d0', opacity: 0.15, weight: 1, interactive: false };
+	for (const g of linesFrom(0, 0, size, 1000)) L.polyline([[0, g], [size, g]], line).addTo(grid);
+	for (const g of linesFrom(z0, 0, size, 1000)) L.polyline([[g, 0], [g, size]], line).addTo(grid);
+	L.rectangle([[0, 0], [size, size]], { color: '#e0e0e0', opacity: 0.6, weight: 1.5, fill: false, interactive: false }).addTo(grid);
+	const barM = () => 100 / Math.pow(2, m.getZoom());
+	// The 100 m lines: redrawn when a move or zoom ends (as drawFineGrid).
+	const drawFine = () => {
+		fine.clearLayers();
+		if (!m.hasLayer(grid) || barM() > 200 * 1.01) return;
+		const b = m.getBounds(), west = Math.max(0, b.getWest()), east = Math.min(size, b.getEast()), south = Math.max(0, b.getSouth()), north = Math.min(size, b.getNorth());
+		for (const g of linesFrom(0, west, east, 100)) if (g % 1000) L.polyline([[south, g], [north, g]], fineLine).addTo(fine);
+		for (const g of linesFrom(z0, south, north, 100)) if ((g - z0) % 1000) L.polyline([[g, west], [g, east]], fineLine).addTo(fine);
+	};
+	// The numbers follow the view as it moves (a drag, its glide, a zoom), drawn
+	// in the same frame, from a pool of markers reused draw to draw (as the
+	// Live Map's drawLabels): a frame later they'd ride off with the map.
+	const pool = [];
+	const drawGrid = () => {
+		if (!m.hasLayer(grid)) return;
+		let used = 0;
+		const b = m.getBounds(), isFine = barM() <= 200 * 1.01, step = isFine ? 100 : 1000, num = v => isFine ? pad(v / 100, 3) : pad(v / 1000, 2);
+		const west = Math.max(0, b.getWest()), east = Math.min(size, b.getEast()), south = Math.max(0, b.getSouth()), north = Math.min(size, b.getNorth());
+		const label = (at, text, anchor, cls) => {
+			const k = text + '|' + anchor + '|' + cls;
+			let mk = pool[used++];
+			if (!mk) mk = pool[used - 1] = L.marker(at, { interactive: false, keyboard: false, pane: 'gridlabels', icon: L.divIcon() }).addTo(labels);
+			else mk.setLatLng(at);
+			if (mk._k !== k) { mk._k = k; mk.setIcon(L.divIcon({ className: 'gridlbl' + (cls ? ' ' + cls : ''), html: '<span>' + text + '</span>', iconSize: null, iconAnchor: anchor })); }
+		};
+		const sz = m.getSize(), lo = m.latLngToContainerPoint([0, 0]), hi = m.latLngToContainerPoint([size, size]);
+		const out = { w: lo.x >= 30, e: sz.x - hi.x >= 30, s: sz.y - lo.y >= 30, n: hi.y >= 30 };
+		const px = g => m.latLngToContainerPoint([0, g]).x;
+		for (const g of linesFrom(0, west, east, step)) {
+			if (out.e && hi.x - px(g) < 26) continue;
+			const t = num(g);
+			label([out.s ? 0 : b.getSouth(), g], t, [-3, out.s ? -4 : 24]);
+			label([out.n ? size : b.getNorth(), g], t, [-3, out.n ? 20 : -4]);
+		}
+		for (const g of linesFrom(z0, south, north, step)) {
+			const t = num(Math.abs(g - z0)), y = z0 === 0 ? 20 : -3;
+			label([g, out.w ? 0 : b.getWest()], t, out.w ? [4, y] : [-4, y], out.w ? 'rgt' : '');
+			label([g, out.e ? size : b.getEast()], t, out.e ? [-4, y] : [4, y], out.e ? '' : 'rgt');
+		}
+		for (const mk of pool.splice(used)) labels.removeLayer(mk);
+	};
+	m.on('move zoom moveend zoomend resize', drawGrid);
+	m.on('moveend zoomend resize', drawFine);
+	grid.on('add', () => { drawGrid(); drawFine(); });
+	let note = loaded ? '' : 'ReCON hasn\'t loaded a map yet: guessed ' + world + '.';
+	if (pics.includes(world)) {
+		const layer = await mapPicture(world, size).catch(() => null);
+		if (layer) { layer.addTo(bg); layer.bringToBack(); } else note = (note ? note + ' ' : '') + 'Its picture didn\'t load.';
+	} else note = (note ? note + ' ' : '') + 'No picture of ' + world + ' in ReCON: showing the 1 km grid.';
+	// Fit, Fill and Full, as on the Live Map: the whole map; its width edge
+	// to edge; the map filling the window (Esc puts it back).
+	const whole = L.latLngBounds([0, 0], [size, size]);
+	const fitZ = () => { m.options.minZoom = -20; const z = m.getBoundsZoom(whole); m.options.minZoom = z; m.fire('zoomlevelschange'); return z; };
+	const fillZ = () => Math.log2(m.getSize().x / size);
+	const fit = () => { if (m.getSize().x > 0) { fitZ(); m.fitBounds(whole, { animate: false }); } };
+	const fill = () => {
+		if (!(m.getSize().x > 0)) return;
+		fitZ();
+		const z = fillZ(), h = m.getSize().y / Math.pow(2, z);
+		const lat = h >= size ? size / 2 : Math.min(size - h / 2, Math.max(h / 2, m.getCenter().lat));
+		m.setView([lat, size / 2], z, { animate: false });
+	};
+	const full = on => {
+		// The box around the map goes full, as the Live Map's .mapwrap does:
+		// Leaflet sets position: relative on the map itself.
+		on = on === undefined ? !box.classList.contains('full') : on;
+		const c = m.getCenter(), z = m.getZoom();
+		box.classList.toggle('full', on);
+		document.body.style.overflow = on ? 'hidden' : '';
+		fb.textContent = on ? 'Exit' : 'Full';
+		fb.title = on ? 'Put the map back in the page (Esc)' : 'Make the map fill the window (Esc to go back)';
+		m.invalidateSize({ pan: false });
+		fitZ();
+		if (on && z <= fillZ()) fill(); else m.setView(c, Math.max(z, m.getMinZoom()), { animate: false });
+	};
+	const btns = L.control({ position: 'topright' });
+	btns.onAdd = () => {
+		const d = L.DomUtil.create('div', 'emap-btns');
+		d.innerHTML = '<button type="button" title="Show the whole map">Fit</button><button type="button" title="Zoom so the map\'s width fills the view, edge to edge">Fill</button>' +
+			'<button type="button" title="Make the map fill the window (Esc to go back)">Full</button>';
+		L.DomEvent.disableClickPropagation(d);
+		const [a, b, c] = d.children; a.onclick = fit; b.onclick = fill; c.onclick = () => full();
+		return d;
+	};
+	btns.addTo(m);
+	const fb = holder.querySelector('.emap-btns button:last-child');
+	const onEsc = e => { if (e.key === 'Escape' && box.classList.contains('full')) { e.preventDefault(); e.stopPropagation(); full(false); } };
+	document.addEventListener('keydown', onEsc, true);
+	m.on('unload', () => document.removeEventListener('keydown', onEsc, true));
+	new ResizeObserver(() => { if (m.getSize().x > 0) { m.invalidateSize({ pan: false }); fitZ(); } }).observe(holder);
+	if (note) { const n = L.control({ position: 'topright' }); n.onAdd = () => { const d = L.DomUtil.create('div', 'emap-note'); d.textContent = note; return d; }; n.addTo(m); }
+	// The Live Map's predator mark: a dot, with a notch on the side it faces.
+	const icon = p => L.divIcon({ className: 'emk', iconSize: [12, 12], iconAnchor: [6, 6],
+		html: '<svg width="12" height="12" viewBox="-6 -6 12 12">' + (p.a == null || isNaN(p.a) ? '' :
+			'<g transform="rotate(' + Math.round(p.a) + ')"><path d="M0 -9 L3.5 -4.5 L-3.5 -4.5 Z" fill="' + p.color + '" stroke="#111" stroke-width="1"/></g>') +
+			'<circle r="4.5" fill="' + p.color + '" stroke="#111" stroke-width="1.2"/></svg>' + (p.label ? '<b>' + esc(p.label) + '</b>' : '') });
+	let first = true;
+	const set = list => {
+		marks.clearLayers();
+		const ok = list.filter(p => !isNaN(p.x) && !isNaN(p.z));
+		for (const p of ok) {
+			const mk = L.marker([p.z, p.x], { icon: icon(p), title: p.tip || '', keyboard: false }).addTo(marks);
+			if (onPick) mk.on('click', () => onPick(p, mk));
+		}
+		if (first) {
+			first = false;
+			fitZ();
+			if (ok.length) m.fitBounds(L.latLngBounds(ok.map(p => [p.z, p.x])).pad(ok.length === 1 ? 0 : 0.1), { maxZoom: -1, animate: false });
+			else fit();
+		}
+	};
+	set(pts);
+	drawGrid(); drawFine();
+	return { set, map: m, world, grid };
+}
+// flashRow marks a row the map pointed at, briefly.
+function flashRow(el) {
+	if (!el) return;
+	el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+
+// ---- Easy: Map (event spots and spawn points) -------------------------------------
+// One map of cfgeventspawns.xml's spots (arrows by facing; a click opens
+// the event) and cfgplayerspawnpoints.xml's (dots by kind; a click shows
+// where). A Layers menu, as on the Live Map, picks what shows.
+const MAP_KINDS = { fresh: ['New characters', '#81c995'], hop: ['Server hoppers', '#8ab4f8'], travel: ['Travelers', '#c58af9'] };
+async function renderMap() {
+	const main = $('main');
+	let ev = S.sec.areas;
+	if (!ev && has('cfgeventspawns.xml')) {
+		main.innerHTML = emptyBox('Reading cfgeventspawns.xml…');
+		try { ev = S.sec.areas = { list: await loadEntries(['cfgeventspawns.xml'], 'event') }; } catch (e) { main.innerHTML = emptyBox(esc(e.message)); return; }
+	}
+	let spawnDom = null;
+	if (has('cfgplayerspawnpoints.xml')) { try { await getDoc('cfgplayerspawnpoints.xml'); spawnDom = docTree('cfgplayerspawnpoints.xml').dom; } catch (e) { } }
+	if (S.mode !== 'easy' || S.section !== 'map') return;
+	if (!ev && !spawnDom) { main.innerHTML = emptyBox('Import <b>cfgeventspawns.xml</b> or <b>cfgplayerspawnpoints.xml</b> to see spots on the map.'); return; }
+	const evList = ev ? ev.list.map((it, i) => [it, i]).filter(([it]) => kids(it.el, 'pos').length) : [];
+	// What shows, as the Live Map's Layers menu: events one by one, spawn
+	// points by kind, the grid. Kept while the page is open.
+	S.mapv = S.mapv || { evOff: new Set(), spOn: new Set(), grid: true, open: { ev: false, sp: false } };
+	const V = S.mapv, kinds = spawnDom ? Array.from(spawnDom.documentElement.children).filter(k => k.getElementsByTagName('pos').length).map(k => k.tagName) : [];
+	if (!evList.length && !V.spOn.size) kinds.forEach(k => V.spOn.add(k)); // nothing else to show
+	main.innerHTML = '<div class="map-tab"><div id="mapBox"></div></div>';
+	const evOn = () => evList.filter(([, i]) => !V.evOff.has(i));
+	const pts = () => {
+		const out = [], on = evOn(), one = on.length === 1;
+		for (const [it, i] of on) kids(it.el, 'pos').forEach((p, pi) => out.push({ x: parseFloat(p.getAttribute('x')), z: parseFloat(p.getAttribute('z')), a: parseFloat(p.getAttribute('a')),
+			color: '#fdd663', label: one ? String(pi + 1) : '', tip: evLabel(it.name) + ' · spot ' + (pi + 1), ev: i, spot: pi }));
+		if (spawnDom) for (const k of spawnDom.documentElement.children) {
+			if (!V.spOn.has(k.tagName)) continue;
+			const [l, c] = MAP_KINDS[k.tagName] || [k.tagName, '#fcad70'];
+			for (const p of Array.from(k.getElementsByTagName('pos'))) {
+				const g = p.parentNode.tagName === 'group' ? p.parentNode.getAttribute('name') : '';
+				out.push({ x: parseFloat(p.getAttribute('x')), z: parseFloat(p.getAttribute('z')), color: c, tip: l + (g ? ' · ' + g : '') + ' · ' + p.getAttribute('x') + ', ' + p.getAttribute('z') });
+			}
+		}
+		return out;
+	};
+	const view = await ecoMap($('mapBox'), pts(), (p, mk) => {
+		if (p.ev != null) { S.ma.sel = p.ev; S.maSpot = p.spot; maDetail(); return; }
+		mk.bindPopup(esc(p.tip)).openPopup();
+	});
+	if (!view) return;
+	const m = view.map;
+	if (!V.grid) view.grid.remove();
+	const menuHTML = () => {
+		const b = (on, attrs, text, title, cls) => '<button type="button" class="' + (on ? 'on' : '') + (cls ? ' ' + cls : '') + '" ' + attrs + (title ? ' title="' + esc(title) + '"' : '') + '>' + text + '</button>';
+		let h = '';
+		if (evList.length) {
+			h += b(false, 'data-fold="ev" aria-expanded="' + V.open.ev + '"', 'Events <small>' + evOn().length + ' of ' + evList.length + '</small>', 'Where events spawn (cfgeventspawns.xml)', 'ovhead' + (V.open.ev ? ' open' : ''));
+			h += '<div class="ovsub"' + (V.open.ev ? '' : ' hidden') + '><div class="ovpair">' + b(false, 'data-evall="1"', 'All') + b(false, 'data-evall="0"', 'None') + '</div>' +
+				evList.map(([it, i]) => b(!V.evOff.has(i), 'data-ev="' + i + '"', esc(evLabel(it.name)) + ' <small>' + kids(it.el, 'pos').length + '</small>', it.name)).join('') + '</div>';
+		}
+		if (kinds.length) {
+			h += b(false, 'data-fold="sp" aria-expanded="' + V.open.sp + '"', 'Spawn points', 'Where players spawn (cfgplayerspawnpoints.xml)', 'ovhead' + (V.open.sp ? ' open' : ''));
+			h += '<div class="ovsub"' + (V.open.sp ? '' : ' hidden') + '>' + kinds.map(k => { const [l, c] = MAP_KINDS[k] || [k, '#fcad70']; return b(V.spOn.has(k), 'data-sp="' + esc(k) + '"', '<span class="tsw" style="background:' + c + '"></span>' + esc(l)); }).join('') + '</div>';
+		}
+		h += b(V.grid, 'data-grid="1"', 'Grid', 'Show the 1 km grid');
+		return h;
+	};
+	const ctl = L.control({ position: 'topleft' });
+	ctl.onAdd = () => {
+		const d = L.DomUtil.create('div', 'ovwrap');
+		d.innerHTML = '<button type="button" class="ovbtn" aria-expanded="false" title="Show or hide what\'s drawn on the map">Layers</button><div class="ovmenu" role="menu" hidden></div>';
+		L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+		const btn = d.firstChild, menu = d.lastChild;
+		const fitMenu = () => { menu.style.maxHeight = Math.max(120, m.getSize().y - 70) + 'px'; };
+		btn.onclick = () => { menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); btn.classList.toggle('open', !menu.hidden); if (!menu.hidden) { menu.innerHTML = menuHTML(); fitMenu(); } };
+		menu.onclick = e => {
+			const t = e.target.closest('button'); if (!t) return;
+			if (t.dataset.fold) V.open[t.dataset.fold] = !V.open[t.dataset.fold];
+			else if (t.dataset.evall) { if (t.dataset.evall === '1') V.evOff.clear(); else evList.forEach(([, i]) => V.evOff.add(i)); view.set(pts()); }
+			else if (t.dataset.ev) { const i = +t.dataset.ev; if (V.evOff.has(i)) V.evOff.delete(i); else V.evOff.add(i); view.set(pts()); }
+			else if (t.dataset.sp) { const k = t.dataset.sp; if (V.spOn.has(k)) V.spOn.delete(k); else V.spOn.add(k); view.set(pts()); }
+			else if (t.dataset.grid) { V.grid = !V.grid; if (V.grid) view.grid.addTo(m); else view.grid.remove(); }
+			const top = menu.scrollTop; menu.innerHTML = menuHTML(); menu.scrollTop = top;
+		};
+		document.addEventListener('pointerdown', e => { if (!menu.hidden && !d.contains(e.target)) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('open'); } });
+		return d;
+	};
+	ctl.addTo(m);
+	S.mapRefresh = () => view.set(pts()); // after an event's spots are edited
+}
+
 // ---- Easy: Map areas (cfgeventspawns.xml) ----------------------------------------
 // Each event's spots (meters east and north, facing), edited in its popup.
 async function renderAreas() {
@@ -1331,7 +2328,7 @@ async function renderAreas() {
 		'<div class="eco-table"><table><thead><tr><th>Event</th><th>Kind</th><th class="num">Spots</th><th class="stat">Status</th><th></th></tr></thead><tbody id="maRows"></tbody></table></div>' +
 		'<div class="eco-more" id="maMore"></div>';
 	$('maQ').addEventListener('input', e => { S.ma.q = e.target.value; maRows(); });
-	$('maRows').addEventListener('click', e => { const b = e.target.closest('button[data-edit]'); if (b) { const p = S.ma.sel; S.ma.sel = +b.dataset.edit; if (p != null) maPatch(p); maPatch(S.ma.sel); maDetail(); } });
+	$('maRows').addEventListener('click', e => { if (pickRow(e, S.ma, S.sec.areas.list, maPatch)) maDetail(); });
 	maRows();
 }
 function maRowHTML(i) {
@@ -1352,12 +2349,12 @@ function maDetail() {
 	const det = openSheet(
 		'<div style="display:flex;flex-direction:column;gap:4px"><h2 style="font-family:inherit">' + esc(evLabel(it.name)) + '</h2><span class="sub cls">' + esc(it.name) + ' · ' + esc(it.file) + '</span></div>' +
 		'<div class="spots"><div class="spot head"><span>#</span><span>East (m)</span><span>North (m)</span><span>Facing (°)</span><span></span></div>' +
-		(pos.length ? pos.map((p, i) => '<div class="spot"><span>' + (i + 1) + '</span>' +
+		(pos.length ? pos.map((p, i) => '<div class="spot" data-spot="' + i + '"><span>' + (i + 1) + '</span>' +
 			['x', 'z', 'a'].map(k => '<input type="number" step="any" data-pi="' + i + '" data-pa="' + k + '" value="' + esc(p.getAttribute(k) || '0') + '" aria-label="Spot ' + (i + 1) + ' ' + k + '">').join('') +
 			'<button type="button" class="x" data-rmp="' + i + '" aria-label="Remove spot ' + (i + 1) + '">×</button></div>').join('') : '<span class="sub">No spots yet.</span>') +
 		'</div><button type="button" data-addp="1" style="align-self:flex-start">Add spot</button>' +
 		sheetActs('maRevert', entryEdited(it), 'Revert event'));
-	const changed = () => { touched(it.file, it); maPatch(S.ma.sel); $('maRevert').disabled = !entryEdited(it); };
+	const changed = () => { touched(it.file, it); maPatch(S.ma.sel); $('maRevert').disabled = !entryEdited(it); if (S.section === 'map' && S.mapRefresh) S.mapRefresh(); };
 	det.oninput = e => {
 		const t = e.target; if (!t.dataset.pa) return;
 		if (isNaN(parseFloat(t.value))) return;
@@ -1365,6 +2362,7 @@ function maDetail() {
 		changed();
 	};
 	det.onchange = null;
+	if (S.maSpot != null) { flashRow(det.querySelector('[data-spot="' + S.maSpot + '"]')); S.maSpot = null; }
 	det.onclick = e => {
 		const b = e.target.closest('button'); if (!b) return;
 		if (b.dataset.close) return closeSheet();
@@ -1494,7 +2492,14 @@ async function validatePro(showTab) {
 			const m = String(i.message).match(/line (\d+)/);
 			out.push({ sev: i.severity, msg: i.message, line: m ? +m[1] : 0 });
 		}
-		if (!out.length && /types/.test(path)) {
+		if (!out.length && /(^|\/)(types[^/]*|events|cfgspawnabletypes|cfgeventspawns|globals)\.xml$/i.test(path)) {
+			try {
+				const count = {};
+				for (const el of parseDoc(text).dom.documentElement.children) { const n = el.getAttribute('name'); if (n) count[n] = (count[n] || 0) + 1; }
+				for (const n in count) if (count[n] > 1) out.push({ sev: 'warning', msg: n + ' is in this file ' + count[n] + ' times; DayZ uses only one of them.', line: lineOf(text, 'name="' + n + '"') });
+			} catch (e) { }
+		}
+		if (!out.some(o => o.sev === 'error') && /types/.test(path)) {
 			try {
 				const dom = parseDoc(text).dom;
 				for (const el of kids(dom.documentElement, 'type')) {
@@ -1552,8 +2557,8 @@ function revertState() {
 // importFiles uploads XML files and ZIPs (from the Import button or a drop);
 // items carry a path inside a dropped folder.
 async function importFiles(items) {
-	items = items.filter(it => /\.(xml|zip)$/i.test(it.file.name));
-	if (!items.length) { msg('Nothing to import: drop XML files, a ZIP or the mission folder.', 'warn'); return; }
+	items = items.filter(it => /\.(xml|json|zip)$/i.test(it.file.name));
+	if (!items.length) { msg('Nothing to import: drop XML or JSON files, a ZIP or the mission folder.', 'warn'); return; }
 	// Nothing is saved first. A whole mission replaces every file loaded;
 	// single files replace the files of the same name. Their changes (saved
 	// or not, not exported) are lost, so ask first, in place on Import.
@@ -1574,9 +2579,8 @@ async function sendImport(items, mission, hit) {
 	for (const it of items) { body.append('files', it.file, it.file.name); body.append('paths', it.path || it.file.name); }
 	msg('Importing ' + items.length + (items.length === 1 ? ' file…' : ' files…'));
 	try {
-		const r = await fetch('/api/economy/import', { method: 'POST', body });
-		const d = await r.json();
-		if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
+		const { status, d } = await uploadWithProgress('/api/economy/import', body);
+		if (status >= 400 || d.ok === false) throw new Error(d.error || ('HTTP ' + status));
 		// Discard the reloaded files' edits; other files keep theirs.
 		if (mission) S.docs = {}; else for (const p in S.docs) if (hit(p)) delete S.docs[p];
 		resetCaches(); S.sel = null; closeSheet();
@@ -1586,10 +2590,63 @@ async function sendImport(items, mission, hit) {
 	} catch (err) { msg(err.message, 'bad'); }
 }
 $('importBtn').onclick = () => $('importFiles').click();
+// uploadWithProgress posts an import with a progress bar over the page:
+// the upload, then "Importing" while ReCON reads the files.
+function uploadWithProgress(url, body) {
+	return new Promise((ok, fail) => {
+		const x = new XMLHttpRequest();
+		busy('Uploading…', 0, 0);
+		x.upload.onprogress = e => { if (e.lengthComputable) busy('Uploading…', e.loaded, e.total); };
+		x.upload.onload = () => busy('Importing…');
+		x.onload = () => { busy(null); let d; try { d = JSON.parse(x.responseText); } catch (e) { d = { ok: false, error: 'HTTP ' + x.status }; } ok({ status: x.status, d }); };
+		x.onerror = () => { busy(null); fail(new Error('The upload failed. Check the connection and try again.')); };
+		x.open('POST', url);
+		x.send(body);
+	});
+}
+// busy shows the progress box (bytes done of total; no total: just the
+// spinner), or hides it with null.
+function busy(label, done, total) {
+	const ov = $('busy');
+	ov.hidden = label == null;
+	if (label == null) return;
+	const mb = n => (n / 1048576).toFixed(1);
+	$('busyLabel').textContent = label;
+	$('busyBar').hidden = !total;
+	$('busyFill').style.width = total ? Math.round(done / total * 100) + '%' : '0';
+	$('busyNote').textContent = total ? mb(done) + ' of ' + mb(total) + ' MB · ' + Math.round(done / total * 100) + '%' : '';
+}
+// fitLayout keeps the two columns' top (--eco-top) in step with what sits
+// above them: the toolbar and message lines wrap and grow.
+function fitLayout() {
+	const lay = document.querySelector('.eco-layout');
+	lay.style.setProperty('--eco-top', (lay.getBoundingClientRect().top + window.scrollY) + 'px');
+}
+new ResizeObserver(fitLayout).observe(document.querySelector('.top'));
+new ResizeObserver(fitLayout).observe(document.querySelector('.eco-info'));
+window.addEventListener('resize', fitLayout);
 // Save buttons (in a popup and in Pro mode) save every edited file.
 document.addEventListener('click', e => { const b = e.target.closest('[data-save]'); if (b && !b.disabled) saveAll(false); });
-// An editor's XML button: Pro mode, at this entry in its file (focusOn set it).
-document.addEventListener('click', e => { if (e.target.closest('[data-xml]')) { closeSheet(); setMode('pro'); } });
+// An editor's XML button: the entry's XML, edited in the popup (focusOn set it).
+document.addEventListener('click', e => { if (e.target.closest('[data-xml]')) showEntryXml(); });
+function showEntryXml() {
+	const it = S.sheetIt;
+	if (!it) return;
+	const [back, row] = { items: [renderDetail, () => patchRow(S.sel)], events: [evDetail, () => evPatch(S.ev.sel)], spawn: [sgDetail, () => sgPatch(S.sg.sel)], areas: [maDetail, () => maPatch(S.ma.sel)] }[S.section] || [closeSheet, () => { }];
+	openSheet('<h2 style="margin:0">' + esc(it.name) + ' <small style="color:#aaa;font-weight:400">' + esc(it.file) + '</small></h2>' +
+		'<textarea id="xmlEd" class="xml-ed" spellcheck="false" aria-label="XML">' + esc(outer(it.el)) + '</textarea><small id="xmlErr" style="color:#f28b82"></small>' +
+		'<div class="acts"><button type="button" id="xmlBack">Back</button><button type="button" id="xmlApply">Apply</button></div>');
+	$('xmlBack').onclick = () => back();
+	$('xmlApply').onclick = () => {
+		let el;
+		try { el = parseDoc($('xmlEd').value).dom.documentElement; } catch (er) { $('xmlErr').textContent = er.message; return; }
+		if (el.tagName !== it.tag || (el.getAttribute('name') || '') !== it.name) { $('xmlErr').textContent = 'Keep it <' + it.tag + ' name="' + it.name + '">; rename it in Pro mode.'; return; }
+		const fresh = it.el.ownerDocument.importNode(el, true);
+		it.el.replaceWith(fresh); it.el = fresh;
+		touched(it.file, it); row(); renderSide();
+		back();
+	};
+}
 // Unload removes every imported file from ReCON (changes not exported go too).
 $('unloadBtn').onclick = () => {
 	inlineConfirm($('unloadBtn'), 'Confirm', async () => {
@@ -1601,6 +2658,16 @@ $('unloadBtn').onclick = () => {
 		} catch (e) { msg(e.message, 'bad'); }
 	});
 };
+// A picked folder: paths without the folder's own name, saves left out.
+$('importDirBtn').onclick = () => $('importDir').click();
+$('importDir').addEventListener('change', async e => {
+	busy('Reading the folder…');
+	const items = Array.from(e.target.files).map(file => ({ file, path: (file.webkitRelativePath || file.name).split('/').slice(1).join('/') }))
+		.filter(it => it.path && !it.path.split('/').some(seg => /^storage_/i.test(seg)));
+	e.target.value = '';
+	busy(null);
+	if (items.length) await importFiles(items);
+});
 $('importFiles').addEventListener('change', async e => {
 	const items = Array.from(e.target.files).map(file => ({ file }));
 	e.target.value = '';
@@ -1630,8 +2697,10 @@ window.addEventListener('drop', async e => {
 	if (!hasFiles(e)) return;
 	e.preventDefault(); dragDepth = 0; $('dropZone').hidden = true;
 	const out = [], entries = Array.from(e.dataTransfer.items || []).map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+	busy('Reading the files…');
 	if (entries.length) for (const en of entries) await readEntry(en, en.isFile ? en.name : '', out);
 	else for (const file of e.dataTransfer.files) out.push({ file, path: file.name });
+	busy(null);
 	await importFiles(out);
 });
 // Export saves every edit; if anything is broken (a file isn't valid XML)
