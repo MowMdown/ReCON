@@ -36,3 +36,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# AI assistant files (kept locally, not tracked)
+AGENTS.md
+CLAUDE.md
+.claude/
+docs/superpowers/
