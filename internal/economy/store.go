@@ -79,8 +79,8 @@ func (s *Store) Replace(files []Imported, all bool) error {
 		if f.Path == "" {
 			return errors.New("mission file path is required")
 		}
-		if _, err := ParseXML(f.Content); err != nil {
-			return fmt.Errorf("invalid XML in %s: %w", f.Path, err)
+		if err := checkContent(f.Path, f.Content); err != nil {
+			return fmt.Errorf("%s: %w", f.Path, err)
 		}
 	}
 	s.mu.Lock()
@@ -111,8 +111,8 @@ func (s *Store) SaveWorkingCopy(path, content, expectedSourceHash string) error 
 	if expectedSourceHash == "" {
 		return errors.New("sourceHash is required; reload the file and try again")
 	}
-	if _, err := ParseXML(content); err != nil {
-		return fmt.Errorf("refusing to save invalid XML: %w", err)
+	if err := checkContent(path, content); err != nil {
+		return fmt.Errorf("not saved: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
