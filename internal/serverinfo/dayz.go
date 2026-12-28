@@ -62,12 +62,12 @@ type Mod struct {
 // decodeMods reads DayZ's mod list from A2S_RULES. DayZ sends it as binary
 // split over rules whose key is 2 bytes below 0x20 (chunk number, count),
 // with 0x00, 0x01 and 0xFF escaped as 0x01 0x02, 0x01 0x01 and 0x01 0x03.
-// Put together: a 4-byte version, the mod count, then per mod a 4-byte
-// hash, a byte whose low 4 bits are the Workshop ID's length (0x10 marks a
-// DLC), the ID (little-endian), and the name (length-prefixed). The format
-// is the one Arma 3 uses (Bohemia's ServerBrowserProtocol3); it isn't
-// documented for DayZ, so anything that doesn't fit gives no mods rather
-// than wrong ones.
+// Put together: a version and a flags byte, 2 bytes with a bit per DLC in use,
+// a 4-byte hash per DLC, the mod count, then per mod a 4-byte hash, a byte
+// whose low 4 bits are the Workshop ID's length (0x10 marks a DLC), the ID
+// (little-endian), and the name (length-prefixed). The format is the one
+// Arma 3 uses (Bohemia's ServerBrowserProtocol3); it isn't documented for
+// DayZ, so anything that doesn't fit gives no mods rather than wrong ones.
 func decodeMods(rules []rule) ([]Mod, bool) {
 	type chunk struct {
 		n    int
@@ -108,7 +108,10 @@ func decodeMods(rules []rule) ([]Mod, bool) {
 		data = append(data, raw[i])
 	}
 	r := &reader{b: data}
-	r.u32() // version, flags
+	r.u16() // version, flags
+	for dlcs := r.u16(); dlcs != 0; dlcs &= dlcs - 1 {
+		r.u32() // each DLC's hash
+	}
 	n := int(r.u8())
 	mods := make([]Mod, 0, n)
 	for i := 0; i < n; i++ {

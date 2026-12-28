@@ -217,6 +217,24 @@ func TestRefreshWhenTheServerIsDown(t *testing.T) {
 	}
 }
 
+// The headers are from real servers: DLC maps such as Nasdara add a hash.
+func TestDecodeModsDLC(t *testing.T) {
+	const mods = "\x02" +
+		"\x8f\x13\xc8.\x04\xa4\x97sl\x07Mod One" +
+		"!\x9d%\xf4\x04\x04\xb0\xef\\\x07Mod Two" +
+		"\x01\x01\x04dayz\x01\x02"
+	for name, header := range map[string]string{
+		"no DLC":   "\x02\x01\x02\x01\x02\x01\x02",
+		"Nasdara":  "\x02\x01\x02\x04\x01\x02y\xca*\xec",
+		"two DLCs": "\x02\x01\x02\x06\x01\x02abcdy\xca*\xec",
+	} {
+		got, ok := decodeMods([]rule{{[]byte{1, 1}, []byte(header + mods)}})
+		if !ok || len(got) != 2 || got[0] != (Mod{WorkshopID: 1819514788, Name: "Mod One"}) || got[1] != (Mod{WorkshopID: 1559212036, Name: "Mod Two"}) {
+			t.Errorf("%s: %+v %v", name, got, ok)
+		}
+	}
+}
+
 func TestDecodeModsRejectsGarbage(t *testing.T) {
 	if mods, ok := decodeMods([]rule{{[]byte{1, 1}, []byte{0x05, 0, 0, 0, 9, 1}}}); ok {
 		t.Errorf("garbage decoded as %+v", mods)
